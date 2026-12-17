@@ -19,8 +19,8 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-o
 h1,h2,h3{font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-stretch:125%;font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em}h1,h2{text-transform:uppercase}
 h1{font-size:clamp(30px,6vw,46px)}h2{font-size:clamp(22px,4vw,30px)}h3{font-size:19px}
 p{margin:0}
-.app{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100%}
-header{grid-column:1/3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#000;border-bottom:2px solid var(--acc)}
+.app{display:grid;grid-template-columns:76px minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);height:100%}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#000;border-bottom:2px solid var(--acc)}
 .logo{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:900;font-size:24px;color:var(--acc);margin-right:auto;line-height:1;display:flex;align-items:center;gap:8px}.logo i{width:14px;height:14px;background:var(--pink);clip-path:polygon(0 0,100% 50%,0 100%)}
 .chips{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--dim)}
 .chips b{color:var(--ink);font-weight:700}
@@ -81,6 +81,15 @@ svg.g{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .slot.f{border-style:solid;border-color:var(--acc);color:var(--ink)}
 .slot .ic{width:30px;height:30px}
 svg.hi{width:28px;height:28px;flex:none}
+aside{background:#000;border-left:1px solid var(--line);overflow-y:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:280px;display:grid;gap:14px;align-content:start}
+.lslot{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;background:var(--pan);border:1px solid var(--line);border-left:3px solid var(--line);padding:8px 10px;min-height:56px}
+.lslot.f{border-left-color:var(--acc)}.lslot .ic{width:28px;height:28px}.lslot b{display:block;font-size:14.5px;line-height:1.2}.lslot span{font-size:13px;color:var(--dim)}
+.lstats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lstats div{background:var(--pan);padding:8px 10px}.lstats b{display:block;font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:20px;line-height:1.1}.lstats span{font-size:13px;color:var(--dim)}
+.lpack{display:flex;flex-wrap:wrap;gap:4px}.lpack span{width:30px;height:30px;display:grid;place-items:center;background:var(--pan);border:1px solid var(--line)}.lpack .ic{width:20px;height:20px}
+#lo,#loX{display:none}
+@media(max-width:899px){aside{position:fixed;top:0;right:0;bottom:0;z-index:8;width:min(86vw,300px);transform:translateX(100%);transition:transform .2s;box-shadow:-10px 0 30px rgba(0,0,0,.6)}aside.open{transform:none}#lo,#loX{display:inline-flex;align-items:center;gap:6px}}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+.rchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rchips button{min-height:38px;padding:0 12px;border:1px solid var(--line);background:none;font-size:14px}.rchips button[aria-pressed=true]{border-color:currentColor;background:var(--pan2)}
 .pill{display:inline-block;padding:1px 8px;border-radius:0;background:var(--pan2);font-size:13px;color:var(--dim)}
 .lock{color:var(--dim);font-size:14px}
 select{font:inherit;font-size:16px;min-height:44px;border-radius:0;background:var(--pan2);color:var(--ink);border:1px solid var(--line);padding:0 10px;max-width:100%}
@@ -107,10 +116,12 @@ label.ck input{width:20px;height:20px;accent-color:var(--acc)}
 <header>
   <div class="logo"><i></i>PRESERVER</div>
   <div class="chips" id="chips"></div>
+  <button class="btn" id="lo" data-x="side" aria-controls="aside" style="min-height:38px">Loadout</button>
   <div class="run" id="runbar" hidden></div>
 </header>
 <nav id="nav" aria-label="Sections"></nav>
 <main id="main"><div class="wrap"><h1>Preserver</h1><p class="sub">Loading the hideout…</p></div></main>
+<aside id="aside" aria-label="Loadout"></aside>
 </div>
 <div id="toasts" aria-live="polite"></div>
 <div class="modal" id="modal" hidden><div class="card" id="mbody"></div></div>
@@ -345,7 +356,7 @@ async function cloud(){try{const db=await window.claude?.use?.('db'),user=await 
 
 /* ---------- ui helpers ---------- */
 const $=s=>document.querySelector(s);
-let view='home',vsort='rar',vfilt='all',gtab='all',ctab='items',mtab='sell',vsel=null,lastR=0,down=false;
+let vrar=[],view='home',vsort='rar',vfilt='all',gtab='all',ctab='items',mtab='sell',vsel=null,lastR=0,down=false;
 addEventListener('pointerdown',()=>down=true,true);addEventListener('pointerup',()=>setTimeout(()=>down=false,60),true);addEventListener('pointercancel',()=>down=false,true);
 function toast(id,first,who){const it=IT[id];const el=document.createElement('div');el.className='toast';
  el.innerHTML=`<span class="c${it.r}">${ic(it.g)}</span><span>+1 ${it.n}${who?` (${who})`:''}${first?' <b class="c4">· new to codex</b>':''}</span>`;pushT(el)}
@@ -427,11 +438,14 @@ V.gear=()=>{const st=stat();const list=S.gear.own.filter(id=>gtab==='all'||(gtab
  <div class="card"><div class="tabs">${[['all','All'],['wear','Clothing'],['tool','Tools'],['bag','Bags']].map(([k,n])=>`<button data-gtab="${k}" aria-pressed="${gtab===k}">${n}</button>`).join('')}</div>
  <div class="grid">${list.map(id=>{const g=GR[id],on=S.gear.eq[g.slot]===id;return `<button class="tile ${on?'sel':''}" data-eq="${id}">${ic(g.g)}<span>${g.n}</span><span class="rar" style="color:var(--dim)">${stxt(g.st)}</span>${on?'<span class="c4 rar">Equipped</span>':''}</button>`}).join('')}</div>
  <p class="sub">Buy more gear at the Market.</p></div></div>`};
-V.vault=()=>{let ids=Object.keys(S.vault).filter(i=>IT[i]&&(vfilt==='all'||IT[i].t===vfilt));
+const vIds=()=>Object.keys(S.vault).filter(i=>IT[i]&&(vfilt==='all'||IT[i].t===vfilt)&&(!vrar.length||vrar.includes(IT[i].r)));
+V.vault=()=>{let ids=vIds();const sc=ids.reduce((a,i)=>a+price(i)*S.vault[i],0),sn=ids.reduce((a,i)=>a+S.vault[i],0);
  const so={rar:(a,b)=>IT[b].r-IT[a].r||IT[b].v-IT[a].v,val:(a,b)=>IT[b].v-IT[a].v,name:(a,b)=>IT[a].n.localeCompare(IT[b].n),count:(a,b)=>S.vault[b]-S.vault[a]};ids.sort(so[vsort]);
  const tot=t=>Object.keys(S.vault).filter(i=>IT[i].t===t).reduce((a,i)=>a+S.vault[i],0);const sel=vsel&&S.vault[vsel]?IT[vsel]:null;
  return `<h1>Vault</h1><div class="vault"><div class="side"><h3>Sort</h3>${[['rar','Rarity'],['val','Value'],['name','Name'],['count','Count']].map(([k,n])=>`<button data-vsort="${k}" aria-pressed="${vsort===k}">${n}</button>`).join('')}</div>
  <div class="card"><div class="cats">${Object.keys(TN).map(t=>`<button class="cat" data-vfilt="${vfilt===t?'all':t}" aria-pressed="${vfilt===t}" style="border:1px solid ${vfilt===t?'var(--acc)':'transparent'}">${ic(TG[t])}<b>${tot(t)}</b>${TN[t]}</button>`).join('')}</div>
+ <div class="rchips"><span class="sub">Rarity</span><button data-vrar="all" aria-pressed="${!vrar.length}">All</button>${RN.map((n,i)=>`<button class="c${i}" data-vrar="${i}" aria-pressed="${vrar.includes(i)}">${n}</button>`).join('')}</div>
+ <div class="row"><span class="sub">Showing ${sn} item${sn===1?'':'s'}, worth ${fmt(sc)} scrip</span><button class="btn warn sp" data-x="sellview" ${sn?'':'disabled'}>Sell all shown</button></div>
  ${sel?`<div class="zone"><div class="row"><span class="c${sel.r}" style="width:40px;height:40px">${ic(sel.g,'')}</span><div><h3>${sel.n}</h3><span class="rar c${sel.r}">${RN[sel.r]} · ${TN[sel.t]} · worth ${price(sel.id)} scrip</span></div></div><p class="lore">${sel.l}</p><div class="row"><button class="btn" data-sell="${sel.id}">Sell 1 for ${price(sel.id)}</button><button class="btn" data-vsel="">Close</button></div></div>`:''}
  <div class="grid">${ids.map(id=>{const it=IT[id];return `<button class="tile ${vsel===id?'sel':''}" data-vsel="${id}"><span class="n">×${S.vault[id]}</span><span class="c${it.r}">${ic(it.g)}</span><span>${it.n}</span><span class="rar c${it.r}">${RN[it.r]}</span></button>`}).join('')||'<p class="sub">Nothing here yet. Gather something and extract it.</p>'}</div></div></div>`};
 const price=id=>Math.round(IT[id].v*(S.ups.forger?1.25:1));
@@ -454,8 +468,14 @@ V.codex=()=>{const lists={items:Object.values(IT).map(i=>({k:i.id,n:i.n,g:i.g,r:
  return `<h1>Codex</h1><div class="tabs">${[['items','Artifacts'],['gear','Gear'],['places','Places']].map(([k,n])=>`<button data-ctab="${k}" aria-pressed="${ctab===k}">${n}</button>`).join('')}</div>
  <div class="card"><div class="row"><h3>${f} of ${L.length} recorded</h3></div><div class="meter"><i style="width:${f/L.length*100}%"></i></div>
  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${L.map(x=>`<div class="tile ${x.f?'':'locked'}" style="text-align:left;justify-items:start"><div class="row"><span class="${x.r!==null&&x.f?'c'+x.r:''}" style="width:34px;height:34px">${ic(x.f?x.g:'eye','')}</span><b>${x.f?x.n:'Unknown'}</b></div><span class="rar ${x.r!==null?'c'+x.r:''}">${x.f?x.s:x.r!==null?RN[x.r]:'Not found yet'}</span>${x.f?`<p class="lore">${x.l}</p>`:''}</div>`).join('')}</div></div>`};
-function render(){dirty=false;lastR=Date.now();chips();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===view?'page':'false'));
+function render(){dirty=false;lastR=Date.now();chips();sideGear();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===view?'page':'false'));
  const m=$('#main'),y=m.scrollTop;m.innerHTML=`<div class="wrap">${V[view]()}</div>`;m.scrollTop=y;updLive()}
+function sideGear(){const st=stat(),eq=S.gear.eq;
+ $('#aside').innerHTML=`<div class="row"><h3 style="flex:1">Loadout</h3><button class="btn" id="loX" data-x="side" aria-label="Close loadout" style="min-height:38px">Close</button></div>
+ ${SLOTS.map(([k,n])=>{const g=GR[eq[k]];return `<button class="lslot ${g?'f':''}" data-go="gear">${g?ic(g.g):`<span style="width:28px;height:28px;border:1.5px dashed var(--line)"></span>`}<div><b>${g?g.n:'Empty'}</b><span>${n}${g?' · '+stxt(g.st):''}</span></div></button>`}).join('')}
+ <div class="lstats"><div><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div><b>${cap()}</b><span>Pack size</span></div><div><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div>
+ <div><h3 style="font-size:16px;margin-bottom:8px">Pack ${S.pack.length}/${cap()}</h3><div class="lpack">${S.pack.map(id=>`<span class="c${IT[id].r}" title="${IT[id].n}">${ic(IT[id].g)}</span>`).join('')||'<span class="sub" style="width:auto;border:0;background:none">Empty</span>'}</div></div>
+ <button class="btn go" data-go="gear">Change gear</button>`}
 function modal(h){$('#mbody').innerHTML=h;$('#modal').hidden=false}
 function showAway(){const o=offline;const items=Object.entries(o.got).sort((a,b)=>IT[b[0]].r-IT[a[0]].r);
  modal(`<h2>While you were away</h2><p class="sub">${dur(o.el)} passed.</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))">${items.slice(0,12).map(([id,n])=>`<div class="tile"><span class="n">+${n}</span><span class="c${IT[id].r}">${ic(IT[id].g)}</span><span style="font-size:13px">${IT[id].n}</span></div>`).join('')}</div>
@@ -463,11 +483,17 @@ function showAway(){const o=offline;const items=Object.entries(o.got).sort((a,b)
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.go){go(d.go);return}
+ if(d.go){$('#aside').classList.remove('open');go(d.go);return}
  if(d.gather)startGather(d.gather);
  else if(d.x==='extract')startExtract();
  else if(d.x==='stop')stopRun();
  else if(d.x==='close'){$('#modal').hidden=true}
+ else if(d.x==='side'){$('#aside').classList.toggle('open');return}
+ else if(d.x==='sellview'){const ids=vIds(),n=ids.reduce((a,i)=>a+S.vault[i],0),c=ids.reduce((a,i)=>a+price(i)*S.vault[i],0);if(!n)return;
+  const kt=ids.some(i=>IT[i].t==='book'||IT[i].t==='relic');
+  modal(`<h2>Sell ${n} item${n===1?'':'s'}?</h2><p>${ids.length} kind${ids.length===1?'':'s'} of item for <b>${fmt(c)} scrip</b>.${vrar.length?' Rarity: '+vrar.map(r=>RN[r]).join(', ')+'.':''}${vfilt!=='all'?' Category: '+TN[vfilt]+'.':''}</p>${kt?'<p class="sub">This includes books or artifacts you could use for knowledge in Activities.</p>':''}<p class="sub">This can't be undone.</p><div class="row"><button class="btn warn" data-x="sellconfirm">Sell for ${fmt(c)}</button><button class="btn" data-x="close">Cancel</button></div>`);return}
+ else if(d.x==='sellconfirm'){const ids=vIds();let c=0,n=0;ids.forEach(i=>{c+=price(i)*S.vault[i];n+=S.vault[i];delete S.vault[i]});S.scrip+=c;vsel=null;$('#modal').hidden=true;note(`Sold ${n} items for ${fmt(c)} scrip`)}
+ else if(d.vrar!==undefined){if(d.vrar==='all')vrar=[];else{const r=+d.vrar;vrar=vrar.includes(r)?vrar.filter(x=>x!==r):[...vrar,r]}}
  else if(d.x==='hire'){const c=hireCost();if(S.sup>=1&&S.scrip>=c&&S.crew.length<8){S.sup--;S.scrip-=c;const used=S.crew.map(x=>x.n);const nm=NAMES.find(n=>!used.includes(n))||'Recruit';S.crew.push({n:nm,lvl:1,z:Object.values(ZONE).find(unlocked).id,p:0,away:0});log(`${nm} joined the crew.`,'good')}}
  else if(d.x==='sellcommon'){for(const id in S.vault)if(IT[id].t==='art'&&IT[id].r===0){S.scrip+=price(id)*S.vault[id];delete S.vault[id]}}
  else if(d.x==='win'){S.won=true;log('You broadcast the Founding Charter on every frequency. The city heard.','good');modal(`<h2>The signal is out</h2><p class="lore">For eleven minutes, every radio in the city read the Founding Charter aloud: the clauses they cut, the promises they broke. Then the jammers came on. It was enough. People remember now.</p><button class="btn go" data-x="close">Keep going</button>`)}
