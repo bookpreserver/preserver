@@ -23,7 +23,8 @@ p{margin:0}
 header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#000;border-bottom:2px solid var(--acc)}
 .logo{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:900;font-size:24px;color:var(--acc);margin-right:auto;line-height:1;display:flex;align-items:center;gap:8px}.logo i{width:14px;height:14px;background:var(--pink);clip-path:polygon(0 0,100% 50%,0 100%)}
 .chips{order:2;flex-basis:100%;display:flex;flex-wrap:nowrap;gap:4px;font-size:13.5px;color:var(--dim);overflow-x:auto;scrollbar-width:none;margin:0 -4px}.chips::-webkit-scrollbar{display:none}.chips span{flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;background:var(--pan);border:1px solid var(--line);white-space:nowrap;cursor:help}.chips span.sep{margin-left:6px}.chips b{color:var(--ink)}#lo{order:1}.run{order:4}.chips .g{width:17px;height:17px;flex:none}.chips .lowf{border-color:var(--pink);color:var(--pink)}
-#abar{order:3;flex-basis:100%;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;font-size:13.5px}#abar:empty{display:none}#abar::-webkit-scrollbar{display:none}.ab{flex:none;display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;background:var(--pan);border:1px solid var(--line);border-left:3px solid var(--cyan);white-space:nowrap}.ab.crew{border-left-color:var(--acc)}.ab.warn{border-left-color:var(--pink)}.ab .g{width:18px;height:18px;flex:none}.ab .mini{width:70px;height:6px;background:var(--pan2);display:block}.ab .mini i{display:block;height:100%;width:0;background:var(--cyan)}.ab button{min-height:32px;padding:0 10px;border:1px solid var(--line);background:var(--pan2);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:4px}.ab button .g{width:14px;height:14px}.ab .dim{color:var(--dim)}.btn>.g{width:16px;height:16px;vertical-align:-2px;margin-right:6px}.finds{display:flex;flex-wrap:wrap;gap:6px}.finds span{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;background:var(--pan2);font-size:13.5px}.finds .g{width:18px;height:18px}
+#abar{order:3;flex-basis:100%;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;font-size:13.5px}#abar:empty{display:none}#abar::-webkit-scrollbar{display:none}.ab{flex:none;display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;background:var(--pan);border:1px solid var(--line);border-left:3px solid var(--cyan);white-space:nowrap}.ab.crew{border-left-color:var(--acc)}.ab.warn{border-left-color:var(--pink)}.ab .g{width:18px;height:18px;flex:none}.ab .mini{width:70px;height:6px;background:var(--pan2);display:block}.ab .mini i{display:block;height:100%;width:0;background:var(--cyan)}.ab button{min-height:32px;padding:0 10px;border:1px solid var(--line);background:var(--pan2);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:4px}.ab button .g{width:14px;height:14px}.ab .dim{color:var(--dim)}.btn>.g{width:16px;height:16px;vertical-align:-2px;margin-right:6px}.lpb{justify-self:start;min-height:38px;font-size:14px;display:inline-flex;gap:8px;align-items:center}.lpb .sub{font-size:12.5px;font-weight:400}.lpool{display:grid;gap:10px;padding:10px;background:#0b0c0c;border:1px solid var(--line)}.lpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:5px}.lp{display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--pan2);font-size:13.5px;line-height:1.2}.lp .ic,.lp svg.g{width:22px;height:22px;flex:none}.lp svg.wg{width:auto!important;height:18px!important}.lp b{flex:1;font-weight:600;color:var(--ink)}.lp.unk b{color:var(--dim);font-style:italic}.lp.unk svg{opacity:.45}.lp span{color:var(--dim);font-variant-numeric:tabular-nums;font-size:12.5px}.exs{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))!important}.exs b{font-size:24px!important}#modal .card{max-height:88vh;overflow:auto}
+.finds{display:flex;flex-wrap:wrap;gap:6px}.finds span{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;background:var(--pan2);font-size:13.5px}.finds .g{width:18px;height:18px}
 .chips b{color:var(--ink);font-weight:700}
 .run{flex-basis:100%;display:flex;align-items:center;gap:10px;font-size:14px}
 .run[hidden]{display:none}
@@ -486,7 +487,7 @@ const ACTS=[
 const KEY='contraband.v1';
 const fresh=()=>({v:1,scrip:0,know:0,sup:0,vault:{},seen:{},gear:{own:['sneak','tote','scrap'],eq:{feet:'sneak',bag:'tote',sec:'scrap'}},ups:{},cons:{med:2,stim:0},mods:{},kills:{},autoFight:false,autoAbil:true,axh:45,enc:null,
  pack:[],run:{st:'idle',z:null,p:0,t:0},heat:0,crew:[],act:null,rep:true,debt:0,hungry:false,
- log:[],clock:Date.now(),last:Date.now(),stats:{hauls:0,raids:0,items:0},won:false,saved:0});
+ log:[],clock:Date.now(),last:Date.now(),stats:{hauls:0,raids:0,items:0},won:false,saved:0,pg:[],hn:[],ht:0,exAll:false});
 let S=fresh();
 const has=(id)=>(S.vault[id]||0);
 const add=(id,n=1)=>{S.vault[id]=(S.vault[id]||0)+n;if(S.vault[id]<=0)delete S.vault[id];S.seen[id]=1};
@@ -502,7 +503,7 @@ let live=false,dirty=true,offline=null;
 
 /* ---------- simulation ---------- */
 function startGather(id){const z=ZONE[id];if(!z||!unlocked(z))return;if(S.run.st==='lowkey'||S.run.st==='extract'||S.run.st==='combat')return;S.run={st:'gather',z:id,p:0,t:0};dirty=true}
-function startExtract(){if(!S.pack.length||S.run.st==='extract'||S.run.st==='lowkey'||S.run.st==='combat')return;S.run={...S.run,st:'extract',t:5,eh:S.heat,back:S.run.st==='gather'||S.run.st==='full'};dirty=true}
+function startExtract(man){if(!(S.pack.length||(S.pg&&S.pg.length))||S.run.st==='extract'||S.run.st==='lowkey'||S.run.st==='combat')return;S.run={...S.run,st:'extract',t:5,eh:S.heat,man:!!man,back:S.run.st==='gather'||S.run.st==='full'};dirty=true}
 function stopRun(){if(S.run.st==='gather'||S.run.st==='full'){S.run={st:'idle',z:S.run.z,p:0,t:0};dirty=true}}
 function eatFood(){const f=Object.keys(S.vault).filter(id=>IT[id].t==='food').sort((a,b)=>IT[a].v-IT[b].v)[0];if(!f)return false;add(f,-1);return f}
 function pickFor(t){return Object.keys(S.vault).filter(id=>IT[id]&&IT[id].t===t).sort((a,b)=>IT[a].v-IT[b].v)[0]}
@@ -515,11 +516,12 @@ function step(dt){
   const z=ZONE[R.z];
   if(S.pack.length>=cap()){R.st='full';}
   else{const T=zt(z);R.p+=dt;S.heat+=z.h*(1-st.stl)*dt/T;
-   if(R.p>=T){R.p-=T;const id=roll(z.loot,st.lck);S.pack.push(id);S.stats.items++;
-    const first=!S.seen[id];S.seen[id]=1;if(live)toast(id,first);if(IT[id].r>=3)log(`Found ${IT[id].n} at ${z.n}.`,'good');dirty=true}
-   if(S.heat>=100){const n=S.pack.length;S.pack=[];S.heat=60;S.stats.raids++;S.run={st:'lowkey',z:R.z,p:0,t:25};
-    log(`Enforcers raided ${z.n}. You dropped ${n} item${n===1?'':'s'} and ran.`,'bad');if(live)note('Raided! You lost your pack.','bad');dirty=true}}
-  if(S.ups.courier&&S.run.st!=='lowkey'&&(S.run.st==='full'||S.heat>=S.axh)&&S.pack.length)startExtract();
+   if(R.p>=T){R.p-=T;const id=roll(z.loot,st.lck);if(!S.pack.length&&!S.pg.length)S.ht=S.clock;S.pack.push(id);S.stats.items++;
+    const first=!S.seen[id];if(first)S.hn.push(id);S.seen[id]=1;
+    if(Math.random()<GCH*(1+st.lck)){const g=gearRoll(z);if(g){S.pg.push(g);log(`Rare find at ${z.n}: ${GR[g].n}. Extract to keep it.`,'good');if(live)note(`Rare find: ${GR[g].n}! Extract to keep it.`)}}if(live)toast(id,first);if(IT[id].r>=3)log(`Found ${IT[id].n} at ${z.n}.`,'good');dirty=true}
+   if(S.heat>=100){const n=S.pack.length,gl=S.pg.length;S.pack=[];S.pg=[];S.hn=[];S.ht=0;S.heat=60;S.stats.raids++;S.run={st:'lowkey',z:R.z,p:0,t:25};
+    log(`Enforcers raided ${z.n}. You dropped ${n} item${n===1?'':'s'}${gl?` and ${gl} piece${gl>1?'s':''} of gear`:''} and ran.`,'bad');if(live)note('Raided! You lost your pack.','bad');dirty=true}}
+  if(S.ups.courier&&S.run.st!=='lowkey'&&(S.run.st==='full'||S.heat>=S.axh)&&(S.pack.length||S.pg.length))startExtract();
  }else if(R.st==='full'){if(S.ups.courier)startExtract()}
  if(S.run.st!=='gather')S.heat=Math.max(0,S.heat-5*dt);
  if(S.run.st==='extract'){S.run.t-=dt;if(S.run.t<=0)finishExtract()}
@@ -586,7 +588,7 @@ const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 function chips(){const pk=S.pack.length,cs=cstat(),st=stat(),fd=foodN(),low=crewEat()>0&&fd<crewEat()*5;setH($('#chips'),[['scrip','dollar','var(--acc)','$'+fmt(S.scrip),''],['food','bowl','var(--pink)',fmt(fd),'food'],['know','grad','var(--cyan)',fmt(S.know),'knowledge'],['sup','fist','var(--ink)',S.sup,'supporters'],['hp','heart','var(--pink)',cs.hp,'health'],['arm','plate','var(--cyan)',Math.round(cs.arm*100)+'%','armor'],['dps','xhair','var(--acc)',Math.round(Math.max(dps(cs.pri),dps(cs.sec))),'dmg/s'],['spd','bolt','var(--acc)','+'+Math.round(st.spd*100)+'%','speed'],['stl','ghost','var(--dim)',Math.round(st.stl*100)+'%','stealth'],['cap','pack','var(--ink)',cap(),'pack'],['lck','clover','var(--acc)','+'+Math.round(st.lck*100)+'%','luck']].map(([k,g,c,v,n],i)=>`<span data-tip="s:${k}" class="${i===4?'sep':''} ${k==='food'&&low?'lowf':''}"><svg class="g" viewBox="0 0 24 24" style="color:${c}" aria-hidden="true">${G[g]}</svg><b>${v}</b>${n?' '+n:''}</span>`).join(''));abar();
  const R=S.run,rb=$('#runbar');if(R.st==='idle'&&!pk){rb.hidden=true;return}rb.hidden=false;
  const z=ZONE[R.z];const lab={gather:`Gathering at ${z?z.n:''}`,full:'Pack full',extract:'Extracting…',lowkey:'Lying low',idle:'Holding a pack',combat:'Under attack!'}[R.st];
- setH(rb,`<span class="rl">${lab}</span><span class="pill" title="Pack">${pk}/${cap()}</span><span class="hw"><span class="hn">Heat <b data-l="heatn"></b></span><div class="meter heat" data-l="heatm"><i data-l="heat"></i>${S.ups.courier?`<span class="mk" style="left:${S.axh}%" title="Courier auto-extract"></span>`:''}</div></span>${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
+ setH(rb,`<span class="rl">${lab}</span><span class="pill" title="Pack">${pk}/${cap()}</span>${S.pg&&S.pg.length?`<span class="pill" style="color:var(--acc)" title="Rare gear in your pack">+${S.pg.length} gear</span>`:''}<span class="hw"><span class="hn">Heat <b data-l="heatn"></b></span><div class="meter heat" data-l="heatm"><i data-l="heat"></i>${S.ups.courier?`<span class="mk" style="left:${S.axh}%" title="Courier auto-extract"></span>`:''}</div></span>${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
  (R.st==='combat'?'':R.st==='extract'||R.st==='lowkey'?`<span class="pill" data-l="rt"></span>`:`<button class="btn go" data-x="extract" ${pk?'':'disabled'} style="min-height:38px">Extract</button>`))}
 function updLive(){document.querySelectorAll('[data-l]').forEach(el=>{const k=el.dataset.l;let w=null,t=null;
  if(k==='heat')w=Math.min(100,S.heat);
@@ -634,6 +636,22 @@ function hideout(){const W=400,H=230;let books='',n=0;const bc=['#c8ff00','#ff2f
 function doll(){const eq=S.gear.eq;return `<div class="doll"><svg class="fig" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="16" r="9" fill="#1c2022"/><path d="M36 30h28l6 34H30z" fill="#1c2022"/><path d="M36 32l-14 22M64 32l14 22" stroke="#1c2022" stroke-width="7" stroke-linecap="round"/><path d="M38 64l-6 30M62 64l6 30" stroke="#1c2022" stroke-width="9" stroke-linecap="round"/></svg>
  ${SLOTS.map(([k,n,x,y])=>{const g=GR[eq[k]];return `<button class="slot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" style="left:${x}%;top:${y}%" data-uneq="${k}" aria-label="${n}: ${g?g.n:'empty'}">${g?ic(g.g):''}<span>${g?g.n:n}</span></button>`}).join('')}</div>`}
 const stxt=st=>Object.entries(st).map(([k,v])=>k==='cap'?`+${v} pack`:`+${Math.round(v*100)}% ${({spd:'speed',stl:'stealth',lck:'luck'})[k]}`).join(', ')||'No bonus';
+const GCH=.006;
+const GSL={market:['bag','feet','legs','body','head','tool','sec'],lib:['head','body','tool','sec','gad'],metro:['bag','feet','legs','body','head','tool','sec','pri','armor','gad'],museum:['tool','head','sec','armor','body'],ministry:['pri','sec','armor','gad','head']};
+const SLN={head:'Head',tool:'Tool',body:'Body',bag:'Bag',legs:'Legs',feet:'Feet',pri:'Primary',sec:'Sidearm',armor:'Armor',gad:'Gadget'};
+const gearPool=z=>Object.values(GR).filter(g=>g.p>0&&GSL[ZLOC[z.id].id].includes(g.slot)&&!S.gear.own.includes(g.id)&&!(S.pg||[]).includes(g.id)&&g.k<=z.k+80);
+function gearRoll(z){const P=gearPool(z);if(!P.length)return null;const w=P.map(g=>1/(1+g.p/150));let r=w.reduce((a,b)=>a+b,0)*Math.random();for(let i=0;i<P.length;i++){if((r-=w[i])<=0)return P[i].id}return P[P.length-1].id}
+const TS={food:'food',book:'book',art:'artwork',relic:'artifact',tech:'tech'};
+let lpo={};
+const pct=x=>x>=10?Math.round(x)+'%':x>=1?x.toFixed(1)+'%':x.toFixed(2)+'%';
+function lootPool(z){const lck=stat().lck,e=Object.entries(z.loot).map(([id,w])=>[id,w*(1+lck*IT[id].r*1.5)]),T=e.reduce((a,b)=>a+b[1],0);
+ const byR=[0,0,0,0,0];e.forEach(([id,w])=>byR[IT[id].r]+=w);
+ e.sort((a,b)=>IT[b[0]].r-IT[a[0]].r||b[1]-a[1]);
+ const gp=gearPool(z),gc=GCH*(1+lck),seen=e.filter(([id])=>S.seen[id]).length;
+ return `<div class="lpool"><div class="row" style="gap:6px">${byR.map((w,r)=>w?`<span class="pill c${r}">${RN[r]} ${pct(w/T*100)}</span>`:'').join('')}<span class="sub sp">${seen}/${e.length} discovered</span></div>
+ <div class="lpg">${e.map(([id,w])=>{const it=IT[id],k=S.seen[id];return `<div class="lp c${it.r} ${k?'':'unk'}" data-tip="${k?'i:'+id:''}">${ic(k?it.g:TG[it.t])}<b>${k?it.n:`Unknown ${RN[it.r].toLowerCase()} ${TS[it.t]}`}</b><span>${pct(w/T*100)}</span></div>`}).join('')}</div>
+ <p class="sub"><b style="color:var(--ink)">Rare gear:</b> ${pct(gc*100)} chance with each item found (about 1 in ${Math.round(1/gc)}). It rides in your pack until you extract, and a raid or a lost fight takes it. Drops here: ${GSL[ZLOC[z.id].id].map(k=>SLN[k]).join(', ')}.</p>
+ ${gp.length?`<div class="lpg">${gp.map(g=>`<div class="lp" data-tip="g:${g.id}" style="color:var(--acc)">${ic(g.g)}<b>${g.n}</b><span>${SLN[g.slot]}</span></div>`).join('')}</div>`:'<p class="sub">You already own every piece of gear that can drop here.</p>'}</div>`}
 const lootTxt=z=>{const e=Object.entries(z.loot),s=e.reduce((a,b)=>a+b[1],0);return e.sort((a,b)=>b[1]-a[1]).slice(0,4).map(([id])=>IT[id].n).join(', ')+'…'};
 
 /* ---------- views ---------- */
@@ -652,7 +670,7 @@ V.locations=()=>`<div><h1>Locations</h1><p class="sub">Gather until your pack is
  ${S.ups.courier?`<div class="card"><label for="axh"><b>Courier auto-extract at heat ${S.axh}</b> <span class="sub">(ambush chance ${amb(S.axh)}%)</span></label><input type="range" id="axh" min="20" max="95" step="5" value="${S.axh}" style="width:100%;accent-color:var(--acc);min-height:44px"></div>`:''}
  ${LOCS.map(L=>`<section class="card">${scene(L)}<div><h2>${L.n}</h2><p class="sub">${L.d}</p></div>${L.z.map(z=>{const on=S.run.z===z.id&&S.run.st!=='idle';const u=unlocked(z);
   return `<div class="zone ${on?'on':''}"><div class="row"><h3>${z.n}</h3><span class="sp pill">Heat +${(z.h*(1-stat().stl)).toFixed(1)} / item</span></div>
-  ${u?`<p class="sub">1 item / ${zt(z).toFixed(1)}s · ${lootTxt(z)}</p>${bar('z:'+z.id)}
+  ${u?`<p class="sub">1 item / ${zt(z).toFixed(1)}s · ${lootTxt(z)}</p>${bar('z:'+z.id)}<button class="btn lpb" data-lp="${z.id}" aria-expanded="${!!lpo[z.id]}">${lpo[z.id]?'Hide loot pool':'Loot pool'} <span class="sub">${Object.keys(z.loot).length} items · rare gear</span></button>${lpo[z.id]?lootPool(z):''}
   <div class="row">${on&&(S.run.st==='gather'||S.run.st==='full')?`<button class="btn" data-x="stop">Stop</button><button class="btn go" data-x="extract" ${S.pack.length?'':'disabled'}>Extract ${S.pack.length}/${cap()}</button>${S.run.st==='full'?'<span class="c3">Pack full</span>':''}`:
    `<button class="btn go" data-gather="${z.id}" ${S.run.st==='extract'||S.run.st==='lowkey'||S.run.st==='combat'?'disabled':''}>Gather</button>${S.run.st==='lowkey'?'<span class="lock">Lying low after a raid…</span>':''}`}</div>`
   :`<p class="lock">Locked: needs ${z.k} knowledge (you have ${fmt(S.know)}).</p>`}</div>`}).join('')}</section>`).join('')}`;
@@ -707,7 +725,7 @@ function sideGear(){const st=stat(),eq=S.gear.eq;
  $('#aside').innerHTML=`<div class="row"><h3 style="flex:1">Loadout</h3><button class="btn" id="loX" data-x="side" aria-label="Close loadout" style="min-height:38px">Close</button></div>
  ${SLOTS.map(([k,n])=>{const g=GR[eq[k]];return `<button class="lslot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" data-go="gear">${g?ic(g.g):`<span style="width:28px;height:28px;border:1.5px dashed var(--line)"></span>`}<div><b>${g?g.n:'Empty'}</b><span>${n}${g?' · '+gtxt(g):''}</span></div></button>`}).join('')}
  <div class="lstats"><div data-tip="s:spd"><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div data-tip="s:stl"><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div data-tip="s:cap"><b>${cap()}</b><span>Pack size</span></div><div data-tip="s:lck"><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div>
- <div><h3 style="font-size:16px;margin-bottom:8px">Pack ${S.pack.length}/${cap()}</h3><div class="lpack">${S.pack.map(id=>`<span class="c${IT[id].r}" data-tip="i:${id}" aria-label="${IT[id].n}">${ic(IT[id].g)}</span>`).join('')||'<span class="sub" style="width:auto;border:0;background:none">Empty</span>'}</div></div>
+ <div><h3 style="font-size:16px;margin-bottom:8px">Pack ${S.pack.length}/${cap()}</h3><div class="lpack">${(S.pg||[]).map(g=>`<span data-tip="g:${g}" aria-label="${GR[g].n}" style="border-color:var(--acc);color:var(--acc)">${ic(GR[g].g)}</span>`).join('')}${S.pack.map(id=>`<span class="c${IT[id].r}" data-tip="i:${id}" aria-label="${IT[id].n}">${ic(IT[id].g)}</span>`).join('')||'<span class="sub" style="width:auto;border:0;background:none">Empty</span>'}</div></div>
  <h3 style="font-size:16px">Combat</h3>${CSLOTS.map(([k,n])=>{const g=GR[eq[k]];return `<button class="lslot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" data-go="gear">${g?ic(g.g):`<span style="width:28px;height:28px;border:1.5px dashed var(--line)"></span>`}<div><b>${g?g.n:'Empty'}</b><span>${n}${g&&g.cb.dmg?` · level ${wlvl(g.id)} · ${Math.round(dps(g.id))} dmg/s`:''}</span></div></button>`}).join('')}
  <div class="lstats"><div data-tip="s:hp"><b>${cstat().hp}</b><span>Health</span></div><div data-tip="s:arm"><b>${Math.round(cstat().arm*100)}%</b><span>Armor</span></div><div data-tip="s:med"><b>${S.cons.med}</b><span>Medkits</span></div><div data-tip="s:stim"><b>${S.cons.stim}</b><span>Stims</span></div></div>
  <button class="btn go" data-go="gear">Change gear</button>`}
@@ -835,8 +853,11 @@ function finishExtract(){const eh=S.run.eh??S.heat,R=S.run;
   if(live&&!S.autoFight&&!document.hidden){S.run={...R,st:'combat',t:0};openCombat(enc)}
   else{S.run={...R,st:'combat'};resolve(autoBattle(enc),enc,false)}}
  else deposit('')}
-function deposit(extra){const n=S.pack.length;S.pack.forEach(id=>add(id));S.pack=[];S.stats.hauls++;
- log(`Extracted ${n} item${n===1?'':'s'} to the vault.${extra}`);if(live&&!extra)note(`Extracted ${n} items to the vault`);
+function deposit(extra,info={}){const n=S.pack.length,items=S.pack.slice(),gear=(S.pg||[]).slice();
+ const sum={n,items,gear,nw:(S.hn||[]).filter(i=>items.includes(i)),val:items.reduce((a,i)=>a+price(i),0),kn:items.reduce((a,i)=>a+(['book','relic'].includes(IT[i].t)?KR[IT[i].r]:0),0),eh:Math.round(S.run.eh??S.heat),z:S.run.z,dur:S.ht?(S.clock-S.ht)/1000:0,...info};
+ S.pack.forEach(id=>add(id));S.pack=[];gear.forEach(g=>{if(!S.gear.own.includes(g))S.gear.own.push(g)});S.pg=[];S.hn=[];S.ht=0;S.stats.hauls++;
+ log(`Extracted ${n} item${n===1?'':'s'} to the vault${gear.length?' plus '+gear.map(g=>GR[g].n).join(', '):''}.${extra}`);
+ if(live&&(S.run.man||S.exAll)&&!document.hidden){if(!$('#cbx').hidden)pendSum=sum;else exPop(sum)}else if(live&&!extra)note(`Extracted ${n} items to the vault${gear.length?' + '+gear.length+' gear':''}`);
  const back=S.run.back&&S.ups.courier;S.run={st:back?'gather':'idle',z:S.run.z,p:0,t:0};dirty=true}
 function resolve(b,enc,shown){const out={res:b.done||'lose',scrip:0,drops:{},gear:null,lost:0};S.enc=null;
  b.kills.forEach(k=>{S.kills[k]=(S.kills[k]||0)+1});
@@ -847,10 +868,10 @@ function resolve(b,enc,shown){const out={res:b.done||'lose',scrip:0,drops:{},gea
   if(enc.foes.includes('censor')&&!S.gear.own.includes('hymn')&&Math.random()<.35){out.gear='hymn'}else if(pool.length&&Math.random()<.12)out.gear=pool[Math.floor(Math.random()*pool.length)].id;
   if(out.gear)S.gear.own.push(out.gear);S.stats.wins=(S.stats.wins||0)+1;S.heat=0;
   log(`Won a fight (${enc.name}): +$${out.scrip}${Object.keys(out.drops).length?', '+Object.entries(out.drops).map(([i,n])=>`${n} ${IT[i].n}`).join(', '):''}${out.gear?', found '+GR[out.gear].n:''}.`,'good');
-  deposit(' You fought your way out.')}
+  deposit(' You fought your way out.',{fight:'win',en:enc.name,fs:out.scrip,fd:out.drops,fg:out.gear})}
  else if(out.res==='flee'){const n=Math.ceil(S.pack.length/2);for(let i=0;i<n;i++)S.pack.splice(Math.floor(Math.random()*S.pack.length),1);out.lost=n;
-  log(`Fled from ${enc.name}, dropping ${n} item${n===1?'':'s'}.`,'bad');deposit(' You escaped with part of the haul.');S.run={st:'lowkey',z:S.run.z,p:0,t:15};S.heat=Math.min(S.heat,40)}
- else{out.lost=S.pack.length;S.pack=[];S.stats.raids++;S.stats.losses=(S.stats.losses||0)+1;S.heat=50;S.run={st:'lowkey',z:S.run.z,p:0,t:40};
+  log(`Fled from ${enc.name}, dropping ${n} item${n===1?'':'s'}.`,'bad');deposit(' You escaped with part of the haul.',{fight:'flee',en:enc.name,fl:n});S.run={st:'lowkey',z:S.run.z,p:0,t:15};S.heat=Math.min(S.heat,40)}
+ else{out.lost=S.pack.length;const gl=S.pg.length;if(live&&!shown&&(S.run.man||S.exAll)&&!document.hidden)exPop({lost:1,n:out.lost,gl,en:enc.name,eh:Math.round(enc.eh),z:S.run.z,items:[],gear:[],nw:[]});S.pack=[];S.pg=[];S.hn=[];S.ht=0;S.stats.raids++;S.stats.losses=(S.stats.losses||0)+1;S.heat=50;S.run={st:'lowkey',z:S.run.z,p:0,t:40};
   log(`Overrun by ${enc.name}. You lost your pack (${out.lost} items) and are lying low.`,'bad')}
  if(!shown&&live)note(out.res==='win'?`Ambush! You won: +$${out.scrip}`:out.res==='flee'?'Ambush! You fled and lost half your pack':'Ambush! You were overrun and lost your pack',out.res==='win'?'':'bad');
  dirty=true;return out}
@@ -873,7 +894,23 @@ function endCombat(){const b=CB.b;if(!b)return;const out=resolve(b,b.enc,true);c
  ${b.kills.length?`<p class="sub">Defeated: ${Object.entries(b.kills.reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).map(([k,n])=>`${n}× ${HOST[k].n}`).join(', ')}</p>`:''}
  ${drops.length||out.gear?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">${drops.map(([id,n])=>`<div class="tile" data-tip="i:${id}"><span class="n">+${n}</span><span class="c${IT[id].r}">${ic(IT[id].g)}</span><span>${IT[id].n}</span></div>`).join('')}${out.gear?`<div class="tile sel" data-tip="g:${out.gear}">${ic(GR[out.gear].g)}<span>${GR[out.gear].n}</span><span class="c4 rar">New gear</span></div>`:''}</div>`:''}
  <button class="btn go" data-cb="close">Continue</button></div>`;r.querySelector('button').focus()}
-function closeCombat(){cancelAnimationFrame(CB.raf);CB.b=null;$('#cbx').hidden=true;render();save()}
+function closeCombat(){cancelAnimationFrame(CB.raf);CB.b=null;$('#cbx').hidden=true;render();save();if(pendSum){const p=pendSum;pendSum=null;exPop(p)}}
+let pendSum=null;
+function exPop(m){const z=ZONE[m.z],cnt={};m.items.forEach(i=>cnt[i]=(cnt[i]||0)+1);const ids=Object.keys(cnt).sort((a,b)=>IT[b].r-IT[a].r||IT[b].v-IT[a].v);
+ const best=ids[0],byT={};m.items.forEach(i=>byT[IT[i].t]=(byT[IT[i].t]||0)+1);
+ const fight=m.lost?`<span style="color:var(--pink)">Ambushed by ${m.en} and overrun</span>`:m.fight==='win'?`<span class="c2">Ambushed by ${m.en}: you won, +$${m.fs}</span>`:m.fight==='flee'?`<span style="color:var(--pink)">Ambushed by ${m.en}: you fled and dropped ${m.fl}</span>`:`<span class="c1">No ambush</span> <span class="sub">(${amb(m.eh)}% chance)</span>`;
+ const st=(v,l,c='')=>`<div class="stat"><b class="${c}">${v}</b><span>${l}</span></div>`;
+ modal(`<div class="row"><h2 style="flex:1">${m.lost?'Haul lost':'Haul extracted'}</h2><span class="pill">${z?z.n:''}</span></div>
+ <p>${fight}</p>
+ ${m.lost?`<p class="sub">You lost ${m.n} item${m.n===1?'':'s'}${m.gl?` and ${m.gl} piece${m.gl>1?'s':''} of rare gear`:''}. You are lying low while the heat dies down.</p>`:`
+ <div class="stats exs">${st(m.n,'Items')}${st('$'+fmt(m.val),'Market value','c4')}${st(m.kn?'+'+m.kn:'0','Knowledge if read or studied')}${st(m.eh,'Heat at extract')}${m.dur?st(dur(m.dur),'Time out'):''}${m.dur>20?st((m.n/(m.dur/60)).toFixed(1),'Items per minute'):''}</div>
+ ${m.gear.length?`<div class="exg"><h3 style="font-size:16px;color:var(--acc)">Rare gear recovered</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${m.gear.map(g=>`<div class="tile f" data-tip="g:${g}" style="border-color:var(--acc)">${ic(GR[g].g)}<b>${GR[g].n}</b><span class="sub">${SLN[GR[g].slot]} · added to Gear</span></div>`).join('')}</div></div>`:''}
+ ${m.fg?`<p class="c3">The patrol also dropped: <b>${GR[m.fg].n}</b></p>`:''}
+ ${m.nw.length?`<p><b class="c3">New to the codex:</b> ${m.nw.map(i=>`<span class="c${IT[i].r}" data-tip="i:${i}">${IT[i].n}</span>`).join(', ')}</p>`:''}
+ <p class="sub">${Object.entries(byT).map(([t,n])=>`${n} ${TN[t].toLowerCase()}`).join(' · ')}${best?` · best find: <span class="c${IT[best].r}">${IT[best].n}</span>`:''}</p>
+ <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr));max-height:38vh;overflow:auto">${ids.map(i=>`<div class="tile" data-tip="i:${i}"><span class="n" style="position:absolute;top:4px;right:6px;font-size:12px">×${cnt[i]}</span><span class="c${IT[i].r}" style="width:30px;height:30px">${ic(IT[i].g)}</span><span style="font-size:12.5px">${IT[i].n}</span></div>`).join('')}</div>`}
+ <label class="row sub" style="gap:8px"><input type="checkbox" id="exall" ${S.exAll?'checked':''} style="width:20px;height:20px;accent-color:var(--acc)"> Also show this after courier auto-extracts</label>
+ <div class="row">${m.lost?'':`<button class="btn" data-go="vault" data-close="1">Open vault</button><button class="btn" data-go="market" data-close="1">Sell in market</button>`}<button class="btn go sp" data-x="close">${S.run.st==='gather'?'Keep gathering':'Close'}</button></div>`)}
 function hudC(){const b=CB.b,p=b.p,W=b.w[b.act];$('#cbhp').style.width=(p.hp/p.max*100)+'%';$('#cbhpv').textContent=`${Math.ceil(p.hp)} / ${p.max}`;
  const wt=b.swap>0?'Swapping…':W.ammo<=0?`Reloading ${W.g.n}…`:`${W.g.n} · ${W.ammo}/${W.g.cb.mag}`;if($('#cbw').textContent!==wt)$('#cbw').textContent=wt;
  const set=(id,txt,dis)=>{const e=$(id);if(e.dataset.t!==txt){e.dataset.t=txt;e.querySelector('span').textContent=txt}e.disabled=dis};
@@ -1072,9 +1109,10 @@ function coach(){const c=$('#coach'),sp=$('#spot');if(!S.tut||!S.tut.on||!$('#cb
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.cb){if(d.cb==='close')closeCombat();else if(d.cb==='speed'){CB.speed=CB.speed===1?2:CB.speed===2?3:1;b.textContent=CB.speed+'×'}else if(CB.b)CB.b.use(d.cb);return}
- if(d.go){$('#aside').classList.remove('open');go(d.go);return}
+ if(d.go){$('#aside').classList.remove('open');if(d.close)$('#modal').hidden=true;go(d.go);return}
  if(d.gather)startGather(d.gather);
- else if(d.x==='extract')startExtract();
+ else if(d.lp){lpo[d.lp]=!lpo[d.lp];render()}
+ else if(d.x==='extract')startExtract(true);
  else if(d.x==='stop')stopRun();
  else if(d.x==='close'){$('#modal').hidden=true;coach()}
  else if(d.x==='actstop'){stopAct()}
@@ -1113,7 +1151,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.mod){const L=wlvl(d.mod),m=MODS[L];if(m&&S.scrip>=120*L&&Object.entries(m).every(([i,n])=>has(i)>=n)){S.scrip-=120*L;Object.entries(m).forEach(([i,n])=>add(i,-n));S.mods[d.mod]=L+1;note(`${GR[d.mod].n} upgraded to level ${L+1}`)}}
  else return;
  render();save()});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='cbauto'){S.autoAbil=t.checked;if(CB.b)CB.b.auto=t.checked;return}if(t.id==='autofight'||t.id==='autoabil'){S[t.id==='autofight'?'autoFight':'autoAbil']=t.checked;save();return}if(t.id==='axh'){S.axh=+t.value;render();save();return}if(t.id==='rep'){S.rep=t.checked;if(!S.rep)S.wait=null;save()}else if(t.dataset.cz!==undefined){const c=S.crew[+t.dataset.cz];if(!t.value&&c.z)c.lz=c.z;c.z=t.value||null;c.p=0;t.blur();render();save()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='exall'){S.exAll=t.checked;save();return}if(t.id==='cbauto'){S.autoAbil=t.checked;if(CB.b)CB.b.auto=t.checked;return}if(t.id==='autofight'||t.id==='autoabil'){S[t.id==='autofight'?'autoFight':'autoAbil']=t.checked;save();return}if(t.id==='axh'){S.axh=+t.value;render();save();return}if(t.id==='rep'){S.rep=t.checked;if(!S.rep)S.wait=null;save()}else if(t.dataset.cz!==undefined){const c=S.crew[+t.dataset.cz];if(!t.value&&c.z)c.lz=c.z;c.z=t.value||null;c.p=0;t.blur();render();save()}});
 
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
