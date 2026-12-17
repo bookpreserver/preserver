@@ -436,14 +436,16 @@ function buildNav(){$('#nav').innerHTML=NAV.map(([id,n,g])=>`<button data-go="${
 function go(v){if(!NAV.some(n=>n[0]===v))v='home';view=v;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();$('#main').scrollTop=0}
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&v!==view)go(v)});
 const bar=(k,cls='')=>`<div class="meter ${cls}"><i data-l="${k}"></i></div>`;
-function chips(){const pk=S.pack.length;$('#chips').innerHTML=`<span><b>${fmt(S.scrip)}</b> scrip</span><span><b>${fmt(S.know)}</b> knowledge</span><span><b>${S.sup}</b> supporters</span>`;
+const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
+function chips(){const pk=S.pack.length;setH($('#chips'),`<span><b>${fmt(S.scrip)}</b> scrip</span><span><b>${fmt(S.know)}</b> knowledge</span><span><b>${S.sup}</b> supporters</span>`);
  const R=S.run,rb=$('#runbar');if(R.st==='idle'&&!pk){rb.hidden=true;return}rb.hidden=false;
  const z=ZONE[R.z];const lab={gather:`Gathering at ${z?z.n:''}`,full:'Pack full',extract:'Extracting…',lowkey:'Lying low',idle:'Holding a pack',combat:'Under attack!'}[R.st];
- rb.innerHTML=`<span style="white-space:nowrap">${lab}</span><span class="pill">${pk}/${cap()}</span><span style="color:var(--dim)">Heat</span>${bar('heat','heat')}${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now">Ambush ${amb(R.st==='extract'?R.eh:S.heat)}%</span>`:''}`+
- (R.st==='combat'?'':R.st==='extract'||R.st==='lowkey'?`<span class="pill" data-l="rt"></span>`:`<button class="btn go" data-x="extract" ${pk?'':'disabled'} style="min-height:38px">Extract</button>`)}
+ setH(rb,`<span style="white-space:nowrap">${lab}</span><span class="pill">${pk}/${cap()}</span><span style="color:var(--dim)">Heat</span>${bar('heat','heat')}${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
+ (R.st==='combat'?'':R.st==='extract'||R.st==='lowkey'?`<span class="pill" data-l="rt"></span>`:`<button class="btn go" data-x="extract" ${pk?'':'disabled'} style="min-height:38px">Extract</button>`))}
 function updLive(){document.querySelectorAll('[data-l]').forEach(el=>{const k=el.dataset.l;let w=null,t=null;
  if(k==='heat')w=Math.min(100,S.heat);
  else if(k==='rt')t=dur(S.run.t);
+ else if(k==='amb')t=`Ambush ${amb(S.run.st==='extract'?S.run.eh:S.heat)}%`;
  else if(k.startsWith('z:')){const z=ZONE[k.slice(2)];w=S.run.z===z.id&&S.run.st==='gather'?S.run.p/zt(z)*100:0}
  else if(k==='act'&&S.act){w=S.act.p/ACTS.find(a=>a.id===S.act.id).dur*100}
  else if(k.startsWith('c:')){const c=S.crew[+k.slice(2)];if(c&&ZONE[c.z]){w=c.p/(ZONE[c.z].t*2.5)*100}else w=0}
