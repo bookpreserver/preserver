@@ -22,7 +22,7 @@ p{margin:0}
 .app{display:grid;grid-template-columns:76px minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);height:100%}
 header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#000;border-bottom:2px solid var(--acc)}
 .logo{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:900;font-size:24px;color:var(--acc);margin-right:auto;line-height:1;display:flex;align-items:center;gap:8px}.logo i{width:14px;height:14px;background:var(--pink);clip-path:polygon(0 0,100% 50%,0 100%)}
-.chips{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--dim)}
+.chips{order:2;flex-basis:100%;display:flex;flex-wrap:nowrap;gap:4px;font-size:13.5px;color:var(--dim);overflow-x:auto;scrollbar-width:none;margin:0 -4px}.chips::-webkit-scrollbar{display:none}.chips span{flex:none;padding:3px 8px;background:var(--pan);border:1px solid var(--line);white-space:nowrap;cursor:help}.chips span.sep{margin-left:6px}.chips b{color:var(--ink)}#lo{order:1}.run{order:3}
 .chips b{color:var(--ink);font-weight:700}
 .run{flex-basis:100%;display:flex;align-items:center;gap:10px;font-size:14px}
 .run[hidden]{display:none}
@@ -98,8 +98,9 @@ aside{background:#000;border-left:1px solid var(--line);overflow-y:auto;padding:
 .hpb{height:12px;background:var(--pan2);position:relative}.hpb i{position:absolute;inset:0 auto 0 0;background:var(--acc)}
 #cbres{position:absolute;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px;z-index:2;overflow:auto}#cbres[hidden]{display:none}#cbres .card{max-width:480px;width:100%}
 @media(max-width:600px){.abil .btn{font-size:12px}}
-#tip{position:fixed;z-index:30;pointer-events:none;width:max-content;max-width:min(300px,calc(100vw - 24px));background:#000;border:1px solid var(--line);border-top:3px solid var(--tc,var(--acc));padding:10px 12px;display:grid;gap:5px;font-size:14px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.7)}
-#tip[hidden]{display:none}#tip b{font-size:15.5px}#tip .k{color:var(--dim);font-size:13px}#tip .u{color:var(--acc);font-size:13.5px}#tip .lore{font-size:13px}
+#tip{position:fixed;z-index:30;pointer-events:auto;width:max-content;max-width:min(300px,calc(100vw - 24px));background:#000;border:1px solid var(--line);border-top:3px solid var(--tc,var(--acc));padding:10px 12px;display:grid;gap:5px;font-size:14px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.7)}
+#tip[hidden]{display:none}#tip .ta{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#tip .ta .btn{min-height:38px;padding:0 12px;font-size:13.5px}#tip .src{font-size:13px;color:var(--ink)}
+#coach{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 24px));background:#000;border:1px solid var(--acc);padding:14px 16px;display:grid;gap:8px;box-shadow:0 10px 30px rgba(0,0,0,.7)}#coach[hidden]{display:none}#coach.top{bottom:auto;top:calc(110px + env(safe-area-inset-top))}#coach h3{color:var(--acc)}#coach .n{font-size:13px;color:var(--dim)}#coach .do{color:var(--pink);font-weight:700;font-size:14.5px}#coach p{font-size:15px}#spot{position:fixed;z-index:11;pointer-events:none;border:2px solid var(--acc);box-shadow:0 0 0 4px rgba(200,255,0,.25),0 0 0 9999px rgba(0,0,0,.45);transition:all .2s}#spot[hidden]{display:none}@media(prefers-reduced-motion:reduce){#spot{transition:none}}#tip b{font-size:15.5px}#tip .k{color:var(--dim);font-size:13px}#tip .u{color:var(--acc);font-size:13.5px}#tip .lore{font-size:13px}
 [data-tip]{-webkit-touch-callout:none}
 .pill{display:inline-block;padding:1px 8px;border-radius:0;background:var(--pan2);font-size:13px;color:var(--dim)}
 .lock{color:var(--dim);font-size:14px}
@@ -111,7 +112,7 @@ label.ck input{width:20px;height:20px;accent-color:var(--acc)}
 .toast .ic{width:22px;height:22px;flex:none}
 @keyframes up{from{transform:translateY(10px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:9;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:14;padding:16px}
 .modal[hidden]{display:none}
 .modal .card{max-width:440px;width:100%}
 .prog{display:grid;gap:6px}
@@ -136,6 +137,8 @@ label.ck input{width:20px;height:20px;accent-color:var(--acc)}
 </div>
 <div id="toasts" aria-live="polite"></div>
 <div id="tip" role="tooltip" hidden></div>
+<div id="spot" hidden></div>
+<div id="coach" role="dialog" aria-label="Tutorial" hidden></div>
 <div class="cbx" id="cbx" hidden role="dialog" aria-label="Combat">
  <div class="cbtop"><div><h2 id="cbn">Ambush</h2><span id="cbt" class="sub"></span><div id="cbe" class="row" style="margin-top:6px"></div></div>
  <div class="row"><label class="ck"><input type="checkbox" id="cbauto"> Auto abilities</label><button class="btn" data-cb="speed" id="cbs">1×</button></div></div>
@@ -364,9 +367,9 @@ function startExtract(){if(!S.pack.length||S.run.st==='extract'||S.run.st==='low
 function stopRun(){if(S.run.st==='gather'||S.run.st==='full'){S.run={st:'idle',z:S.run.z,p:0,t:0};dirty=true}}
 function eatFood(){const f=Object.keys(S.vault).filter(id=>IT[id].t==='food').sort((a,b)=>IT[a].v-IT[b].v)[0];if(!f)return false;add(f,-1);return true}
 function pickFor(t){return Object.keys(S.vault).filter(id=>IT[id]&&IT[id].t===t).sort((a,b)=>IT[a].v-IT[b].v)[0]}
-function startAct(id){const a=ACTS.find(x=>x.id===id);if(!a||S.act)return;
+function startAct(id,item){const a=ACTS.find(x=>x.id===id);if(!a||S.act)return;
  if(id==='soup'){let n=0;for(const f in S.vault)if(IT[f].t==='food')n+=S.vault[f];if(n<5)return;for(let i=0;i<5;i++)eatFood();S.act={id,item:null,p:0};}
- else{const it=pickFor(a.t);if(!it)return;add(it,-1);S.act={id,item:it,p:0}}dirty=true}
+ else{const it=item&&has(item)&&IT[item].t===a.t?item:pickFor(a.t);if(!it)return;add(it,-1);S.act={id,item:it,p:0}}dirty=true}
 function step(dt){
  S.clock+=dt*1000;const st=stat(),R=S.run;
  if(R.st==='gather'){
@@ -415,7 +418,7 @@ function catchUp(show){const now=Date.now(),max=(S.ups.safe?24:8)*3600,el=Math.m
 function boot(data){
  let d=data&&data.v?data:null;
  if(!d){try{const j=localStorage.getItem(KEY);if(j)d=JSON.parse(j)}catch(e){}}
- if(d)S=load(d);else log('You set up the hideout in a cellar under the old bakery. Time to find food.');
+ if(d)S=load(d);else{log('You set up the hideout in a cellar under the old bakery. Time to find food.');S.tut={s:0,on:true}}
  if(S.run.st==='combat'){live=false;const e=S.enc||makeEnc(S.heat,S.run.z);resolve(autoBattle(e),e,false)}
  catchUp();buildNav();go(location.hash.slice(1)||'home');if(offline&&Object.keys(offline.got).length+offline.k+offline.s>0)showAway();
  window.claude?.hot?.snapshot?.(()=>S);
@@ -441,7 +444,7 @@ function go(v){if(!NAV.some(n=>n[0]===v))v='home';view=v;if(location.hash.slice(
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&v!==view)go(v)});
 const bar=(k,cls='')=>`<div class="meter ${cls}"><i data-l="${k}"></i></div>`;
 const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
-function chips(){const pk=S.pack.length;setH($('#chips'),`<span><b>${fmt(S.scrip)}</b> scrip</span><span><b>${fmt(S.know)}</b> knowledge</span><span><b>${S.sup}</b> supporters</span>`);
+function chips(){const pk=S.pack.length,cs=cstat(),st=stat();setH($('#chips'),[['scrip',fmt(S.scrip),'scrip'],['know',fmt(S.know),'knowledge'],['sup',S.sup,'supporters'],['hp',cs.hp,'health'],['arm',Math.round(cs.arm*100)+'%','armor'],['dps',Math.round(Math.max(dps(cs.pri),dps(cs.sec))),'dmg/s'],['spd','+'+Math.round(st.spd*100)+'%','speed'],['stl',Math.round(st.stl*100)+'%','stealth'],['cap',cap(),'pack'],['lck','+'+Math.round(st.lck*100)+'%','luck']].map(([k,v,n],i)=>`<span data-tip="s:${k}" class="${i===3?'sep':''}"><b>${v}</b> ${n}</span>`).join(''));
  const R=S.run,rb=$('#runbar');if(R.st==='idle'&&!pk){rb.hidden=true;return}rb.hidden=false;
  const z=ZONE[R.z];const lab={gather:`Gathering at ${z?z.n:''}`,full:'Pack full',extract:'Extracting…',lowkey:'Lying low',idle:'Holding a pack',combat:'Under attack!'}[R.st];
  setH(rb,`<span style="white-space:nowrap">${lab}</span><span class="pill">${pk}/${cap()}</span><span style="color:var(--dim)">Heat</span>${bar('heat','heat')}${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
@@ -456,7 +459,7 @@ function updLive(){document.querySelectorAll('[data-l]').forEach(el=>{const k=el
  else if(k.startsWith('ca:')){const c=S.crew[+k.slice(3)];if(c)t=c.away>S.clock?'Lying low, '+dur((c.away-S.clock)/1000):S.hungry?'Hungry, not working':c.z==='escort'?'Escorting you, ready to fight':c.z?'Working':'Unassigned'}
  if(w!==null)el.style.width=Math.max(0,Math.min(100,w))+'%';if(t!==null&&el.textContent!==t)el.textContent=t})}
 function tick(){const now=Date.now();let dt=(now-S.last)/1000;S.last=now;if(dt>5){S.last=now-dt*1000;catchUp(true);dirty=true}else{while(dt>0){const d=Math.min(1,dt);step(d);dt-=d}}
- if(dirty&&!down&&now-lastR>350&&!(document.activeElement&&document.activeElement.tagName==='SELECT')){render()}else{chips();updLive()}}
+ if(dirty&&!down&&now-lastR>350&&!(document.activeElement&&document.activeElement.tagName==='SELECT')){render()}else{chips();updLive();coach()}}
 
 /* ---------- scenes ---------- */
 function rnd(seed){let s=seed;return()=>(s=(s*9301+49297)%233280)/233280}
@@ -496,7 +499,8 @@ V.home=()=>{const nz=Object.values(ZONE).filter(z=>!unlocked(z)).sort((a,b)=>a.k
  const goals=[[S.know>=1000,`Gather 1,000 knowledge (${fmt(S.know)} so far)`],[has('radio')>0,'Keep an old radio in the vault'],[has('charter')>0,'Recover the Founding Charter from the Central archive']];
  return `<h1>The hideout</h1>${hideout()}
  <div class="stats"><div class="stat"><b>${fmt(S.scrip)}</b><span>Scrip</span></div><div class="stat"><b>${fmt(S.know)}</b><span>Knowledge</span></div><div class="stat"><b>${S.sup}</b><span>Supporters</span></div><div class="stat"><b>${S.crew.length}</b><span>Crew</span></div><div class="stat"><b>${disc}/${Object.keys(IT).length}</b><span>Codex found</span></div></div>
- <div class="two"><div class="card"><h3>Next step</h3>${S.run.st==='idle'&&!S.stats.hauls?`<p>Go to Locations and start gathering at ValuMart ruins. Fill your pack, then extract before the heat meter hits the top.</p><button class="btn go" data-go="locations">Go to Locations</button>`:
+ <div class="stats"><div class="stat"><b>${S.stats.hauls}</b><span>Hauls extracted</span></div><div class="stat"><b>${S.stats.items}</b><span>Items found</span></div><div class="stat"><b>${S.stats.wins||0} / ${S.stats.losses||0}</b><span>Fights won / lost</span></div><div class="stat"><b>${S.stats.raids}</b><span>Hauls lost</span></div><div class="stat"><b>${Object.values(S.kills).reduce((a,b)=>a+b,0)}</b><span>Enemies defeated</span></div></div>
+ <div class="two"><div class="card"><div class="row"><h3 style="flex:1">Next step</h3><button class="btn" data-x="tour">${S.tut&&S.tut.done?'Replay the tour':'Take the tour'}</button></div>${S.run.st==='idle'&&!S.stats.hauls?`<p>Go to Locations and start gathering at ValuMart ruins. Fill your pack, then extract before the heat meter hits the top.</p><button class="btn go" data-go="locations">Go to Locations</button>`:
  nz?`<p>${nz.n} opens at ${nz.k} knowledge.</p>${`<div class="meter"><i style="width:${Math.min(100,S.know/nz.k*100)}%"></i></div>`}<p class="sub">Read books in Activities to gain knowledge.</p>`:'<p>Every location is open to you.</p>'}
  <h3 style="margin-top:6px">Broadcast the free signal</h3><div class="steps">${goals.map(([d,t])=>`<div class="step ${d?'done':''}"><i></i><span>${t}</span></div>`).join('')}</div>
  ${goals.every(g=>g[0])&&!S.won?'<button class="btn go" data-x="win">Broadcast</button>':S.won?'<p class="c4">The signal is out. The city heard the truth. Keep collecting, the codex is not full yet.</p>':''}</div>
@@ -510,9 +514,9 @@ V.locations=()=>`<div><h1>Locations</h1><p class="sub">Gather until your pack is
    `<button class="btn go" data-gather="${z.id}" ${S.run.st==='extract'||S.run.st==='lowkey'||S.run.st==='combat'?'disabled':''}>Gather</button>${S.run.st==='lowkey'?'<span class="lock">Lying low after a raid…</span>':''}`}</div>`
   :`<p class="lock">Locked: needs ${z.k} knowledge (you have ${fmt(S.know)}).</p>`}</div>`}).join('')}</section>`).join('')}`;
 V.gear=()=>{const st=stat();const cs=cstat();const list=S.gear.own.filter(id=>GR[id]&&(gtab==='all'||(gtab==='wear'?['head','body','legs','feet'].includes(GR[id].slot):gtab==='weap'?['pri','sec'].includes(GR[id].slot):gtab==='cbt'?['armor','gad'].includes(GR[id].slot):GR[id].slot===gtab)));
- return `<h1>Gear</h1><div class="two"><div class="card">${doll()}<div class="stats"><div class="stat"><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div class="stat"><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div class="stat"><b>${cap()}</b><span>Pack size</span></div><div class="stat"><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div><p class="sub">Tap a slot to take an item off.</p></div>
- <div class="card"><h3>Combat loadout</h3><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${CSLOTS.map(([k,n])=>{const g=GR[S.gear.eq[k]];return `<button class="tile ${g?'sel':''}" data-tip="${g?'g:'+g.id:''}" data-uneq="${k}" aria-label="${n}: ${g?g.n:'empty'}">${g?ic(g.g):ic('box')}<b>${g?g.n:'Empty'}</b><span class="rar" style="color:var(--dim)">${n}${g&&g.cb.dmg?` · level ${wlvl(g.id)}`:''}</span></button>`}).join('')}</div>
- <div class="stats"><div class="stat"><b>${cs.hp}</b><span>Health</span></div><div class="stat"><b>${Math.round(cs.arm*100)}%</b><span>Armor</span></div><div class="stat"><b>${Math.round(cs.dodge*100)}%</b><span>Dodge</span></div><div class="stat"><b>${Math.round(Math.max(dps(cs.pri),dps(cs.sec)))}</b><span>Damage / s</span></div></div>
+ return `<h1>Gear</h1><div class="two"><div class="card">${doll()}<div class="stats"><div class="stat" data-tip="s:spd"><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div class="stat" data-tip="s:stl"><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div class="stat" data-tip="s:cap"><b>${cap()}</b><span>Pack size</span></div><div class="stat" data-tip="s:lck"><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div><p class="sub">Tap a slot to take an item off.</p></div>
+ <div class="card" id="cload"><h3>Combat loadout</h3><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${CSLOTS.map(([k,n])=>{const g=GR[S.gear.eq[k]];return `<button class="tile ${g?'sel':''}" data-tip="${g?'g:'+g.id:''}" data-uneq="${k}" aria-label="${n}: ${g?g.n:'empty'}">${g?ic(g.g):ic('box')}<b>${g?g.n:'Empty'}</b><span class="rar" style="color:var(--dim)">${n}${g&&g.cb.dmg?` · level ${wlvl(g.id)}`:''}</span></button>`}).join('')}</div>
+ <div class="stats"><div class="stat" data-tip="s:hp"><b>${cs.hp}</b><span>Health</span></div><div class="stat" data-tip="s:arm"><b>${Math.round(cs.arm*100)}%</b><span>Armor</span></div><div class="stat" data-tip="s:dodge"><b>${Math.round(cs.dodge*100)}%</b><span>Dodge</span></div><div class="stat" data-tip="s:dps"><b>${Math.round(Math.max(dps(cs.pri),dps(cs.sec)))}</b><span>Damage / s</span></div></div>
  <p class="sub">${S.cons.med} medkits · ${S.cons.stim} stims. Buy guns, armor and supplies in the Market armory.</p>
  <label class="ck"><input type="checkbox" id="autofight" ${S.autoFight?'checked':''}> Resolve ambushes instantly, without the battle screen</label>
  <label class="ck"><input type="checkbox" id="autoabil" ${S.autoAbil?'checked':''}> Use gadgets, medkits and stims automatically in battle</label></div></div>
@@ -550,15 +554,15 @@ V.codex=()=>{const lists={items:Object.values(IT).map(i=>({k:i.id,n:i.n,g:i.g,r:
  return `<h1>Codex</h1><div class="tabs">${[['items','Artifacts'],['gear','Gear'],['hostiles','Hostiles'],['places','Places']].map(([k,n])=>`<button data-ctab="${k}" aria-pressed="${ctab===k}">${n}</button>`).join('')}</div>
  <div class="card"><div class="row"><h3>${f} of ${L.length} recorded</h3></div><div class="meter"><i style="width:${f/L.length*100}%"></i></div>
  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${L.map(x=>`<div class="tile ${x.f?'':'locked'}" data-tip="${x.f&&ctab!=='places'?({items:'i:',gear:'g:',hostiles:'h:'})[ctab]+x.k:''}" style="text-align:left;justify-items:start"><div class="row"><span class="${x.r!==null&&x.f?'c'+x.r:''}" style="width:34px;height:34px">${ic(x.f?x.g:'eye','')}</span><b>${x.f?x.n:'Unknown'}</b></div><span class="rar ${x.r!==null?'c'+x.r:''}">${x.f?x.s:x.r!==null?RN[x.r]:'Not found yet'}</span>${x.f?`<p class="lore">${x.l}</p>`:''}</div>`).join('')}</div></div>`};
-function render(){dirty=false;if(tipEl&&!document.body.contains(tipEl))hideTip();lastR=Date.now();chips();sideGear();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===view?'page':'false'));
- const m=$('#main'),y=m.scrollTop;m.innerHTML=`<div class="wrap">${V[view]()}</div>`;m.scrollTop=y;updLive()}
+function render(){dirty=false;lastR=Date.now();chips();sideGear();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===view?'page':'false'));
+ const m=$('#main'),y=m.scrollTop;m.innerHTML=`<div class="wrap">${V[view]()}</div>`;m.scrollTop=y;updLive();refreshTip();coach()}
 function sideGear(){const st=stat(),eq=S.gear.eq;
  $('#aside').innerHTML=`<div class="row"><h3 style="flex:1">Loadout</h3><button class="btn" id="loX" data-x="side" aria-label="Close loadout" style="min-height:38px">Close</button></div>
  ${SLOTS.map(([k,n])=>{const g=GR[eq[k]];return `<button class="lslot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" data-go="gear">${g?ic(g.g):`<span style="width:28px;height:28px;border:1.5px dashed var(--line)"></span>`}<div><b>${g?g.n:'Empty'}</b><span>${n}${g?' · '+gtxt(g):''}</span></div></button>`}).join('')}
- <div class="lstats"><div><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div><b>${cap()}</b><span>Pack size</span></div><div><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div>
+ <div class="lstats"><div data-tip="s:spd"><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div data-tip="s:stl"><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div data-tip="s:cap"><b>${cap()}</b><span>Pack size</span></div><div data-tip="s:lck"><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div>
  <div><h3 style="font-size:16px;margin-bottom:8px">Pack ${S.pack.length}/${cap()}</h3><div class="lpack">${S.pack.map(id=>`<span class="c${IT[id].r}" data-tip="i:${id}" aria-label="${IT[id].n}">${ic(IT[id].g)}</span>`).join('')||'<span class="sub" style="width:auto;border:0;background:none">Empty</span>'}</div></div>
  <h3 style="font-size:16px">Combat</h3>${CSLOTS.map(([k,n])=>{const g=GR[eq[k]];return `<button class="lslot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" data-go="gear">${g?ic(g.g):`<span style="width:28px;height:28px;border:1.5px dashed var(--line)"></span>`}<div><b>${g?g.n:'Empty'}</b><span>${n}${g&&g.cb.dmg?` · level ${wlvl(g.id)} · ${Math.round(dps(g.id))} dmg/s`:''}</span></div></button>`}).join('')}
- <div class="lstats"><div><b>${cstat().hp}</b><span>Health</span></div><div><b>${Math.round(cstat().arm*100)}%</b><span>Armor</span></div><div><b>${S.cons.med}</b><span>Medkits</span></div><div><b>${S.cons.stim}</b><span>Stims</span></div></div>
+ <div class="lstats"><div data-tip="s:hp"><b>${cstat().hp}</b><span>Health</span></div><div data-tip="s:arm"><b>${Math.round(cstat().arm*100)}%</b><span>Armor</span></div><div data-tip="s:med"><b>${S.cons.med}</b><span>Medkits</span></div><div data-tip="s:stim"><b>${S.cons.stim}</b><span>Stims</span></div></div>
  <button class="btn go" data-go="gear">Change gear</button>`}
 function armory(){const own=id=>S.gear.own.includes(id);const sec=(t,f)=>`<h3>${t}</h3><div class="grid">${Object.values(GR).filter(g=>g.cb&&g.p>0&&f(g)).map(g=>{const lk=S.know<g.k;return `<div class="tile ${lk?'locked':''}" data-tip="g:${g.id}">${ic(g.g)}<span>${g.n}</span><span class="rar" style="color:var(--dim)">${CSLOTS.find(s=>s[0]===g.slot)[1]} · ${ctxt(g)}</span>${own(g.id)?'<span class="c4 rar">Owned</span>':lk?`<span class="lock">Needs ${g.k} knowledge</span>`:`<button class="btn go" data-buy="${g.id}" ${S.scrip<g.p?'disabled':''}>${g.p} scrip</button>`}</div>`}).join('')}</div>`;
  const ws=S.gear.own.filter(id=>GR[id]&&GR[id].cb&&GR[id].cb.dmg);
@@ -808,27 +812,98 @@ function drawC(){const b=CB.b,c=$('#cbc').getContext('2d'),W=CB.W,H=CB.H,s=Math.
  c.restore()}
 
 /* ---------- tooltips ---------- */
-function tipHTML(key){const [t,id]=[key.slice(0,1),key.slice(2)];
+let tipHTML=function(key){const [t,id]=[key.slice(0,1),key.slice(2)];
  if(t==='i'){const it=IT[id];if(!it)return null;const n=has(id),u={book:`Read in Activities for +${KR[it.r]} knowledge`,relic:`Study in Activities for +${Math.round(KR[it.r]*1.5)} knowledge`,art:`Exhibit for ${Math.round(it.v*1.5*(S.ups.forger?1.25:1))} scrip and +${Math.ceil(KR[it.r]/2)} knowledge`,food:'Feeds your crew, or 5 make a soup kitchen run',tech:'Sells well, and some weapon mods need it'}[it.t];
   const mod=MODS.findIndex(m=>m&&m[id]);
   return [`var(--r${it.r})`,`<b>${it.n}</b><span class="k">${RN[it.r]} ${TN[it.t].toLowerCase()} · sells for ${price(id)} scrip${n?` · you have ${n}`:''}</span><span class="u">${u}${mod>0?` (level ${mod} to ${mod+1} mods)`:''}</span><span class="lore">${it.l}</span>`]}
  if(t==='g'){const g=GR[id];if(!g)return null;const slot=(SLOTS.find(x=>x[0]===g.slot)||CSLOTS.find(x=>x[0]===g.slot))[1],eq=S.gear.eq[g.slot]===id,own=S.gear.own.includes(id),w=g.cb&&g.cb.dmg;
   return ['var(--acc)',`<b>${g.n}</b><span class="k">${slot}${w?` · level ${wlvl(id)} · ${Math.round(dps(id))} damage / s`:''}${eq?' · equipped':own?' · owned':g.p?` · ${g.p} scrip${g.k?`, needs ${g.k} knowledge`:''}`:' · boss drop only'}</span><span class="u">${gtxt(g)}</span><span class="lore">${g.l}</span>`]}
  if(t==='h'){const h=HOST[id];if(!h)return null;return ['var(--pink)',`<b>${h.n}</b><span class="k">${h.hp} base health${h.arm?` · ${Math.round(h.arm*100)}% armor`:''}${h.boss?' · boss':''} · defeated ${S.kills[id]||0}</span><span class="u">Drops ${IT[h.drop[0]].n} (${Math.round(h.drop[1]*100)}% chance)</span><span class="lore">${h.l}</span>`]}
- return null}
-let tipEl=null,lpT=0,lpFired=false;
-function showTip(el,x,y,up){const k=el.dataset.tip,r=k&&tipHTML(k),tp=$('#tip');if(!r){tp.hidden=true;tipEl=null;return}
- if(tipEl!==el){tp.innerHTML=r[1];tp.style.setProperty('--tc',r[0]);tipEl=el}tp.hidden=false;
- const w=tp.offsetWidth,h=tp.offsetHeight,W=innerWidth,H=innerHeight;let L=x+14,T=y+18;if(up){L=x-w/2;T=y-h-36;if(T<8)T=y+36}if(L+w>W-8)L=Math.max(8,W-w-8);if(L<8)L=8;if(T+h>H-8)T=Math.max(8,y-h-14);tp.style.left=L+'px';tp.style.top=T+'px'}
-function hideTip(){$('#tip').hidden=true;tipEl=null}
-addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const el=e.target.closest&&e.target.closest('[data-tip]');if(el&&el.dataset.tip)showTip(el,e.clientX,e.clientY);else if(tipEl)hideTip()},{passive:true});
-addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'){hideTip();return}hideTip();clearTimeout(lpT);lpFired=false;const el=e.target.closest&&e.target.closest('[data-tip]');if(!el||!el.dataset.tip)return;const x=e.clientX,y=e.clientY;
- lpT=setTimeout(()=>{lpFired=true;showTip(el,x,y,true)},450)},true);
-addEventListener('pointerup',()=>{clearTimeout(lpT);if(lpFired)setTimeout(hideTip,1600)},true);
+ return null};
+const SINFO={scrip:['Scrip','Money. Earn it by selling items, winning fights and holding exhibitions. Spend it on gear, supplies, crew and contacts.'],
+ know:['Knowledge','Earned by reading books, studying artifacts and exhibiting art. Unlocks new locations and better gear.'],
+ sup:['Supporters','Neighbours you fed at the soup kitchen. Each new crew member needs one.'],
+ hp:['Health','How much damage you can take in a fight. 100, plus your armor.'],arm:['Armor','Cuts the damage of every hit you take in a fight.'],dodge:['Dodge','Chance for an enemy shot to miss you completely.'],
+ dps:['Damage per second','Expected damage from your best equipped weapon, counting accuracy, pellets and upgrades.'],
+ spd:['Speed','How fast you gather. Higher speed means less time per item.'],stl:['Stealth','Reduces the heat each item adds. Capped at 70%.'],
+ cap:['Pack size','How many items you can carry before you must extract. Base 6.'],lck:['Luck','Makes rarer items more likely when you gather.'],
+ med:['Medkits','Use one in a fight to restore 45% of your health.'],stim:['Combat stims','Use one in a fight to shoot 70% faster for 6 seconds.']};
+function srcs(k){const L=[];const add=(g,v)=>L.push(`${g.n} ${v}`);
+ if(['spd','stl','cap','lck'].includes(k))Object.values(S.gear.eq).forEach(id=>{const g=GR[id];if(g&&g.st[k])add(g,k==='cap'?'+'+g.st[k]:'+'+Math.round(g.st[k]*100)+'%')});
+ if(k==='cap')L.unshift('Base 6');if(k==='hp')L.unshift('Base 100');
+ if(['hp','arm','dodge'].includes(k)){const g=GR[S.gear.eq.armor];if(g&&g.cb[k])add(g,k==='hp'?'+'+g.cb.hp:Math.round(g.cb[k]*100)+'%')}
+ if(k==='dps'){const c=cstat();[c.pri,c.sec].forEach(id=>{if(GR[id])add(GR[id],Math.round(dps(id))+' dmg/s')})}
+ return L.length?`<span class="src">${L.join(' · ')}</span>`:''}
+function tipActs(key){const t=key[0],id=key.slice(2),B=(a,l,dis,go)=>`<button class="btn ${go?'go':''}" ${a} ${dis?'disabled':''}>${l}</button>`;let h='';
+ if(t==='i'&&IT[id]){const it=IT[id],n=has(id);if(!n)return '';const A={book:['read','Read'],relic:['study','Study'],art:['exhibit','Exhibit']}[it.t];
+  if(A){const a=ACTS.find(x=>x.id===A[0]);h+=B(`data-actitem="${A[0]}:${id}"`,S.act?`${A[1]} (busy)`:`${A[1]} · ${a.dur/(S.ups.desk?1.5:1)}s`,!!S.act,1)}
+  if(it.t==='food'){let f=0;for(const x in S.vault)if(IT[x].t==='food')f+=S.vault[x];h+=B('data-act="soup"','Soup kitchen (5 food)',!!S.act||f<5,1)}
+  if(it.t==='tech'&&MODS.some(m=>m&&m[id]))h+=B('data-gomod="1"','Weapon mods',false);
+  h+=B(`data-sell="${id}"`,`Sell 1 · ${price(id)}`,false);if(n>1)h+=B(`data-sellall="${id}"`,`Sell all ${n} · ${fmt(price(id)*n)}`,false)}
+ if(t==='g'&&GR[id]){const g=GR[id],own=S.gear.own.includes(id),eq=S.gear.eq[g.slot]===id;
+  if(own)h+=B(`data-eq="${id}"`,eq?'Unequip':'Equip',false,!eq);
+  else if(g.p)h+=B(`data-buy="${id}"`,S.know<g.k?`Needs ${g.k} knowledge`:`Buy · ${g.p} scrip`,S.know<g.k||S.scrip<g.p,1);
+  const L=wlvl(id),m=own&&g.cb&&g.cb.dmg&&MODS[L];if(m){const ok=S.scrip>=120*L&&Object.entries(m).every(([i,n])=>has(i)>=n);h+=B(`data-mod="${id}"`,`Upgrade to level ${L+1}`,!ok)}}
+ if(t==='s'&&(id==='med'||id==='stim')){const it=SUP.find(x=>x[0]===id);h+=B(`data-sup="${id}" data-q="1"`,`Buy 1 · ${it[2]}`,S.scrip<it[2],1)+B(`data-sup="${id}" data-q="5"`,`Buy 5 · ${it[2]*5}`,S.scrip<it[2]*5)}
+ return h?`<div class="ta">${h}</div>`:''}
+const tipHTML0=tipHTML;
+tipHTML=function(key){if(key[0]==='s'){const k=key.slice(2),I=SINFO[k];if(!I)return null;return ['var(--cyan)',`<b>${I[0]}</b><span>${I[1]}</span>${srcs(k)}`]}return tipHTML0(key)};
+const TP={el:null,key:null,pin:false,hT:0,rect:null};let lpT=0,lpFired=false;
+function fillTip(){const r=TP.key&&tipHTML(TP.key);const tp=$('#tip');if(!r){hideTip();return false}setH(tp,r[1]+tipActs(TP.key));tp.style.setProperty('--tc',r[0]);return true}
+function placeTip(R){const tp=$('#tip'),w=tp.offsetWidth,h=tp.offsetHeight,W=innerWidth,H=innerHeight;let L,T;
+ if(R.right+8+w<=W-8){L=R.right+8;T=R.top}else if(R.left-8-w>=8){L=R.left-8-w;T=R.top}else{L=R.left+R.width/2-w/2;T=R.top-h-8;if(T<8)T=R.bottom+8}
+ L=Math.max(8,Math.min(L,W-w-8));T=Math.max(8,Math.min(T,H-h-8));tp.style.left=L+'px';tp.style.top=T+'px'}
+function openTip(el,pin){clearTimeout(TP.hT);TP.el=el;TP.key=el.dataset.tip;TP.pin=pin;TP.rect=el.getBoundingClientRect();if(!fillTip())return;$('#tip').hidden=false;placeTip(TP.rect)}
+function hideTip(){clearTimeout(TP.hT);clearTimeout(TP.sw);$('#tip').hidden=true;TP.el=null;TP.key=null;TP.pin=false}
+function refreshTip(){if(!TP.key||$('#tip').hidden)return;if(TP.el&&!document.body.contains(TP.el)){TP.el=document.querySelector(`[data-tip="${TP.key}"]`)}
+ if(!TP.el&&!TP.pin){hideTip();return}if(fillTip())placeTip(TP.el?TP.el.getBoundingClientRect():TP.rect)}
+addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const inTip=e.target.closest&&e.target.closest('#tip');if(inTip){clearTimeout(TP.hT);clearTimeout(TP.sw);return}
+ const el=e.target.closest&&e.target.closest('[data-tip]');if(el&&el.dataset.tip){clearTimeout(TP.sw);if($('#tip').hidden)openTip(el,false);else if(TP.el!==el){TP.sw=setTimeout(()=>openTip(el,false),260)}else clearTimeout(TP.hT)}
+ else if(TP.key&&!TP.pin){clearTimeout(TP.hT);TP.hT=setTimeout(hideTip,220)}},{passive:true});
+addEventListener('pointermove',e=>{if(e.pointerType==='touch'||!$('#tip').hidden)return;const el=e.target.closest&&e.target.closest('[data-tip]');if(el&&el.dataset.tip)openTip(el,false)},{passive:true});
+addEventListener('pointerout',e=>{if(e.pointerType==='touch'||!TP.key||TP.pin)return;if(!e.relatedTarget){clearTimeout(TP.hT);TP.hT=setTimeout(hideTip,220)}},{passive:true});
+addEventListener('pointerdown',e=>{const inTip=e.target.closest&&e.target.closest('#tip');if(inTip)return;clearTimeout(lpT);lpFired=false;
+ if(TP.key&&(TP.pin||e.pointerType!=='touch'))hideTip();if(e.pointerType!=='touch')return;
+ const el=e.target.closest&&e.target.closest('[data-tip]');if(!el||!el.dataset.tip)return;lpT=setTimeout(()=>{lpFired=true;openTip(el,true)},450)},true);
+addEventListener('pointerup',()=>clearTimeout(lpT),true);
 addEventListener('pointercancel',()=>clearTimeout(lpT),true);
-addEventListener('scroll',hideTip,true);
-addEventListener('click',e=>{if(lpFired){lpFired=false;e.preventDefault();e.stopPropagation()}},true);
+addEventListener('scroll',e=>{if(e.target&&e.target.closest&&e.target.closest('#tip'))return;if(TP.key)hideTip()},true);
+addEventListener('click',e=>{if(lpFired){lpFired=false;if(!(e.target.closest&&e.target.closest('#tip'))){e.preventDefault();e.stopPropagation()}}},true);
 addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('[data-tip]'))e.preventDefault()});
+addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+
+/* ---------- tutorial ---------- */
+const TUT=[
+ {v:'home',t:'Welcome to Preserver',b:'The Directorate is erasing the past. Your job is to raid the city for food, books, art and artifacts, get them home, and keep them safe. This tour covers the basics in about two minutes.'},
+ {v:'locations',sel:'[data-gather="valu"],.zone.on',t:'Raid a location',b:'Locations are where you gather. Gathering finds one item every few seconds and puts it in your pack.',d:'Tap Gather at ValuMart ruins',ok:()=>S.run.st!=='idle'||S.pack.length>0},
+ {sel:'#runbar',t:'Heat and your pack',b:'Every item you find raises heat. At 100 heat the enforcers raid you and you lose the whole pack. Your pack also has a size limit, shown next to it.'},
+ {sel:'#runbar [data-x="extract"],#runbar',t:'Extract your haul',b:'Extracting takes 5 seconds and moves your pack to the vault. The pink badge is the chance of an ambush when you extract. Higher heat means more ambushes.',d:'Tap Extract',ok:()=>S.stats.hauls>(S.tut.h0||0)||['extract','combat'].includes(S.run.st)},
+ {t:'Ambushes and fighting',b:'When an ambush hits, a battle starts. Your guns fire on their own. Tap an enemy to focus fire, and use your gadget, medkits and stims from the buttons. Win and you keep the haul plus scrip and parts. Flee and you keep half. Lose and the pack is gone.'},
+ {v:'vault',sel:'#main .vault .grid,#main .vault .card',t:'The vault',b:'Everything you extract lands here. Sort it on the left and filter by category or rarity. Hover over an item, or long-press it on a phone, to see what it is for, with buttons to sell or use it.'},
+ {v:'market',mt:'sell',sel:'#main .card',t:'Selling',b:'The black market buys anything for scrip. Sell what you do not need, but think twice about books and artifacts: they are worth more as knowledge.'},
+ {v:'activities',sel:'[data-act="read"]',t:'Reading and studying',b:'Activities turn items into progress. Read books and study artifacts for knowledge, which unlocks new locations and better gear. The Burned branch library is where to find books.'},
+ {v:'activities',sel:'[data-act="soup"]',t:'Soup kitchen and exhibitions',b:'A soup kitchen turns 5 food into a supporter, and you need supporters to recruit crew. A secret exhibition sells a piece of art for 1.5 times its value. Tick Repeat to keep an activity running while you play or are away.'},
+ {v:'gear',sel:'.doll',t:'Gear',b:'Clothing, tools and bags make you faster, quieter and luckier, and let you carry more. Tap a slot to take something off, and tap an item below to equip it.'},
+ {v:'gear',sel:'#cload',t:'Combat loadout',b:'Your primary weapon, sidearm, armor and gadget decide how fights go. You start with a scrap pistol. You can also have ambushes resolve instantly here, without the battle screen.'},
+ {v:'market',mt:'armory',sel:'#main .card',t:'The armory',b:'Buy guns, armor, gadgets, medkits and stims here, and upgrade weapons with parts that enemies drop. A pipe rifle for 60 scrip is a good first buy.'},
+ {v:'crew',sel:'[data-x="hire"]',t:'Crew',b:'Recruit crew with 1 supporter and some scrip. They gather on their own, even while you are away, and each eats 1 food every 90 seconds. You can also assign them to escort you in fights.'},
+ {v:'market',mt:'ups',sel:'#main .card',t:'Contacts',b:'Contacts are permanent upgrades. Courier contacts auto-extracts for you, which is the key to idle play. You choose the heat it extracts at on the Locations page.'},
+ {sel:'#chips',t:'Your stats',b:'The bar at the top shows your resources and your stats. Hover over or long-press any of them to see what it does and which gear it comes from.'},
+ {v:'codex',sel:'#main .tabs',t:'The codex',b:'Every artifact, piece of gear, enemy and place you discover is recorded here.'},
+ {v:'home',sel:'.steps',t:'Your goal',b:'Gather 1,000 knowledge, keep an old radio, and recover the Founding Charter from the Central archive. Then broadcast it to the whole city. You can replay this tour from the Home page at any time.'}];
+let tutSel=null,tutScrolled=-1;
+function tutGo(i){if(!S.tut)S.tut={s:0,on:true};if(i>=TUT.length){S.tut={s:0,on:false,done:true};$('#coach').hidden=true;$('#spot').hidden=true;note('Tour finished. Good luck out there.');render();save();return}
+ i=Math.max(0,i);S.tut.s=i;S.tut.on=true;const st=TUT[i];if(i===3)S.tut.h0=S.stats.hauls;if(st.mt)mtab=st.mt;hideTip();tutScrolled=-1;if(st.v&&st.v!==view)go(st.v);else render();save()}
+function tutNav(k){const i=S.tut?S.tut.s:0;if(k==='next')tutGo(i+1);else if(k==='back')tutGo(i-1);else if(k==='skip'){S.tut={s:0,on:false,done:true};$('#coach').hidden=true;$('#spot').hidden=true;render();save()}}
+function coach(){const c=$('#coach'),sp=$('#spot');if(!S.tut||!S.tut.on||!$('#cbx').hidden||!$('#modal').hidden){c.hidden=true;sp.hidden=true;return}
+ const i=S.tut.s,st=TUT[i];if(!st){c.hidden=true;sp.hidden=true;return}const done=st.ok&&st.ok();
+ const h=`<span class="n">Tour · step ${i+1} of ${TUT.length}</span><h3>${st.t}</h3><p>${st.b}</p>${st.d?`<span class="do">${done?'Done!':st.d}</span>`:''}<div class="row"><button class="btn" data-tut="back" ${i?'':'disabled'}>Back</button><button class="btn go" data-tut="next">${i===TUT.length-1?'Finish':st.d&&!done?'Skip this step':'Next'}</button><button class="btn sp" data-tut="skip">End tour</button></div>`;
+ if(c._h!==h){c._h=h;c.innerHTML=h}c.hidden=false;
+ let el=null;if(st.sel)for(const q of st.sel.split(',')){el=document.querySelector(q);if(el&&el.offsetParent!==null)break;el=null}
+ if(el){if(tutScrolled!==i){tutScrolled=i;const r0=el.getBoundingClientRect();if(r0.top<90||r0.bottom>innerHeight-200)el.scrollIntoView({block:'center'})}
+  const r=el.getBoundingClientRect();sp.hidden=false;Object.assign(sp.style,{left:r.left-6+'px',top:r.top-6+'px',width:r.width+12+'px',height:Math.min(r.height,innerHeight*.6)+12+'px'});
+  c.classList.toggle('top',r.top+r.height/2>innerHeight*.5)}else{sp.hidden=true;c.classList.remove('top')}
+ if(done&&!st._adv){st._adv=1;setTimeout(()=>{st._adv=0;if(S.tut&&S.tut.on&&S.tut.s===i)tutGo(i+1)},900)}}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -837,7 +912,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.gather)startGather(d.gather);
  else if(d.x==='extract')startExtract();
  else if(d.x==='stop')stopRun();
- else if(d.x==='close'){$('#modal').hidden=true}
+ else if(d.x==='close'){$('#modal').hidden=true;coach()}
  else if(d.x==='side'){$('#aside').classList.toggle('open');return}
  else if(d.x==='sellview'){const ids=vIds(),n=ids.reduce((a,i)=>a+S.vault[i],0),c=ids.reduce((a,i)=>a+price(i)*S.vault[i],0);if(!n)return;
   const kt=ids.some(i=>IT[i].t==='book'||IT[i].t==='relic');
@@ -861,6 +936,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.buy){const g=GR[d.buy];if(S.scrip>=g.p&&S.know>=g.k&&!S.gear.own.includes(g.id)){S.scrip-=g.p;S.gear.own.push(g.id);S.gear.eq[g.slot]=g.id;note(`Bought and equipped ${g.n}`)}}
  else if(d.up){const u=UPS.find(x=>x[0]===d.up);if(S.scrip>=u[2]&&S.know>=u[3]&&!S.ups[u[0]]){S.scrip-=u[2];S.ups[u[0]]=1;note(`${u[1]} acquired`)}}
  else if(d.act){S.wait=d.act;startAct(d.act)}
+ else if(d.actitem){const [a,it]=d.actitem.split(':');S.wait=a;startAct(a,it);note(`Started: ${ACTS.find(x=>x.id===a).n}`)}
+ else if(d.gomod){mtab='armory';hideTip();go('market');return}
+ else if(d.x==='tour'){S.tut={s:0,on:true};tutGo(0);return}
+ else if(d.tut){tutNav(d.tut);return}
  else if(d.sup){const it=SUP.find(x=>x[0]===d.sup),q=+d.q||1;if(S.scrip>=it[2]*q){S.scrip-=it[2]*q;S.cons[d.sup]+=q}}
  else if(d.mod){const L=wlvl(d.mod),m=MODS[L];if(m&&S.scrip>=120*L&&Object.entries(m).every(([i,n])=>has(i)>=n)){S.scrip-=120*L;Object.entries(m).forEach(([i,n])=>add(i,-n));S.mods[d.mod]=L+1;note(`${GR[d.mod].n} upgraded to level ${L+1}`)}}
  else return;
