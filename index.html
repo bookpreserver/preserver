@@ -82,6 +82,34 @@ svg.g{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .slot.f{border-style:solid;border-color:var(--acc);color:var(--ink)}
 .slot .ic{width:30px;height:30px}
 svg.hi{width:28px;height:28px;flex:none}
+svg.g.wg{width:auto!important;aspect-ratio:2/1;max-width:100%}
+.lslot svg.wg,.slot svg.wg{width:100%!important;height:auto!important}.tile svg.wg{width:min(110px,90%)!important;height:auto!important}
+.run .rl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.run .pill{white-space:nowrap}
+.run .hw{flex:1;min-width:110px;display:flex;align-items:center;gap:8px}.run .hw .meter{min-width:60px;height:10px;overflow:visible}.run .hw .meter i{transition:width .2s linear}
+.run .hn{white-space:nowrap;color:var(--dim);font-variant-numeric:tabular-nums}.run .hn b{color:var(--ink)}
+.meter .mk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--cyan)}
+.meter.hot i{background:var(--pink)}
+@media(max-width:640px){
+ .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ nav{grid-row:3;grid-column:1;display:flex;overflow-x:auto;scrollbar-width:none;border-right:0;border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom)}
+ nav::-webkit-scrollbar{display:none}
+ nav button{flex:1 1 0;min-width:0;padding:6px 0 5px;font-size:10px;min-height:54px;border-left:0;border-top:3px solid transparent;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ nav button[aria-current=page]{border-top-color:var(--acc)}
+ nav svg.g{width:22px;height:22px}
+ main{grid-column:1;padding:14px 12px 28px}
+ header{padding:8px 12px;gap:6px 10px}
+ .logo{font-size:20px}.logo i{width:11px;height:11px}
+ #lo{min-height:34px!important;padding:0 12px;font-size:14px}
+ .chips,#abar{font-size:12.5px}.chips span{padding:2px 7px}.chips .g{width:15px;height:15px}
+ .ab{padding:2px 4px 2px 8px;gap:6px}.ab button{min-height:30px;padding:0 8px}
+ .run{flex-wrap:wrap;gap:6px 8px;font-size:13px}.run .rl{flex:1 1 0}
+ .run .hw{order:9;flex-basis:100%}
+ .run .btn{min-height:36px!important;padding:0 14px}
+ h1{font-size:28px}.wrap{gap:14px}.card{padding:13px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+ .doll{max-width:330px}.slot{font-size:11px;padding:2px}.slot .ic{width:26px;height:26px}
+ #toasts,#coach{bottom:calc(66px + env(safe-area-inset-bottom))}
+}
 aside{background:#000;border-left:1px solid var(--line);overflow-y:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:280px;display:grid;gap:14px;align-content:start}
 .lslot{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;background:var(--pan);border:1px solid var(--line);border-left:3px solid var(--line);padding:8px 10px;min-height:56px}
 .lslot.f{border-left-color:var(--acc)}.lslot .ic{width:28px;height:28px}.lslot b{display:block;font-size:14.5px;line-height:1.2}.lslot span{font-size:13px;color:var(--dim)}
@@ -220,6 +248,25 @@ shield:'<path d="M6 3h12v12l-6 6-6-6z"/><path d="M9 8h6"/>',
 cross:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
 mech:'<rect x="7" y="4" width="10" height="9" rx="1"/><path d="M9 13l-3 8M15 13l3 8M7 8H3M17 8h4"/><circle cx="12" cy="8" r="1.6"/>',
 mono:'<path d="M8 3h8v18H8z"/><circle cx="12" cy="10" r="2"/>',
+mk2:'<ellipse cx="12" cy="14.2" rx="5.4" ry="6.4"/><path d="M6.8 12h10.4M6.8 16.4h10.4M10 8v12.4M14 8v12.4M10 4.6h4v3.2h-4z"/><path d="M14 5q4 .4 3.6 5"/><circle cx="8.4" cy="5" r="1.7"/>',
+m18:'<rect x="7" y="7.4" width="10" height="13.6" rx="1"/><path d="M7 11h10M7 17.4h10M10 4.4h4v3h-4z"/><path d="M14 4.8q4 .3 3.6 4.6"/><circle cx="8.6" cy="4.4" r="1.6"/>',
+m84:'<rect x="8" y="8" width="8" height="13" rx="1"/><circle cx="10.4" cy="11.4" r=".7"/><circle cx="13.6" cy="11.4" r=".7"/><circle cx="10.4" cy="14.6" r=".7"/><circle cx="13.6" cy="14.6" r=".7"/><circle cx="10.4" cy="17.8" r=".7"/><circle cx="13.6" cy="17.8" r=".7"/><path d="M10.4 5h3.2v3h-3.2zM13.6 5.4q3.6.3 3.2 4.4"/><circle cx="9" cy="4.6" r="1.4"/>',
+kev:'<path d="M7 3.5h2.6q2.4 2.6 4.8 0H17l2 4.4V20.5H5V7.9z"/><path d="M5 12.5h14M5 16.5h14"/>',
+ghil:'<path d="M8 9q4-8 8 0l2 11.6M6 20.6L8 9"/><path d="M6 20.6l1-2.6 1 2.6 1-2.6 1 2.6 1-2.6 1 2.6 1-2.6 1 2.6 1-2.6 1 2.6 1-2.6 1 2.6M9.4 12.4l-2 2M14.6 12.4l2 2M10 16l-1.6 1.6M14 16l1.6 1.6M12 11v3"/>',
+eod:'<circle cx="12" cy="7.2" r="4.6"/><rect x="9" y="5.4" width="6" height="3.2" rx=".8"/><path d="M5 22v-6.6Q5 12 9 12h6q4 0 4 3.4V22M8.6 12q3.4 2.6 6.8 0M9 16.5h6"/>',
+bottle:'<path d="M10 3h4v4.2l1.6 2.6V21H8.4V9.8L10 7.2z"/><path d="M8.4 13h7.2M8.4 17.6h7.2"/>',
+cheese:'<path d="M3 18v-4.4L14 6l7 5v7z"/><path d="M3 13.6L21 11"/><circle cx="8.4" cy="15.6" r="1.1"/><circle cx="15" cy="15" r="1.3"/><circle cx="17.6" cy="13" r=".6"/>',
+camera:'<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.6"/><path d="M8.2 7l1.4-2.6h4.8L15.8 7"/><circle cx="17.6" cy="10" r=".6"/>',
+typew:'<path d="M7 4h10v5H7zM4 9h16l-1 6H5zM4.6 15L3.4 20h17.2L19.4 15M7 12h1M10 12h1M13 12h1M16 12h1M8 17.6h8"/>',
+tape:'<rect x="3" y="6" width="18" height="12" rx="1.5"/><circle cx="8.5" cy="11.4" r="2"/><circle cx="15.5" cy="11.4" r="2"/><path d="M10.5 11.4h3M7 18l1.4-3h7.2L17 18"/>',
+globe:'<circle cx="12" cy="10" r="6.4"/><path d="M5.6 10h12.8M12 3.6c-3.4 3.6-3.4 9.2 0 12.8M12 3.6c3.4 3.6 3.4 9.2 0 12.8M12 16.4V20M8 20.5h8M4.6 6.4a8.6 8.6 0 0 0 13 11.4"/>',
+watch:'<circle cx="12" cy="13.6" r="7"/><path d="M12 13.6V9.4M12 13.6l3 1.8M10.4 4.6h3.2M12 4.6v2"/><circle cx="12" cy="3.2" r="1"/>',
+tele:'<path d="M3 15.4L18.8 7l1.6 3.2L4.6 18.6zM9 15.6L7 21M10.4 15L13 21M19.6 8.4l1.8-1"/>',
+rock:'<rect x="4.6" y="7" width="14.8" height="13.4" rx="1"/><path d="M8.6 14c-.4-2 1.2-3.6 3.2-3.6s3.8 1.2 3.4 3.2-2.2 2.6-3.4 2.6-2.8-.4-3.2-2.2zM8 18.2h8"/>',
+gramo:'<path d="M10 12.4l8.4-8.8q3.8 3.6 2.2 8.8z"/><path d="M3.6 14.4h15.2M4.6 14.4v6h13.2v-6M10 12.4l-1 2"/>',
+phone:'<rect x="7" y="2.6" width="10" height="18.8" rx="2"/><path d="M10.6 18.6h2.8M7 5.6h10M7 16h10"/>',
+laptop:'<rect x="5" y="5" width="14" height="10" rx="1"/><path d="M2.6 18.6h18.8L19.6 15H4.4z"/>',
+noodle:'<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M7 11.5c0-3 2-3 2-6M10.5 11.5c0-3 2-3 2-6M15 4l3 7.5M17.5 3.6L19 11.5"/>',
 dollar:'<path d="M12 3v18M16.5 7.5c-1-1.5-3-2-4.5-2-2.5 0-4.5 1.2-4.5 3.2 0 4.6 9.5 2.4 9.5 7 0 2-2 3.3-5 3.3-2 0-4-.8-5-2.3"/>',
 bowl:'<path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M8 8.5c0-1.5 1.2-1.5 1.2-3.5M12 8.5c0-1.5 1.2-1.5 1.2-3.5M16 8.5c0-1.5 1.2-1.5 1.2-3.5M8 21h8"/>',
 grad:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v6"/>',
@@ -241,7 +288,29 @@ eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy=
 know:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
 fist:'<path d="M7 11V7a1.5 1.5 0 0 1 3 0v3M10 10V6a1.5 1.5 0 0 1 3 0v4M13 10V7a1.5 1.5 0 0 1 3 0v4M16 11V9a1.5 1.5 0 0 1 3 0v4c0 4-3 8-7 8s-6-3-6-6v-3a1.5 1.5 0 0 1 3 0"/>'
 };
-const ic=(k,c='ic')=>`<svg class="g ${c}" viewBox="0 0 24 24" aria-hidden="true">${G[k]||G.box}</svg>`;
+const GW={
+w_sat:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="13" y="8.6" width="9" height="1.6"/><rect x="8.6" y="7.4" width="5" height="4.6" rx="1"/><rect x="8" y="7" width="6.5" height="1.1"/><path d="M8.6 11h2.6l-1 7.2q-2 .7-3.7-.4z"/><path d="M8.8 7.5L7.2 6l.9-.5 1.7 1.5z"/></g><path d="M11.2 12q.2 2.8 3 2.6V12" stroke-width="1.1"/>'],
+w_snub:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="13.6" y="8.3" width="4.6" height="2.6" rx=".5"/><rect x="8.6" y="7.2" width="5.4" height="5" rx="1.3"/><rect x="8" y="6.8" width="7" height="1.1"/><path d="M8.4 11.4h2.8q0 3.6-.7 6.4-2 1.3-4.1.1 0-3.7 2-6.5z"/><path d="M8.8 7.3L6.6 5.9l.7-.7 2.4 1.6z"/></g><path d="M11.2 12.2q.2 2.8 3 2.6v-2.6" stroke-width="1.1"/>'],
+w_b19:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="3.6" y="6.4" width="17.6" height="4.3" rx=".4"/><rect x="4.6" y="5.6" width="1.6" height="1"/><rect x="19.2" y="5.7" width="1" height=".9"/><rect x="8" y="10.4" width="12.4" height="1.7"/><path d="M4.8 10.4h6l-1.3 9.8H3.4z"/></g><path d="M10.8 12l.4 3.2h4.4l.4-3.1M13.2 12.2l-.4 1.8" stroke-width="1.1"/>'],
+w_1911:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="3" y="7" width="18.4" height="3.3" rx=".3"/><rect x="20" y="6.4" width=".9" height=".8"/><rect x="6" y="10.1" width="12.4" height="1.4"/><path d="M3.2 7.3L1.9 6.2l.8-.8 1.5 1.4z"/><path d="M3.3 10.1h5.9l-1.2 9.6H3.1l-.6-8.8-.9-.4z"/></g><path d="M9 11.5q.4 3.5 3.4 3.3 1.8-.1 2-3.3" stroke-width="1.1"/>'],
+w_deagle:['0 0 24 24','<g fill="currentColor" stroke="none"><path d="M2.4 5.8h20v4.1l-1 1H2.4z"/><rect x="5.6" y="4.9" width="16.4" height=".9"/><rect x="8" y="10.6" width="10.6" height="1.6"/><path d="M3.6 10.6h6.2l-1.2 9.6H3.2l-.5-8.4z"/><path d="M2.6 6.1L1.2 5l.8-.8 1.6 1.4z"/></g><path d="M9.8 12.2l.3 3.3h4.4l.5-3.3" stroke-width="1.1"/>'],
+w_c96:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="12" y="7.6" width="10.4" height="1.5"/><rect x="5" y="6.8" width="8" height="3.4" rx=".3"/><rect x="9.8" y="10" width="4.2" height="4.6"/><path d="M5.4 10h3.2q.3 5-.9 9.2-1.6.8-3.2 0-.6-4.7.9-9.2z"/></g><circle cx="4.4" cy="6.6" r="1"/><path d="M8.6 10.4q.2 2.8 1.2 3" stroke-width="1.1"/>'],
+w_uzi:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="3" y="7.4" width="15.4" height="4.3" rx=".4"/><rect x="18.4" y="8.7" width="3.4" height="1.6"/><rect x="10.6" y="6.6" width="2.4" height=".9"/><path d="M8.8 11.7h3.6l.3 10H9.2z"/></g><path d="M12.4 12.6q.4 3 3.2 2.5v-3.4M3.2 8.6H1.6v4h3.6" stroke-width="1.1"/>'],
+w_sawn:['0 0 24 24','<g fill="currentColor" stroke="none"><rect x="9" y="7.5" width="13.4" height="1.6" rx=".3"/><rect x="9" y="9.3" width="13.4" height="1.6" rx=".3"/><rect x="10" y="10.8" width="5.4" height="1.4"/><rect x="6.4" y="7.2" width="3.8" height="4.4"/><path d="M7 7.3l-1-1.6.8-.4 1 2zM6.8 10.6L3.4 18.8l-2-.7 2.4-7z"/></g><path d="M8 11.6q.4 2.6 2.8 2.2" stroke-width="1.1"/>'],
+w_mosin:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 12.6l1 4L12 14l2.5.6 2-1.4 20.5-.4v-1.4L15 11l-3 .2z"/><rect x="30" y="10.7" width="17" height="1"/><rect x="45.6" y="9.7" width=".9" height="1.1"/><rect x="14" y="9.8" width="8.4" height="1.5"/><circle cx="21.4" cy="15" r="1.1"/></g><path d="M20.2 11.2l1 3.4" stroke-width="1"/><path d="M17.4 13.2q.4 2 2.6 1.7" stroke-width=".9"/>'],
+w_sks:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 12l1 4 10-2.4 2.5.8 2-1.4 16-.4v-1.4l-18.5-.4-2.5.2z"/><rect x="14" y="9.6" width="11.4" height="1.6"/><rect x="25" y="9.6" width="9" height="1"/><rect x="30" y="10.8" width="14.4" height=".9"/><rect x="42.6" y="9" width=".9" height="1.9"/><path d="M19 12.8h5l-1 2.4h-3.4zM33 12.1l9.6.4-9.6.6z"/></g><path d="M17 13q.4 2 2.4 1.8" stroke-width=".9"/>'],
+w_lever:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 11.4l.5 4.6 9.9-2.6V10.8z"/><rect x="11.6" y="9.5" width="7.2" height="4.2" rx=".6"/><rect x="18.6" y="9.8" width="27.4" height="1.3"/><rect x="18.6" y="11.3" width="20" height="1"/><rect x="18.6" y="11" width="8" height="1.9" rx=".4"/><rect x="44.6" y="9.1" width=".8" height=".8"/><path d="M12.2 9.6L10.9 8.2l.8-.5 1.4 1.8z"/></g><path d="M12.4 13.6c-2.6 4 3.6 4.6 3.4 0" stroke-width="1.1"/>'],
+w_mp5:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M2 9.8l11-.2v3l-7.5.8-1.7 2H2z"/><rect x="13" y="8.8" width="19.4" height="3.4" rx=".3"/><rect x="21.6" y="7.9" width="11.4" height="1"/><circle cx="14.6" cy="8.2" r=".9"/><path d="M26 12.2h8.2l-.7 1.7H27z"/><rect x="33" y="10" width="5" height="1.3"/><rect x="37.6" y="9.6" width="1.6" height="2.1"/><path d="M21.2 12.2h3.1q.7 4.3 2.8 8.3l-2.7.8q-2.1-4.2-3.2-9.1zM15.4 12.2h3.2l-.9 5.8h-3z"/></g><circle cx="33.6" cy="8.3" r="1.1" stroke-width=".8"/><path d="M18.4 13q.2 2.6 2.6 2.4" stroke-width=".9"/>'],
+w_870:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 11.4l.5 4.6 11-2.6v-2.6z"/><rect x="13" y="9.3" width="8.2" height="3.9" rx=".3"/><rect x="21" y="9.6" width="25" height="1.3"/><circle cx="45.8" cy="9.3" r=".5"/><rect x="21" y="11.1" width="19.4" height="1.2"/><rect x="24" y="10.8" width="9.4" height="2.4" rx=".5"/></g><path d="M15 13.2q.4 2.6 3 2.2v-2.2M26 11v2M28 11v2M30 11v2M32 11v2" stroke-width=".9"/>'],
+w_tommy:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 10.6v5.2h3l8.5-3.4V10z"/><rect x="13" y="8.8" width="14.4" height="3.6" rx=".3"/><rect x="27" y="9.6" width="13.4" height="1.2"/><rect x="40" y="9.1" width="2.9" height="2.2"/><circle cx="21.4" cy="16.4" r="4.6"/><path d="M13.8 12.4h3l-.8 5.2h-2.8zM30 10.8h3.2l-.7 5.8q-.9.9-1.9 0z"/></g><path d="M28.4 9.2v2.4M29.6 9.2v2.4M30.8 9.2v2.4M32 9.2v2.4M33.2 9.2v2.4M34.4 9.2v2.4" stroke-width=".5"/>'],
+w_garand:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 12l.9 4.2 10.1-2.6 2.5.6 2-1.2 17-.4V11l-19-.4-2.5.3z"/><rect x="14" y="9.4" width="10.4" height="1.8"/><rect x="16" y="8.3" width="2.2" height="1.3"/><rect x="25" y="9.6" width="9.4" height="1.4"/><rect x="34" y="10.3" width="11.4" height="1.1"/><rect x="38" y="11.2" width="5.2" height="1.1"/><rect x="44" y="9" width=".8" height="1.5"/></g><path d="M17.6 12.8q.4 2.4 2.8 2" stroke-width=".9"/>'],
+w_ak:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 10.2l.3 5.4 2.6-.2 9.6-3V10.2z"/><rect x="14" y="9.4" width="14.4" height="3"/><path d="M27 9.4l2-1 .4 1z"/><rect x="29" y="8.6" width="8.2" height="1.4" rx=".5"/><path d="M28 10.2h8.2v1.8l-1 .6H28z"/><rect x="36" y="10.4" width="9" height="1"/><rect x="36.6" y="8.6" width="1.2" height="2.2"/><path d="M41.4 10.4V7.8h1v2.6zM45 10.2h1.6l-.4 1.4H45zM20.5 12.4h3.7q.6 4.2 4.4 7.6l-2.8 1.6q-4-3.6-5.3-9.2zM15.6 12.4h3l-1.6 5.4-2.6-.4z"/></g><path d="M18.6 12.6q-.2 2 2 2" stroke-width=".9"/>'],
+w_m4:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M2 9.2h6.8v4.4l-5.4 2H2z"/><rect x="8" y="9.8" width="7.4" height="1.6"/><rect x="15" y="9" width="13.4" height="3.4" rx=".3"/><rect x="15" y="8" width="22" height="1"/><rect x="28" y="8.8" width="9.4" height="3.4" rx=".4"/><rect x="37" y="10" width="8" height="1"/><path d="M38.6 10l.8-2.8h.8l.6 2.8z"/><rect x="44.4" y="9.7" width="1.8" height="1.6"/><path d="M20.6 12.4h3.2l.8 7.2-2.8.4zM16 12.4h3l-1.4 5.8-2.6-.4z"/></g><path d="M15.5 7.6h21" stroke-width=".6" stroke-dasharray=".6 .6"/><path d="M19 12.6v1.8h1.6" stroke-width=".9"/>'],
+w_spas:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M12.5 12.4h3.1l-1.2 5.6h-2.8z"/><rect x="12" y="9" width="10.4" height="3.4" rx=".3"/><rect x="22" y="9.6" width="23" height="1"/><rect x="22" y="11.6" width="17" height="1"/><rect x="26" y="11.2" width="8.4" height="2.6" rx=".5"/><rect x="22.4" y="8.8" width="1.6" height="2.2"/><rect x="24.8" y="8.8" width="1.6" height="2.2"/><rect x="27.2" y="8.8" width="1.6" height="2.2"/><rect x="29.6" y="8.8" width="1.6" height="2.2"/><rect x="32" y="8.8" width="1.6" height="2.2"/><rect x="34.4" y="8.8" width="1.6" height="2.2"/><rect x="36.8" y="8.8" width="1.6" height="2.2"/></g><path d="M12 10H2.4v5.4q0 1 1.4.6l8.4-3.4M2.4 10Q.6 12 2.4 14" stroke-width="1.1"/><path d="M15.6 12.4q.4 2.6 2.6 2.4v-2.4" stroke-width=".9"/>'],
+w_saw:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1.5 9.6l10.5.4v3l-7.5 1.2-1.5 1.6h-1.5z"/><rect x="12" y="8.4" width="15.4" height="4"/><rect x="15" y="7.6" width="9" height=".9"/><rect x="27" y="9" width="7.4" height="2.6"/><rect x="34" y="9.6" width="11" height="1.2"/><rect x="44.6" y="9.3" width="1.6" height="1.8"/><rect x="18.5" y="12.4" width="7.2" height="6.2" rx=".6"/><path d="M13.6 12.4h3l-1 5.6h-2.8z"/></g><path d="M28.4 8.6V7h4v1.8M38 11l-2.5 7M38 11l2.6 7" stroke-width="1"/>'],
+w_m82:['0 0 48 24','<g fill="currentColor" stroke="none"><path d="M1 9.4v6h2.5L9 12.6V9.4z"/><rect x="9" y="8.8" width="17.4" height="3.8" rx=".3"/><rect x="12.6" y="5" width="10.4" height="1.8" rx=".9"/><rect x="11.4" y="4.5" width="2.4" height="2.8" rx=".6"/><rect x="21.6" y="4.4" width="3" height="3" rx=".6"/><rect x="15" y="6.4" width=".9" height="2.6"/><rect x="20" y="6.4" width=".9" height="2.6"/><rect x="26" y="9" width="8.4" height="2.8"/><rect x="34" y="9.6" width="10" height="1.4"/><path d="M43.6 8.6H47v3.8h-3.4z"/><rect x="16" y="12.6" width="4.2" height="4.4"/><path d="M11 12.6h3l-1 5.2h-2.8z"/></g><path d="M33 11.8l-3 6.6M33 11.8l3 6.6M3 15.4v3" stroke-width="1"/>'],
+};
+const ic=(k,c='ic')=>GW[k]?`<svg class="g ${c} ${GW[k][0].startsWith('0 0 48')?'wg':'pg'}" viewBox="${GW[k][0]}" aria-hidden="true">${GW[k][1]}</svg>`:`<svg class="g ${c}" viewBox="0 0 24 24" aria-hidden="true">${G[k]||G.box}</svg>`;
 
 /* ---------- data ---------- */
 const RN=['Common','Uncommon','Rare','Epic','Legendary'];
@@ -277,6 +346,51 @@ const IT={};
 ['drive','Pre-ban hard drive','relic',2,55,'drive','A whole library\'s worth of files, if anyone can still read the format.'],
 ['ballot','Old ballot box','relic',3,120,'box','From the last free election. It still has a few ballots inside.'],
 ['charter','The Founding Charter','relic',4,600,'charter','The original charter, with the clauses on free speech intact. Proof they are lying.'],
+['ramen','Instant noodles','food',0,2,'noodle','A brick of fried noodles and a flavour packet. Still the currency of every dorm.'],
+['sardines','Tin of sardines','food',0,3,'can','Packed in oil, key on the lid. Protein that lasts a decade.'],
+['oats','Rolled oats','food',0,2,'sack','Porridge for a hundred mornings.'],
+['spam','Canned luncheon meat','food',1,7,'can','Pink, salty and immortal. It fed armies.'],
+['tea','Loose-leaf tea','food',1,8,'jar','Black tea from a real plantation, not the state-issue dust.'],
+['mre','Army field ration','food',1,9,'box','Twelve hundred calories in a brown plastic pouch, with a flameless heater.'],
+['cheese','Wheel of aged cheese','food',2,25,'cheese','Waxed rind, two years old. The smell alone is contraband.'],
+['spices','Spice tin','food',2,22,'jar','Cumin, cardamom and pepper. Ration food finally tastes like something.'],
+['wine','Pre-ban red wine','food',2,28,'bottle','A vintage from before the vineyards were turned to soy.'],
+['seeds','Heirloom seed vault','food',3,70,'jar','Envelopes of tomato, bean and squash varieties the ration farms stopped growing. Plant them and the ban fails.'],
+['saffron','Saffron threads','food',3,80,'jar','A gram of red threads worth more than its weight in silver.'],
+['whisky','30-year single malt','food',4,220,'bottle','Bottled before the regime was born. Officials kill for this.'],
+['comic','Old comic books','book',0,5,'book','Heroes in capes fighting tyrants. You can see why they were pulped.'],
+['atlas','Road atlas','book',0,6,'open','Every road out of the city, including the ones they bulldozed.'],
+['cookbook','Grandmother\'s cookbook','book',1,9,'book','Handwritten recipes for dishes nobody can make on rations.'],
+['news','Last free newspaper','book',1,12,'page','The final edition before the presses were seized. The headline is one word: NO.'],
+['manual','Radio repair manual','book',1,14,'book','Schematics for building a receiver from scrap. Dangerous in the right hands.'],
+['samizdat','Samizdat bundle','book',2,38,'page','Carbon copies of banned essays, typed and retyped by hand.'],
+['shakes','Complete works of Shakespeare','book',2,40,'book','Thirty-seven plays about kings who lie and the people who see through them.'],
+['origin','On the Origin of Species','book',2,45,'book','An 1859 edition. The curriculum replaced it with a single approved paragraph.'],
+['gray','1858 anatomy textbook','book',3,95,'book','Engraved plates of the human body. Medics in the network need it.'],
+['gutenberg','Gutenberg Bible leaf','book',4,320,'page','A single printed page from the 1450s, from the press that made knowledge copyable.'],
+['zine','Punk zines','art',0,4,'poster','Photocopied, stapled, furious. The scene that would not shut up.'],
+['photo','Darkroom photographs','art',0,7,'frame','Silver prints of the city before the wall. Faces, markets, a parade.'],
+['woodcut','Woodcut print','art',1,16,'frame','A carved block print of workers with raised fists. Old style, same message.'],
+['vase','Glazed ceramic vase','art',1,18,'jar','Hand-thrown, with a crackle glaze. Somebody made it just to be beautiful.'],
+['icon','Painted icon','art',2,55,'frame','Gold leaf and tempera on wood, three hundred years old.'],
+['sculpt','Marble hand fragment','art',2,65,'bust','A hand broken from a statue of a forgotten senator. Still reaching.'],
+['tapestry','Woven tapestry','art',3,150,'frame','Wool and silk, the whole history of the river city told in thread.'],
+['sunflower','Van Gogh sunflower study','art',4,480,'frame','An oil sketch of sunflowers in a jug, signed Vincent. The ministry said it was lost in a fire.'],
+['coin','Silver dollar','relic',0,6,'coin','Real silver, from when money was money. Heavy in the hand.'],
+['cassette','Mixtape cassettes','relic',0,5,'tape','Handwritten labels: "songs for the long night". All unlicensed.'],
+['camera','35mm film camera','relic',1,20,'camera','A fully mechanical camera. No chip, no upload, no record of what it saw.'],
+['typew','Manual typewriter','relic',1,24,'typew','Untraceable. No network, no logs, just ink on paper.'],
+['globe','School globe','relic',1,18,'globe','A globe showing countries that the official maps no longer admit exist.'],
+['watch','Pocket watch','relic',2,42,'watch','A wind-up watch, engraved "for forty years of service". Still keeps time.'],
+['gramo','Gramophone','relic',2,50,'gramo','A hand-cranked record player with a brass horn. No electricity needed.'],
+['press','Printing press plate','relic',2,60,'box','A lead type tray from an underground press, set with the first line of a pamphlet.'],
+['tele','Brass telescope','relic',3,110,'tele','A ship captain\'s telescope. The state says the stars are not worth looking at.'],
+['moonrock','Lunar sample display','relic',4,550,'rock','A chip of moon rock in a lucite block, a gift from the first landing. Proof of what people can do.'],
+['phone','Pre-ban smartphone','tech',0,6,'phone','A cracked phone from before the network was locked. The photo roll is still full.'],
+['walkie','Encrypted walkie-talkie','tech',1,18,'radio','A pair of radios with scrambler chips. The network talks on these.'],
+['jammer','Signal jammer','tech',2,45,'chip','A pocket jammer that blinds trackers for a few hundred metres.'],
+['laptop','Air-gapped laptop','tech',2,50,'laptop','A laptop that has never touched the network. Clean, and full of files.'],
+['satphone','Satellite phone','tech',3,140,'phone','It can call outside the wall. One call could change everything.'],
 ['badge','Enforcer badge','tech',0,8,'badge','Stamped with a number, not a name. Enforcers are not allowed names.'],
 ['dcore','Drone core','tech',1,22,'chip','The cognition chip from a scanner drone. Still warm, still listening.'],
 ['servo','Hound servo','tech',1,28,'core','A leg actuator from a hound unit. Engineers in the resistance pay well for these.'],
@@ -290,40 +404,53 @@ const SLOTS=[['head','Head',50,15],['tool','Tool',17,47],['body','Body',50,47],[
 const GR={};
 [['sneak','Worn sneakers','feet','shoe',{spd:.05},0,0,'The soles are thin, but they make no sound.'],
 ['tote','Canvas tote','bag','tote',{},0,0,'Looks like groceries. Mostly it is groceries.'],
-['knit','Knit cap','head','cap',{stl:.05},20,0,'Pulled low, it hides your face from the street cameras.'],
-['hood','Hooded mask','head','mask',{stl:.12},120,20,'Projects noise over your face so the recognition grid cannot lock on.'],
-['nvg','Optic visor','head','gogg',{lck:.15,spd:.1},650,100,'Stripped from an enforcer drone. It sees heat signatures and hidden caches.'],
-['coat','Patched coat','body','coat',{stl:.05,cap:1},30,0,'Grey like every other coat. That is the point.'],
-['vest','Utility vest','body','vest',{spd:.1,cap:3},160,10,'Pockets for everything, and a few they would not think to search.'],
-['cloak','Signal-dampening cloak','body','cloak',{stl:.25},850,150,'Woven with a scattering mesh. Drone sensors slide right off you.'],
+['knit','Knit beanie','head','cap',{stl:.05},20,0,'Pulled low, it hides your face from the street cameras.'],
+['hood','Balaclava','head','mask',{stl:.12},120,20,'Wool, three holes, no face. The recognition grid needs a face.'],
+['nvg','PVS-14 night vision','head','gogg',{lck:.15,spd:.1},650,100,'A green-phosphor monocular from an old army surplus crate. Dark rooms stop hiding things.'],
+['coat','Patched trench coat','body','coat',{stl:.05,cap:1},30,0,'Grey like every other coat. That is the point.'],
+['vest','Fishing vest','body','vest',{spd:.1,cap:3},160,10,'Sixteen pockets, and a few they would not think to search.'],
+['cloak','Thermal poncho','body','cloak',{stl:.25},850,150,'A mylar-lined poncho that hides your body heat from drone cameras.'],
 ['crow','Crowbar','tool','bar2',{spd:.15},40,0,'Opens most doors the state has sealed.'],
 ['cutter','Bolt cutters','tool','cut',{spd:.25},230,25,'Chains, padlocks, the fence at the depot. Snip.'],
-['picks','Lockpick set','tool','pick',{spd:.2,lck:.1},520,60,'Quiet entry means more time to look through the good stuff.'],
-['duffel','Duffel bag','bag','duff',{cap:6},90,0,'Big enough for a week of rations or a shelf of books.'],
-['smug','Smuggler pack','bag','pack',{cap:14},420,40,'Hidden compartments the checkpoints never find.'],
-['cart','Hollow-wall cart','bag','cart',{cap:26},1300,150,'A vendor cart with a false bottom. It moves a whole haul at once.'],
+['picks','Lockpick set','tool','pick',{spd:.2,lck:.1},520,60,'Rakes, hooks and a tension wrench in a leather roll. Quiet entry, more time to look.'],
+['duffel','Duffel bag','bag','duff',{cap:6},90,0,'Army green, big enough for a week of rations or a shelf of books.'],
+['smug','Smuggler backpack','bag','pack',{cap:14},420,40,'A hiking pack with a false back panel the checkpoints never find.'],
+['cart','Hollow-wall cart','bag','cart',{cap:26},1300,150,'A hot-dog cart with a false bottom. It moves a whole haul at once.'],
 ['cargo','Cargo pants','legs','pants',{cap:2},25,0,'Two more pockets. It adds up.'],
-['quiet','Quiet trousers','legs','pants',{stl:.08,spd:.05},150,15,'No rustle, no reflective strips.'],
-['boots','Soft-soled boots','feet','boot',{stl:.1,spd:.05},170,15,'Felt soles. You can cross a gravel yard without a sound.'],
-['runner','Runner\'s shoes','feet','shoe',{spd:.22},480,50,'For when quiet stops working and you have to run.'],
-['scrap','Scrap pistol','sec','pistol',{},0,0,'Welded from plumbing and hope. It fires, mostly.',{dmg:6,rate:.5,mag:7,rl:1.4,acc:.75}],
-['needle','Needle pistol','sec','pistol',{},220,15,'Fires flechettes that find the gaps in armor.',{dmg:9,rate:.35,mag:12,rl:1.3,acc:.8,crit:.2}],
-['hcannon','Hand cannon','sec','cannon',{},650,70,'One shot, one enforcer, one very sore wrist.',{dmg:28,rate:.9,mag:5,rl:1.8,acc:.85,ap:.3}],
-['pipe','Pipe rifle','pri','rifle',{},60,0,'A hunting rifle rebuilt with a box magazine and a lot of tape.',{dmg:9,rate:.6,mag:8,rl:2.2,acc:.8}],
-['coil','Coil SMG','pri','smg',{},280,20,'Magnetic coils, no powder, no muzzle flash. Spray and move.',{dmg:5,rate:.15,mag:30,rl:2,acc:.7}],
-['scatter','Scattergun','pri','scatter',{},460,30,'Six pellets of solid argument.',{dmg:5,rate:.9,mag:6,rl:2.5,acc:.6,pel:6}],
-['pulse','Pulse carbine','pri','rifle',{},750,60,'Military issue with the serial number burned off. Accurate and mean.',{dmg:14,rate:.35,mag:20,rl:2.2,acc:.85}],
-['arcg','Arc thrower','pri','arc',{},1250,100,'Lightning in a can. It jumps from target to target.',{dmg:12,rate:.5,mag:12,rl:2.4,acc:.9,chain:3}],
-['rail','Railgun "Quiet Word"','pri','rail',{},1900,150,'Throws a slug at a fraction of light speed. Goes through armor, and whoever is standing behind it.',{dmg:70,rate:1.6,mag:4,rl:3,acc:.95,ap:.5,pierce:1}],
-['hymn','Hymn','pri','arc',{},0,0,'A plasma lance torn from the Censor itself. It hums a note the state banned.',{dmg:30,rate:.3,mag:16,rl:2,acc:.9,burn:1,ap:.2}],
-['padded','Padded jacket','armor','plate',{},50,0,'Layers of old upholstery. Better than nothing.',{hp:20,arm:.1}],
-['carrier','Plate carrier','armor','plate',{},420,30,'Ceramic plates pried off a riot unit. Takes a beating.',{hp:40,arm:.25}],
-['gweave','Ghost weave','armor','weave',{},950,80,'Light-bending fabric. Shots that should hit, miss.',{hp:10,dodge:.3,arm:.05}],
-['exo','Riot exo','armor','exo',{},1450,120,'A powered frame stripped from a riot trooper. Now you are the wall.',{hp:90,arm:.4}],
-['nades','Pipe grenades','gad','nade',{},120,0,'Homemade and unpredictable, like the people who make them.',{gad:'nade',ch:2}],
-['smokes','Smoke canisters','gad','smoke',{},200,20,'Thick, sensor-blind smoke. They cannot shoot what they cannot see.',{gad:'smoke',ch:3}],
-['emps','EMP charges','gad','emp',{},380,40,'Scrambles every circuit nearby. Drones drop out of the sky.',{gad:'emp',ch:2}],
-['turret','Turret drone','gad','turret',{},950,90,'A reprogrammed Directorate drone that now shoots at its old friends.',{gad:'turret',ch:2}]
+['quiet','Wool trousers','legs','pants',{stl:.08,spd:.05},150,15,'No rustle, no reflective strips.'],
+['boots','Desert boots','feet','boot',{stl:.1,spd:.05},170,15,'Suede and crepe soles. You can cross a gravel yard without a sound.'],
+['runner','Running shoes','feet','shoe',{spd:.22},480,50,'For when quiet stops working and you have to run.'],
+['scrap','Saturday-night special','sec','w_sat',{},0,0,'A cheap .22 revolver from a pawnshop drawer. Six shots, if you are lucky.',{dmg:5,rate:.45,mag:6,rl:1.6,acc:.72}],
+['snub','.38 snub-nose revolver','sec','w_snub',{},110,5,'A two-inch detective special. Fits in a coat pocket and never jams.',{dmg:9,rate:.5,mag:5,rl:1.8,acc:.8}],
+['needle','Block 19','sec','w_b19',{},220,15,'A polymer 9mm with fifteen in the mag. Boring, reliable, everywhere.',{dmg:8,rate:.3,mag:15,rl:1.3,acc:.8,crit:.1}],
+['c96','Broomhandle C96','sec','w_c96',{},300,25,'An 1896 Mauser-pattern pistol with the magazine in front of the trigger. Collectors weep.',{dmg:10,rate:.38,mag:10,rl:2.2,acc:.82}],
+['m1911','M1911 .45','sec','w_1911',{},380,30,'A century of service and still the pistol people trust. Seven fat rounds.',{dmg:13,rate:.42,mag:7,rl:1.4,acc:.84,ap:.1}],
+['sawn','Sawed-off double barrel','sec','w_sawn',{},450,40,'A farm shotgun cut down to fit under a coat. Two shells, then reload.',{dmg:6,pel:7,rate:.7,mag:2,rl:2,acc:.55}],
+['uzzi','Micro Uzzi','sec','w_uzi',{},520,45,'A machine pistol with the magazine in the grip. It empties in two seconds.',{dmg:5,rate:.09,mag:32,rl:1.8,acc:.58}],
+['hcannon','Desert Hawk .50','sec','w_deagle',{},650,70,'A gas-operated hand cannon in .50 calibre. One shot, one enforcer, one very sore wrist.',{dmg:30,rate:.9,mag:7,rl:1.8,acc:.82,ap:.3}],
+['pipe','Mosin-Nagant M91/30','pri','w_mosin',{},60,0,'A bolt-action rifle from 1891. Millions were made, and this one still shoots straight.',{dmg:20,rate:1.3,mag:5,rl:2.8,acc:.82}],
+['sks','SKS carbine','pri','w_sks',{},170,10,'Ten rounds, a wooden stock and a folding bayonet. A farmer\'s rifle since 1945.',{dmg:12,rate:.6,mag:10,rl:2.4,acc:.8}],
+['lever','Winston 1873','pri','w_lever',{},260,20,'A lever-action rifle with a brass frame. The gun that won the old West, they say.',{dmg:14,rate:.62,mag:12,rl:3.4,acc:.84}],
+['coil','MB5 submachine gun','pri','w_mp5',{},300,20,'A roller-delayed 9mm SMG with a curved magazine. Smooth, quiet and fast.',{dmg:5,rate:.14,mag:30,rl:2,acc:.7}],
+['scatter','Wellington 870','pri','w_870',{},460,30,'A pump-action 12 gauge. The most common shotgun ever made, and the loudest argument.',{dmg:5,pel:7,rate:.85,mag:6,rl:2.8,acc:.58}],
+['tommy','Tomson M1928','pri','w_tommy',{},560,45,'A drum-fed Prohibition gun. Fifty rounds of .45 and a sound everyone recognises.',{dmg:7,rate:.14,mag:50,rl:3.2,acc:.6}],
+['garand','M1 Garand','pri','w_garand',{},620,50,'Eight rounds in an en-bloc clip that pings when it empties. Accurate and hard-hitting.',{dmg:18,rate:.5,mag:8,rl:1.4,acc:.88,ap:.15}],
+['pulse','AK-47','pri','w_ak',{},750,60,'Stamped steel, wood furniture and a banana magazine. It works in mud, sand and snow.',{dmg:13,rate:.3,mag:30,rl:2.5,acc:.78,ap:.1}],
+['m4','M4 carbine','pri','w_m4',{},980,80,'A flat-top 5.56 carbine with a rail and a collapsible stock. Accurate and light.',{dmg:12,rate:.27,mag:30,rl:2.2,acc:.88}],
+['sparta','Sparta-12','pri','w_spas',{},1100,90,'A combat shotgun with a ventilated heat shield and a folding hook stock.',{dmg:5,pel:8,rate:.55,mag:8,rl:3.2,acc:.55}],
+['arcg','M249 SAW','pri','w_saw',{},1250,100,'A belt-fed light machine gun with a bipod. Two hundred rounds of suppression.',{dmg:9,rate:.13,mag:100,rl:5,acc:.6}],
+['rail','Garrett M82 .50','pri','w_m82',{},1900,150,'A .50 BMG anti-materiel rifle. Goes through armor, and whoever is standing behind it.',{dmg:70,rate:1.6,mag:10,rl:3,acc:.95,ap:.5,pierce:1}],
+['hymn','Gilded AK "Hymn"','pri','w_ak',{},0,0,'A gold-plated rifle from the Censor\'s office wall, loaded with incendiary rounds. It sets the record on fire.',{dmg:30,rate:.3,mag:30,rl:2,acc:.9,burn:1,ap:.2}],
+['padded','Quilted work jacket','armor','coat',{},50,0,'Layers of canvas and old upholstery. Better than nothing.',{hp:20,arm:.1}],
+['kevlar','Kevlar vest (IIIA)','armor','kev',{},220,15,'Soft body armor from a police surplus sale. Stops pistol rounds.',{hp:30,arm:.17}],
+['carrier','Plate carrier (Level III)','armor','plate',{},420,30,'Steel plates front and back in a MOLLE carrier. Takes a beating.',{hp:40,arm:.25}],
+['riot','Riot gear','armor','shield',{},700,60,'Shin guards, shoulder pads and a polycarbonate shield taken from a crowd-control unit.',{hp:60,arm:.32}],
+['gweave','Ghillie suit','armor','ghil',{},950,80,'Strips of burlap stitched onto netting. Shots that should hit, miss.',{hp:10,dodge:.3,arm:.05}],
+['exo','EOD bomb suit','armor','eod',{},1450,120,'A bomb-disposal suit with a blast visor. Slow and hot, but now you are the wall.',{hp:90,arm:.4}],
+['nades','Mk 2 "pineapple" grenades','gad','mk2',{},120,0,'Cast-iron grenades from the Second World War. Still pack a punch.',{gad:'nade',ch:2}],
+['smokes','M18 smoke grenades','gad','m18',{},200,20,'Thick coloured smoke. They cannot shoot what they cannot see.',{gad:'smoke',ch:3}],
+['emps','M84 flashbangs','gad','m84',{},380,40,'A blinding flash and a 170-decibel bang. Drone sensors white out and enforcers stagger.',{gad:'emp',ch:2}],
+['turret','Armed FPV drone','gad','drone',{},950,90,'A racing quadcopter with a pistol zip-tied underneath, flown from your goggles.',{gad:'turret',ch:2}]
 ].forEach(([id,n,slot,g,st,p,k,l,cb])=>GR[id]={id,n,slot,g,st,p,k,l,cb});
 
 const UPS=[['courier','Courier contacts',150,10,'Auto-extract when your pack is full or heat reaches 80.'],
@@ -333,19 +460,19 @@ const UPS=[['courier','Courier contacts',150,10,'Auto-extract when your pack is 
 
 const LOCS=[
 {id:'market',n:'Supermarket district',hue:'#c8ff00',lm:'shop',d:'Automated megastores, sealed behind ration checkpoints and drone patrols.',z:[
- {id:'valu',n:'ValuMart ruins',k:0,t:8,h:6,loot:{beans:40,bread:40,rice:14,coffee:5,choc:1}},
- {id:'depot',n:'Ration Depot 7',k:30,t:14,h:13,loot:{beans:20,rice:30,coffee:25,choc:12,honey:10,orange:3}}]},
+ {id:'valu',n:'ValuMart ruins',k:0,t:8,h:6,loot:{beans:40,bread:40,rice:14,coffee:5,choc:1,ramen:25,sardines:18,oats:20,spam:5,coin:3,phone:4}},
+ {id:'depot',n:'Ration Depot 7',k:30,t:14,h:13,loot:{beans:20,rice:30,coffee:25,choc:12,honey:10,orange:3,spam:18,mre:15,tea:12,spices:6,cheese:6,wine:4,seeds:2,saffron:1}}]},
 {id:'lib',n:'Old library quarter',hue:'#ff2f7d',lm:'lib',d:'The data-libraries were wiped in a single night. Paper survived where the servers did not.',z:[
- {id:'branch',n:'Burned branch library',k:0,t:12,h:8,loot:{paper:50,poetry:25,chem:18,poster:5,history:2}},
- {id:'censor',n:'Censor\'s warehouse',k:60,t:18,h:16,loot:{poetry:25,chem:20,history:25,encyc:18,firsted:8,film:3,diary:1}}]},
+ {id:'branch',n:'Burned branch library',k:0,t:12,h:8,loot:{paper:50,poetry:25,chem:18,poster:5,history:2,comic:25,atlas:15,cookbook:15,news:8,zine:10,manual:6}},
+ {id:'censor',n:'Censor\'s warehouse',k:60,t:18,h:16,loot:{poetry:25,chem:20,history:25,encyc:18,firsted:8,film:3,diary:1,news:15,samizdat:15,shakes:12,origin:10,manual:10,gray:3,gutenberg:1}}]},
 {id:'metro',n:'Under the city',hue:'#8a8f8c',lm:'arch',d:'Dead maglev lines run under every checkpoint. Slow going, but no scanners reach down here.',z:[
- {id:'tunnel',n:'Dead maglev tunnels',k:25,t:20,h:4,loot:{beans:20,paper:15,radio:15,vinyl:18,sketch:12,mbox:8,film:4,drive:3}}]},
+ {id:'tunnel',n:'Dead maglev tunnels',k:25,t:20,h:4,loot:{beans:20,paper:15,radio:15,vinyl:18,sketch:12,mbox:8,film:4,drive:3,cassette:18,coin:15,sardines:10,camera:8,typew:6,walkie:6,gramo:4,watch:3,zine:8,phone:6}}]},
 {id:'museum',n:'Museum row',hue:'#3fe0ff',lm:'dome',d:'The galleries closed for "renovation" twenty years ago. Scanner drones still sweep the halls.',z:[
- {id:'gallery',n:'Shuttered gallery',k:15,t:15,h:10,loot:{sketch:40,poster:30,oil:20,bust:6,glass:4}},
- {id:'culture',n:'Ministry of Culture vaults',k:150,t:22,h:20,loot:{oil:25,bust:25,glass:22,mbox:8,master:10,mural:2}}]},
+ {id:'gallery',n:'Shuttered gallery',k:15,t:15,h:10,loot:{sketch:40,poster:30,oil:20,bust:6,glass:4,photo:30,woodcut:18,vase:12,zine:15,icon:4,sculpt:3}},
+ {id:'culture',n:'Ministry of Culture vaults',k:150,t:22,h:20,loot:{oil:25,bust:25,glass:22,mbox:8,master:10,mural:2,icon:15,sculpt:15,tapestry:10,vase:10,globe:8,tele:4,sunflower:1,whisky:1}}]},
 {id:'ministry',n:'Ministry district',hue:'#ff3b3b',lm:'tower',d:'The heart of the Directorate. Everything they erased is filed here, behind biometric locks.',z:[
- {id:'records',n:'Records office',k:100,t:20,h:18,loot:{history:20,film:20,drive:20,vinyl:15,ballot:6,diary:2}},
- {id:'archive',n:'Central archive',k:300,t:30,h:26,loot:{encyc:15,firsted:15,drive:20,ballot:20,film:15,diary:8,charter:3}}]}
+ {id:'records',n:'Records office',k:100,t:20,h:18,loot:{history:20,film:20,drive:20,vinyl:15,ballot:6,diary:2,typew:15,news:15,samizdat:15,laptop:8,jammer:8,watch:6,satphone:2,globe:6,press:6}},
+ {id:'archive',n:'Central archive',k:300,t:30,h:26,loot:{encyc:15,firsted:15,drive:20,ballot:20,film:15,diary:8,charter:3,gray:8,gutenberg:3,laptop:10,satphone:5,tele:8,moonrock:2,press:8}}]}
 ];
 const ZONE={},ZLOC={};LOCS.forEach(L=>L.z.forEach(z=>{ZONE[z.id]=z;ZLOC[z.id]=L}));
 const NAMES=['Mara','Teo','Ilse','Dov','Rook','Yana','Pell','Okoro','Sasha','Wren','Juno','Brann','Kesh','Liesl','Abel','Nadia'];
@@ -459,10 +586,12 @@ const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 function chips(){const pk=S.pack.length,cs=cstat(),st=stat(),fd=foodN(),low=crewEat()>0&&fd<crewEat()*5;setH($('#chips'),[['scrip','dollar','var(--acc)','$'+fmt(S.scrip),''],['food','bowl','var(--pink)',fmt(fd),'food'],['know','grad','var(--cyan)',fmt(S.know),'knowledge'],['sup','fist','var(--ink)',S.sup,'supporters'],['hp','heart','var(--pink)',cs.hp,'health'],['arm','plate','var(--cyan)',Math.round(cs.arm*100)+'%','armor'],['dps','xhair','var(--acc)',Math.round(Math.max(dps(cs.pri),dps(cs.sec))),'dmg/s'],['spd','bolt','var(--acc)','+'+Math.round(st.spd*100)+'%','speed'],['stl','ghost','var(--dim)',Math.round(st.stl*100)+'%','stealth'],['cap','pack','var(--ink)',cap(),'pack'],['lck','clover','var(--acc)','+'+Math.round(st.lck*100)+'%','luck']].map(([k,g,c,v,n],i)=>`<span data-tip="s:${k}" class="${i===4?'sep':''} ${k==='food'&&low?'lowf':''}"><svg class="g" viewBox="0 0 24 24" style="color:${c}" aria-hidden="true">${G[g]}</svg><b>${v}</b>${n?' '+n:''}</span>`).join(''));abar();
  const R=S.run,rb=$('#runbar');if(R.st==='idle'&&!pk){rb.hidden=true;return}rb.hidden=false;
  const z=ZONE[R.z];const lab={gather:`Gathering at ${z?z.n:''}`,full:'Pack full',extract:'Extracting…',lowkey:'Lying low',idle:'Holding a pack',combat:'Under attack!'}[R.st];
- setH(rb,`<span style="white-space:nowrap">${lab}</span><span class="pill">${pk}/${cap()}</span><span style="color:var(--dim)">Heat</span>${bar('heat','heat')}${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
+ setH(rb,`<span class="rl">${lab}</span><span class="pill" title="Pack">${pk}/${cap()}</span><span class="hw"><span class="hn">Heat <b data-l="heatn"></b></span><div class="meter heat" data-l="heatm"><i data-l="heat"></i>${S.ups.courier?`<span class="mk" style="left:${S.axh}%" title="Courier auto-extract"></span>`:''}</div></span>${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
  (R.st==='combat'?'':R.st==='extract'||R.st==='lowkey'?`<span class="pill" data-l="rt"></span>`:`<button class="btn go" data-x="extract" ${pk?'':'disabled'} style="min-height:38px">Extract</button>`))}
 function updLive(){document.querySelectorAll('[data-l]').forEach(el=>{const k=el.dataset.l;let w=null,t=null;
  if(k==='heat')w=Math.min(100,S.heat);
+ else if(k==='heatn')t=String(Math.floor(Math.min(100,S.heat)));
+ else if(k==='heatm'){el.classList.toggle('hot',S.heat>=75);return}
  else if(k==='rt')t=dur(S.run.t);
  else if(k==='amb')t=`Ambush ${amb(S.run.st==='extract'?S.run.eh:S.heat)}%`;
  else if(k==='actt'&&S.act){const a=ACTS.find(x=>x.id===S.act.id);t=dur((a.dur-S.act.p)/(S.ups.desk?1.5:1))+' left'}
@@ -501,7 +630,7 @@ function hideout(){const W=400,H=230;let books='',n=0;const bc=['#c8ff00','#ff2f
  ${frames}<rect x="0" y="${H-10}" width="${W}" height="10" fill="#050606"/>
  <rect x="196" y="${H-58}" width="64" height="6" fill="#2a2f31"/><rect x="200" y="${H-52}" width="5" height="42" fill="#2a2f31"/><rect x="251" y="${H-52}" width="5" height="42" fill="#2a2f31"/>
  ${rel.length?`<rect x="208" y="${H-78}" width="40" height="20" rx="3" fill="#1f2426"/><circle cx="238" cy="${H-68}" r="6" fill="#0a0a0a" stroke="#3fe0ff"/><path d="M214 ${H-78}l18-12" stroke="#9a9c96" stroke-width="2"/>`:''}
- ${GR[S.gear.eq.pri]?`<path d="M300 92h60l6-5h12v8h-10l-4 5h-28l-3 12h-9l3-12h-27z" fill="#2a2f31" stroke="#c8ff00" stroke-width="1"/>`:''}${cans}<text x="${W-14}" y="22" text-anchor="end" font-family="Space Mono,monospace" font-size="11" fill="#c8ff00">THEY ERASE · WE PRESERVE</text></svg>`}
+ ${GR[S.gear.eq.pri]&&GW[GR[S.gear.eq.pri].g]?`<rect x="292" y="86" width="96" height="3" fill="#2a2f31"/><rect x="304" y="82" width="3" height="8" fill="#2a2f31"/><rect x="372" y="82" width="3" height="8" fill="#2a2f31"/><svg x="290" y="66" width="100" height="50" viewBox="${GW[GR[S.gear.eq.pri].g][0]}" style="color:#c8ff00" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">${GW[GR[S.gear.eq.pri].g][1]}</svg>`:''}${cans}<text x="${W-14}" y="22" text-anchor="end" font-family="Space Mono,monospace" font-size="11" fill="#c8ff00">THEY ERASE · WE PRESERVE</text></svg>`}
 function doll(){const eq=S.gear.eq;return `<div class="doll"><svg class="fig" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="16" r="9" fill="#1c2022"/><path d="M36 30h28l6 34H30z" fill="#1c2022"/><path d="M36 32l-14 22M64 32l14 22" stroke="#1c2022" stroke-width="7" stroke-linecap="round"/><path d="M38 64l-6 30M62 64l6 30" stroke="#1c2022" stroke-width="9" stroke-linecap="round"/></svg>
  ${SLOTS.map(([k,n,x,y])=>{const g=GR[eq[k]];return `<button class="slot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" style="left:${x}%;top:${y}%" data-uneq="${k}" aria-label="${n}: ${g?g.n:'empty'}">${g?ic(g.g):''}<span>${g?g.n:n}</span></button>`}).join('')}</div>`}
 const stxt=st=>Object.entries(st).map(([k,v])=>k==='cap'?`+${v} pack`:`+${Math.round(v*100)}% ${({spd:'speed',stl:'stealth',lck:'luck'})[k]}`).join(', ')||'No bonus';
@@ -613,7 +742,7 @@ const wlvl=id=>S.mods[id]||1;
 function cstat(){const eq=S.gear.eq,a=GR[eq.armor]?.cb||{};return{hp:100+(a.hp||0),arm:a.arm||0,dodge:a.dodge||0,pri:eq.pri||null,sec:eq.sec||null,gad:eq.gad||null}}
 function dps(id){const g=GR[id];if(!g||!g.cb||!g.cb.dmg)return 0;const c=g.cb;return c.dmg*(c.pel||1)*c.acc/c.rate*(1+.15*(wlvl(id)-1))*(c.chain?1.9:1)*(c.pierce?1.5:1)}
 function ctxt(g){const c=g.cb;if(c.dmg)return `${c.dmg}${c.pel?'×'+c.pel:''} dmg · ${(1/c.rate).toFixed(1)}/s · ${c.mag} rounds${c.chain?' · chains':''}${c.pierce?' · pierces':''}${c.ap?' · armor piercing':''}${c.crit?' · high crit':''}${c.burn?' · burns':''}`;
- if(c.gad)return {nade:'Grenades: 45 area damage',smoke:'Smoke: enemy aim -60% for 6s',emp:'EMP: stun all 3s, wrecks machines',turret:'Deploys an auto-turret for 15s'}[c.gad]+` · ${c.ch} per fight`;
+ if(c.gad)return {nade:'Grenades: 45 area damage',smoke:'Smoke: enemy aim -60% for 6s',emp:'Flashbang: stun all 3s, fries drone sensors',turret:'Launches an armed drone for 15s'}[c.gad]+` · ${c.ch} per fight`;
  return `+${c.hp} health${c.arm?` · ${Math.round(c.arm*100)}% armor`:''}${c.dodge?` · ${Math.round(c.dodge*100)}% dodge`:''}`}
 const gtxt=g=>g.cb?ctxt(g):stxt(g.st);
 function makeEnc(eh,zid){const z=ZONE[zid]||ZONE.valu,tier=ztier(z);let b=5+eh*.4+tier*8;const b0=b,foes=[];
@@ -919,8 +1048,8 @@ const TUT=[
  {v:'activities',sel:'[data-act="read"]',t:'Reading and studying',b:'Activities turn items into progress. Read books and study artifacts for knowledge, which unlocks new locations and better gear. The Burned branch library is where to find books.'},
  {v:'activities',sel:'[data-act="soup"]',t:'Soup kitchen and exhibitions',b:'A soup kitchen turns 5 food into a supporter, and you need supporters to recruit crew. A secret exhibition sells a piece of art for 1.5 times its value. Tick Repeat to keep an activity running while you play or are away.'},
  {v:'gear',sel:'.doll',t:'Gear',b:'Clothing, tools and bags make you faster, quieter and luckier, and let you carry more. Tap a slot to take something off, and tap an item below to equip it.'},
- {v:'gear',sel:'#cload',t:'Combat loadout',b:'Your primary weapon, sidearm, armor and gadget decide how fights go. You start with a scrap pistol. You can also have ambushes resolve instantly here, without the battle screen.'},
- {v:'market',mt:'armory',sel:'#main .card',t:'The armory',b:'Buy guns, armor, gadgets, medkits and stims here, and upgrade weapons with parts that enemies drop. A pipe rifle for $60 is a good first buy.'},
+ {v:'gear',sel:'#cload',t:'Combat loadout',b:'Your primary weapon, sidearm, armor and gadget decide how fights go. You start with a cheap .22 revolver. You can also have ambushes resolve instantly here, without the battle screen.'},
+ {v:'market',mt:'armory',sel:'#main .card',t:'The armory',b:'Buy guns, armor, gadgets, medkits and stims here, and upgrade weapons with parts that enemies drop. A Mosin-Nagant rifle for $60 is a good first buy.'},
  {v:'crew',sel:'[data-x="hire"]',t:'Crew',b:'Recruit crew with 1 supporter and some cash. They gather on their own, even while you are away, and each eats 1 food every 90 seconds. You can also assign them to escort you in fights.'},
  {v:'market',mt:'ups',sel:'#main .card',t:'Contacts',b:'Contacts are permanent upgrades. Courier contacts auto-extracts for you, which is the key to idle play. You choose the heat it extracts at on the Locations page.'},
  {sel:'#chips',t:'Your stats',b:'The bar at the top shows your resources and your stats. Hover over or long-press any of them to see what it does and which gear it comes from.'},
