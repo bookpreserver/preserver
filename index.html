@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preserver</title>
+<meta name="claude:search" content="Preserver is a futuristic dystopian idle extraction game where you scavenge food, banned books, art and artifacts from a city the state has locked down. Send yourself and a hired crew into ruined supermarkets, libraries, museums and ministries, watch the surveillance heat meter, and extract your haul to a hidden vault before the enforcers raid you. Manage gear, sell at the black market, read books for knowledge and fill the codex. Black interface with acid green, hot pink and cyan accents and wide grotesque type, in a sci-fi extraction-shooter style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0a;--pan:#131414;--pan2:#1c1e1e;--line:#2e3131;--ink:#f2f2ee;--dim:#9a9c96;--acc:#c8ff00;--pink:#ff2f7d;--cyan:#3fe0ff;--red:#ff3b3b;--ok:#3fe0ff;
+--r0:#9a9c96;--r1:#3fe0ff;--r2:#b98cff;--r3:#ff2f7d;--r4:#c8ff00}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3{font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-stretch:125%;font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em}h1,h2{text-transform:uppercase}
+h1{font-size:clamp(30px,6vw,46px)}h2{font-size:clamp(22px,4vw,30px)}h3{font-size:19px}
+p{margin:0}
+.app{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100%}
+header{grid-column:1/3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#000;border-bottom:2px solid var(--acc)}
+.logo{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:900;font-size:24px;color:var(--acc);margin-right:auto;line-height:1;display:flex;align-items:center;gap:8px}.logo i{width:14px;height:14px;background:var(--pink);clip-path:polygon(0 0,100% 50%,0 100%)}
+.chips{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--dim)}
+.chips b{color:var(--ink);font-weight:700}
+.run{flex-basis:100%;display:flex;align-items:center;gap:10px;font-size:14px}
+.run[hidden]{display:none}
+.meter{flex:1;height:8px;background:var(--pan2);border-radius:0;overflow:hidden;position:relative}
+.meter i{display:block;height:100%;width:0;background:var(--acc)}
+.meter.heat i{background:linear-gradient(90deg,var(--acc),var(--pink))}
+nav{background:#000;border-right:1px solid var(--line);overflow-y:auto;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{display:grid;justify-items:center;gap:2px;width:100%;padding:9px 2px;border:0;background:none;color:var(--dim);font-size:12.5px;min-height:56px;border-left:3px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-left-color:var(--acc);background:var(--pan)}
+nav svg.g{width:24px;height:24px}
+main{overflow-y:auto;padding:18px max(16px,env(safe-area-inset-right)) 90px 16px}
+.wrap{max-width:1080px;margin:0 auto;display:grid;gap:18px}
+svg.g{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:0;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));padding:16px;display:grid;gap:12px}
+.sub{color:var(--dim);font-size:15px}
+.lore{font-family:"Space Mono",ui-monospace,monospace;color:var(--dim);font-size:14.5px;line-height:1.45}
+.btn{min-height:44px;padding:0 16px;border-radius:0;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);border:1px solid var(--line);background:var(--pan2);font-weight:700}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#0a0a0a}
+.btn.warn{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 8px;border-radius:2px;background:var(--pan2);border:1px solid var(--line);text-align:center;font-size:14px;line-height:1.25}
+.tile .ic{width:44px;height:44px}
+.tile .n{position:absolute;top:6px;right:8px;font-weight:700;font-size:13px;color:var(--ink)}
+.tile.sel{border-color:var(--acc)}
+.tile.locked{opacity:.4}
+.rar{font-size:13px}
+.c0{color:var(--r0)}.c1{color:var(--r1)}.c2{color:var(--r2)}.c3{color:var(--r3)}.c4{color:var(--r4)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:0;border:1px solid var(--line);background:none;color:var(--dim)}
+.tabs button[aria-pressed=true]{background:var(--acc);color:#0a0a0a;border-color:var(--acc)}
+.scene{display:block;width:100%;height:auto}
+.zone{display:grid;gap:10px;padding:14px;border-radius:0;border-left:3px solid var(--line)!important;background:var(--pan2);border:1px solid var(--line)}
+.zone.on{border-color:var(--acc);border-left-color:var(--acc)!important}
+.zone .bar{height:12px}
+.stat{display:grid;gap:2px}
+.stat b{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:30px;line-height:1}
+.stat span{color:var(--dim);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px}
+.log{display:grid;gap:4px;font-size:14px;color:var(--dim);max-height:240px;overflow:auto}
+.log .bad{color:var(--pink)}.log .good{color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:start}
+.vault{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px}
+.side{display:grid;gap:6px;align-content:start}
+.side button{min-height:40px;border-radius:0;border:1px solid var(--line);background:none;color:var(--dim);text-align:left;padding:0 12px;font-size:14px}
+.side button[aria-pressed=true]{color:var(--ink);border-color:var(--acc)}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.cat{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:0;background:var(--pan2);font-size:13px;color:var(--dim)}
+.cat .ic{width:30px;height:30px;color:var(--ink)}
+.cat b{color:var(--ink);font-size:18px}
+.doll{position:relative;max-width:420px;margin:0 auto;width:100%;aspect-ratio:1/1}
+.doll svg.fig{position:absolute;inset:0;width:100%;height:100%}
+.slot{position:absolute;width:24%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;align-content:center;gap:2px;border-radius:0;border:1.5px dashed var(--line);background:rgba(10,10,10,.85);font-size:12.5px;color:var(--dim);padding:4px;text-align:center;line-height:1.15}
+.slot.f{border-style:solid;border-color:var(--acc);color:var(--ink)}
+.slot .ic{width:30px;height:30px}
+svg.hi{width:28px;height:28px;flex:none}
+.pill{display:inline-block;padding:1px 8px;border-radius:0;background:var(--pan2);font-size:13px;color:var(--dim)}
+.lock{color:var(--dim);font-size:14px}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:0;background:var(--pan2);color:var(--ink);border:1px solid var(--line);padding:0 10px;max-width:100%}
+label.ck{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+label.ck input{width:20px;height:20px;accent-color:var(--acc)}
+#toasts{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:6px;z-index:5;pointer-events:none;width:min(92vw,380px)}
+.toast{background:#000;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:0;padding:8px 12px;font-size:14px;display:flex;gap:8px;align-items:center;animation:up .25s ease-out}
+.toast .ic{width:22px;height:22px;flex:none}
+@keyframes up{from{transform:translateY(10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:9;padding:16px}
+.modal[hidden]{display:none}
+.modal .card{max-width:440px;width:100%}
+.prog{display:grid;gap:6px}
+.steps{display:grid;gap:8px}
+.step{display:flex;gap:10px;align-items:center;font-size:15px}
+.step i{width:18px;height:18px;transform:rotate(45deg);margin:2px;border:2px solid var(--line);flex:none}
+.step.done i{background:var(--acc);border-color:var(--acc)}
+@media(max-width:600px){.vault{grid-template-columns:1fr}.side{grid-template-columns:repeat(3,minmax(0,1fr))}.side h3{grid-column:1/-1}.grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.cats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo"><i></i>PRESERVER</div>
+  <div class="chips" id="chips"></div>
+  <div class="run" id="runbar" hidden></div>
+</header>
+<nav id="nav" aria-label="Sections"></nav>
+<main id="main"><div class="wrap"><h1>Preserver</h1><p class="sub">Loading the hideout…</p></div></main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div class="modal" id="modal" hidden><div class="card" id="mbody"></div></div>
+<script>
+{
+/* ---------- icons ---------- */
+const G={
+can:'<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M6 8h12M6 16h12"/>',
+bread:'<path d="M4 13a8 5.5 0 0 1 16 0v5H4z"/><path d="M9 9.5v3M12.5 8.5v3M16 9.5v3"/>',
+sack:'<path d="M8.5 3h7l-2 4.5c4 2 5.5 6 5.5 9a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 5 16.5c0-3 1.5-7 5.5-9z"/>',
+jar:'<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M8 4h8v4H8zM9 13h6"/>',
+fruit:'<circle cx="12" cy="14" r="6.5"/><path d="M12 7.5c0-2 1-3.5 3.5-4"/>',
+bar:'<rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M5 12h14M12 5v14"/>',
+cup:'<path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2"/>',
+book:'<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11M9 8h5"/>',
+open:'<path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 7v13"/>',
+page:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 12h5M9.5 16h5"/>',
+frame:'<rect x="4" y="5" width="16" height="14"/><path d="M7 16l4-5 3 3 2-2 2 4"/>',
+bust:'<circle cx="12" cy="8" r="4"/><path d="M6 21c0-5 3-7 6-7s6 2 6 7z"/>',
+poster:'<rect x="6" y="3" width="12" height="18"/><path d="M9 7h6M9 10h6M10 14l2 3 2-3"/>',
+glass:'<path d="M6 21V10a6 6 0 0 1 12 0v11z"/><path d="M12 4v17M6 13h12M8 8l4 5 4-5"/>',
+disc:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 6a6 6 0 0 1 6 6"/>',
+radio:'<rect x="3" y="8" width="18" height="12" rx="2"/><circle cx="15.5" cy="14" r="3"/><path d="M6 12h4M6 16h4M7 8l9-5"/>',
+reel:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="8" r="1.6"/><circle cx="8.5" cy="14" r="1.6"/><circle cx="15.5" cy="14" r="1.6"/>',
+drive:'<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 14h2M14 14h2M4 11h16"/>',
+box:'<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
+charter:'<path d="M6 4h12v16H6z"/><path d="M9 8h6M9 11h6M9 14h3"/><circle cx="15" cy="17" r="1.6"/>',
+mbox:'<rect x="4" y="10" width="16" height="10"/><path d="M4 10l3-4h10l3 4M12 13v4M10 15h4"/>',
+cap:'<path d="M4 15a8 8 0 0 1 16 0z"/><path d="M3 15h18v3H3zM12 5V3"/>',
+mask:'<path d="M4 6h16v5a8 8 0 0 1-16 0z"/><path d="M8 10h2.5M13.5 10H16"/>',
+gogg:'<circle cx="8" cy="12" r="3.5"/><circle cx="16" cy="12" r="3.5"/><path d="M11.5 12h1M2 11h2.5M19.5 11H22"/>',
+coat:'<path d="M8 3l4 3 4-3 4 4-2 3v11H6V10L4 7z"/><path d="M12 6v15"/>',
+vest:'<path d="M8 3h2l2 4 2-4h2l2 5v13H6V8z"/><path d="M9 13h2M13 13h2"/>',
+cloak:'<path d="M12 3c-3 0-5 2-5 5L4 21h16L17 8c0-3-2-5-5-5z"/><path d="M10 9h4"/>',
+bar2:'<path d="M5 20L18 5c1.2-1.3 3-.2 2.2 1.6"/><path d="M5 20l-1.8-1.8"/>',
+cut:'<path d="M9 3l2.5 10M15 3l-2.5 10"/><circle cx="8" cy="17.5" r="3"/><circle cx="16" cy="17.5" r="3"/>',
+pick:'<path d="M4 20l9-9M13 11l2-6 3 3zM7 20l9-9"/>',
+tote:'<path d="M5 9h14l-1 11H6z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/>',
+duff:'<rect x="3" y="9" width="18" height="9" rx="4"/><path d="M8 9V7h8v2M12 9v9"/>',
+pack:'<rect x="6" y="6" width="12" height="15" rx="3"/><path d="M9 6V4h6v2M9 13h6M9 16h6"/>',
+cart:'<path d="M3 5h3l2 10h10l2-7H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+pants:'<path d="M7 3h10l1 18h-4l-2-11-2 11H6z"/>',
+boot:'<path d="M7 3h5v9l7 3v5H6z"/><path d="M6 17h13"/>',
+shoe:'<path d="M3 16l2-6 4 2 3-1 9 4v3H3z"/><path d="M3 17h18"/>',
+home:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
+pin:'<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+safe:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="12" cy="12" r="4"/><path d="M12 8v1.2M12 14.8V16M8 12h1.2M14.8 12H16"/>',
+coin:'<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9c-1-1-5-1-5 1s5 1 5 3-4 2-5 1M12 6v2M12 16v2"/>',
+crew:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15.5 14c3 0 5.5 2 5.5 5"/>',
+lamp:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z"/>',
+codex:'<path d="M4 5c3-1 5-1 8 1 3-2 5-2 8-1v14c-3-1-5-1-8 1-3-2-5-2-8-1z"/><path d="M12 6v14M7 9h2M7 12h2M15 9h2"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+know:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+fist:'<path d="M7 11V7a1.5 1.5 0 0 1 3 0v3M10 10V6a1.5 1.5 0 0 1 3 0v4M13 10V7a1.5 1.5 0 0 1 3 0v4M16 11V9a1.5 1.5 0 0 1 3 0v4c0 4-3 8-7 8s-6-3-6-6v-3a1.5 1.5 0 0 1 3 0"/>'
+};
+const ic=(k,c='ic')=>`<svg class="g ${c}" viewBox="0 0 24 24" aria-hidden="true">${G[k]||G.box}</svg>`;
+
+/* ---------- data ---------- */
+const RN=['Common','Uncommon','Rare','Epic','Legendary'];
+const TN={food:'Food',book:'Books',art:'Art',relic:'Artifacts'};
+const TG={food:'can',book:'book',art:'frame',relic:'radio'};
+const KR=[2,5,12,30,80];
+const IT={};
+[['beans','Canned beans','food',0,2,'can','Dented, label scraped off. Still sealed, which is what counts.'],
+['bread','Stale bread','food',0,1,'bread','Hard enough to knock on. Soak it and it feeds two.'],
+['rice','Rice sack','food',1,4,'sack','Five kilos of unrationed grain. The depot ledger says it never existed.'],
+['coffee','Coffee tin','food',1,6,'cup','Real coffee, not the grey substitute. People will trade a week of work for it.'],
+['choc','Real chocolate','food',2,15,'bar','Foil-wrapped, from before the import ban. A child has never tasted this.'],
+['honey','Jar of honey','food',2,18,'jar','Crystallised at the edges. Honey keeps forever, which is longer than the regime.'],
+['orange','Fresh oranges','food',3,40,'fruit','A crate from an officials-only shipment. The colour alone draws a crowd.'],
+['paper','Water-stained paperback','book',0,4,'book','Half the pages swollen, the ending missing. Someone will write a new one.'],
+['poetry','Banned poetry','book',1,10,'open','A slim volume whose author was erased from the census.'],
+['chem','Chemistry textbook','book',1,12,'book','Margins full of a student\'s notes. Knowledge the curriculum removed.'],
+['history','Unredacted history','book',2,30,'book','The republic\'s history with the black bars missing. It reads very differently.'],
+['encyc','Encyclopedia volume','book',2,35,'book','Volume M to N. Maps, Medicine, Music, Newspapers. Everything they took.'],
+['firsted','First-edition novel','book',3,90,'book','Signed by an author whose name is now illegal to say out loud.'],
+['diary','Founder\'s diary','book',4,250,'page','Handwritten by one of the founders. It shows what they promised before they forgot.'],
+['sketch','Charcoal sketch','art',0,6,'frame','A street scene, drawn fast by someone who expected to be stopped.'],
+['poster','Protest poster','art',0,5,'poster','Torn from a wall during the first curfew. The ink is still bright.'],
+['oil','Oil landscape','art',1,20,'frame','A field with no wall in it. Landscapes were banned for being too hopeful.'],
+['bust','Bronze bust','art',2,50,'bust','A poet\'s face. The plaque was pried off, but people still remember the name.'],
+['glass','Stained glass panel','art',2,60,'glass','Rescued from a chapel before the demolition crews came.'],
+['master','Lost master portrait','art',3,180,'frame','Officially burned forty years ago. The cultural ministry kept it for themselves.'],
+['mural','Mural sketchbook','art',4,400,'open','Studies for the great mural they painted over. Every face is a real citizen.'],
+['radio','Old radio','relic',1,15,'radio','Shortwave, unlicensed. It can still hear voices from outside the wall.'],
+['vinyl','Vinyl record','relic',1,14,'disc','Music from before the approved playlist. The grooves are worn from love.'],
+['mbox','Music box','relic',2,32,'mbox','It plays a lullaby the state anthem was built from.'],
+['film','Film reel','relic',2,40,'reel','Newsreel footage of the first protests. The official archive says it never happened.'],
+['drive','Pre-ban hard drive','relic',2,55,'drive','A whole library\'s worth of files, if anyone can still read the format.'],
+['ballot','Old ballot box','relic',3,120,'box','From the last free election. It still has a few ballots inside.'],
+['charter','The Founding Charter','relic',4,600,'charter','The original charter, with the clauses on free speech intact. Proof they are lying.']
+].forEach(([id,n,t,r,v,g,l])=>IT[id]={id,n,t,r,v,g,l});
+
+const SLOTS=[['head','Head',50,15],['tool','Tool',17,47],['body','Body',50,47],['bag','Bag',83,47],['legs','Legs',30,82],['feet','Feet',70,82]];
+const GR={};
+[['sneak','Worn sneakers','feet','shoe',{spd:.05},0,0,'The soles are thin, but they make no sound.'],
+['tote','Canvas tote','bag','tote',{},0,0,'Looks like groceries. Mostly it is groceries.'],
+['knit','Knit cap','head','cap',{stl:.05},20,0,'Pulled low, it hides your face from the street cameras.'],
+['hood','Hooded mask','head','mask',{stl:.12},120,20,'Projects noise over your face so the recognition grid cannot lock on.'],
+['nvg','Optic visor','head','gogg',{lck:.15,spd:.1},650,100,'Stripped from an enforcer drone. It sees heat signatures and hidden caches.'],
+['coat','Patched coat','body','coat',{stl:.05,cap:1},30,0,'Grey like every other coat. That is the point.'],
+['vest','Utility vest','body','vest',{spd:.1,cap:3},160,10,'Pockets for everything, and a few they would not think to search.'],
+['cloak','Signal-dampening cloak','body','cloak',{stl:.25},850,150,'Woven with a scattering mesh. Drone sensors slide right off you.'],
+['crow','Crowbar','tool','bar2',{spd:.15},40,0,'Opens most doors the state has sealed.'],
+['cutter','Bolt cutters','tool','cut',{spd:.25},230,25,'Chains, padlocks, the fence at the depot. Snip.'],
+['picks','Lockpick set','tool','pick',{spd:.2,lck:.1},520,60,'Quiet entry means more time to look through the good stuff.'],
+['duffel','Duffel bag','bag','duff',{cap:6},90,0,'Big enough for a week of rations or a shelf of books.'],
+['smug','Smuggler pack','bag','pack',{cap:14},420,40,'Hidden compartments the checkpoints never find.'],
+['cart','Hollow-wall cart','bag','cart',{cap:26},1300,150,'A vendor cart with a false bottom. It moves a whole haul at once.'],
+['cargo','Cargo pants','legs','pants',{cap:2},25,0,'Two more pockets. It adds up.'],
+['quiet','Quiet trousers','legs','pants',{stl:.08,spd:.05},150,15,'No rustle, no reflective strips.'],
+['boots','Soft-soled boots','feet','boot',{stl:.1,spd:.05},170,15,'Felt soles. You can cross a gravel yard without a sound.'],
+['runner','Runner\'s shoes','feet','shoe',{spd:.22},480,50,'For when quiet stops working and you have to run.']
+].forEach(([id,n,slot,g,st,p,k,l])=>GR[id]={id,n,slot,g,st,p,k,l});
+
+const UPS=[['courier','Courier contacts',150,10,'Auto-extract when your pack is full or heat reaches 80.'],
+['safe','Safehouse expansion',400,40,'Progress while you are away is kept for up to 24 hours instead of 8.'],
+['forger','Document forger',600,80,'Forged provenance papers. The black market pays 25% more.'],
+['desk','Second reading desk',900,120,'Activities run 50% faster.']];
+
+const LOCS=[
+{id:'market',n:'Supermarket district',hue:'#c8ff00',lm:'shop',d:'Automated megastores, sealed behind ration checkpoints and drone patrols.',z:[
+ {id:'valu',n:'ValuMart ruins',k:0,t:8,h:6,loot:{beans:40,bread:40,rice:14,coffee:5,choc:1}},
+ {id:'depot',n:'Ration Depot 7',k:30,t:14,h:13,loot:{beans:20,rice:30,coffee:25,choc:12,honey:10,orange:3}}]},
+{id:'lib',n:'Old library quarter',hue:'#ff2f7d',lm:'lib',d:'The data-libraries were wiped in a single night. Paper survived where the servers did not.',z:[
+ {id:'branch',n:'Burned branch library',k:0,t:12,h:8,loot:{paper:50,poetry:25,chem:18,poster:5,history:2}},
+ {id:'censor',n:'Censor\'s warehouse',k:60,t:18,h:16,loot:{poetry:25,chem:20,history:25,encyc:18,firsted:8,film:3,diary:1}}]},
+{id:'metro',n:'Under the city',hue:'#8a8f8c',lm:'arch',d:'Dead maglev lines run under every checkpoint. Slow going, but no scanners reach down here.',z:[
+ {id:'tunnel',n:'Dead maglev tunnels',k:25,t:20,h:4,loot:{beans:20,paper:15,radio:15,vinyl:18,sketch:12,mbox:8,film:4,drive:3}}]},
+{id:'museum',n:'Museum row',hue:'#3fe0ff',lm:'dome',d:'The galleries closed for "renovation" twenty years ago. Scanner drones still sweep the halls.',z:[
+ {id:'gallery',n:'Shuttered gallery',k:15,t:15,h:10,loot:{sketch:40,poster:30,oil:20,bust:6,glass:4}},
+ {id:'culture',n:'Ministry of Culture vaults',k:150,t:22,h:20,loot:{oil:25,bust:25,glass:22,mbox:8,master:10,mural:2}}]},
+{id:'ministry',n:'Ministry district',hue:'#ff3b3b',lm:'tower',d:'The heart of the Directorate. Everything they erased is filed here, behind biometric locks.',z:[
+ {id:'records',n:'Records office',k:100,t:20,h:18,loot:{history:20,film:20,drive:20,vinyl:15,ballot:6,diary:2}},
+ {id:'archive',n:'Central archive',k:300,t:30,h:26,loot:{encyc:15,firsted:15,drive:20,ballot:20,film:15,diary:8,charter:3}}]}
+];
+const ZONE={},ZLOC={};LOCS.forEach(L=>L.z.forEach(z=>{ZONE[z.id]=z;ZLOC[z.id]=L}));
+const NAMES=['Mara','Teo','Ilse','Dov','Rook','Yana','Pell','Okoro','Sasha','Wren','Juno','Brann','Kesh','Liesl','Abel','Nadia'];
+const ACTS=[
+ {id:'read',n:'Read and pass along',t:'book',dur:20,ic:'open',d:'Read a book, then pass it into the network. Gives knowledge by rarity.'},
+ {id:'study',n:'Study an artifact',t:'relic',dur:40,ic:'eye',d:'Take an artifact apart and document it. Gives 1.5 times the knowledge of a book.'},
+ {id:'exhibit',n:'Secret exhibition',t:'art',dur:30,ic:'frame',d:'Show a piece in a cellar gallery. Collectors pay 1.5 times its value, and you learn a little.'},
+ {id:'soup',n:'Soup kitchen',t:'food',dur:30,ic:'cup',d:'Feed the block with 5 food. Grateful neighbours become supporters, who you need to recruit crew.'}];
+
+/* ---------- state ---------- */
+const KEY='contraband.v1';
+const fresh=()=>({v:1,scrip:0,know:0,sup:0,vault:{},seen:{},gear:{own:['sneak','tote'],eq:{feet:'sneak',bag:'tote'}},ups:{},
+ pack:[],run:{st:'idle',z:null,p:0,t:0},heat:0,crew:[],act:null,rep:true,debt:0,hungry:false,
+ log:[],clock:Date.now(),last:Date.now(),stats:{hauls:0,raids:0,items:0},won:false,saved:0});
+let S=fresh();
+const has=(id)=>(S.vault[id]||0);
+const add=(id,n=1)=>{S.vault[id]=(S.vault[id]||0)+n;if(S.vault[id]<=0)delete S.vault[id];S.seen[id]=1};
+const stat=()=>{const o={spd:0,stl:0,cap:0,lck:0};Object.values(S.gear.eq).forEach(g=>{if(g&&GR[g])for(const k in GR[g].st)o[k]+=GR[g].st[k]});o.stl=Math.min(o.stl,.7);return o};
+const cap=()=>6+stat().cap;
+const zt=z=>z.t/(1+stat().spd);
+const fmt=n=>n>=1e4?(n/1e3).toFixed(1)+'k':Math.floor(n).toLocaleString();
+const dur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}h ${m}m`:m?`${m}m ${x}s`:`${x}s`};
+const log=(t,c='')=>{S.log.unshift({t,c,at:S.clock});S.log.length=Math.min(S.log.length,40)};
+const roll=(loot,lck)=>{const e=Object.entries(loot).map(([id,w])=>[id,w*(1+lck*IT[id].r*1.5)]);let s=e.reduce((a,b)=>a+b[1],0)*Math.random();for(const [id,w] of e){if((s-=w)<=0)return id}return e[0][0]};
+const unlocked=z=>S.know>=z.k;
+let live=false,dirty=true,offline=null;
+
+/* ---------- simulation ---------- */
+function startGather(id){const z=ZONE[id];if(!z||!unlocked(z))return;if(S.run.st==='lowkey'||S.run.st==='extract')return;S.run={st:'gather',z:id,p:0,t:0};dirty=true}
+function startExtract(){if(!S.pack.length||S.run.st==='extract'||S.run.st==='lowkey')return;S.run={...S.run,st:'extract',t:5,back:S.run.st==='gather'||S.run.st==='full'};dirty=true}
+function stopRun(){if(S.run.st==='gather'||S.run.st==='full'){S.run={st:'idle',z:S.run.z,p:0,t:0};dirty=true}}
+function eatFood(){const f=Object.keys(S.vault).filter(id=>IT[id].t==='food').sort((a,b)=>IT[a].v-IT[b].v)[0];if(!f)return false;add(f,-1);return true}
+function pickFor(t){return Object.keys(S.vault).filter(id=>IT[id]&&IT[id].t===t).sort((a,b)=>IT[a].v-IT[b].v)[0]}
+function startAct(id){const a=ACTS.find(x=>x.id===id);if(!a||S.act)return;
+ if(id==='soup'){let n=0;for(const f in S.vault)if(IT[f].t==='food')n+=S.vault[f];if(n<5)return;for(let i=0;i<5;i++)eatFood();S.act={id,item:null,p:0};}
+ else{const it=pickFor(a.t);if(!it)return;add(it,-1);S.act={id,item:it,p:0}}dirty=true}
+function step(dt){
+ S.clock+=dt*1000;const st=stat(),R=S.run;
+ if(R.st==='gather'){
+  const z=ZONE[R.z];
+  if(S.pack.length>=cap()){R.st='full';}
+  else{const T=zt(z);R.p+=dt;S.heat+=z.h*(1-st.stl)*dt/T;
+   if(R.p>=T){R.p-=T;const id=roll(z.loot,st.lck);S.pack.push(id);S.stats.items++;
+    const first=!S.seen[id];S.seen[id]=1;if(live)toast(id,first);if(IT[id].r>=3)log(`Found ${IT[id].n} at ${z.n}.`,'good');dirty=true}
+   if(S.heat>=100){const n=S.pack.length;S.pack=[];S.heat=60;S.stats.raids++;S.run={st:'lowkey',z:R.z,p:0,t:25};
+    log(`Enforcers raided ${z.n}. You dropped ${n} item${n===1?'':'s'} and ran.`,'bad');if(live)note('Raided! You lost your pack.','bad');dirty=true}}
+  if(S.ups.courier&&S.run.st!=='lowkey'&&(S.run.st==='full'||S.heat>=80)&&S.pack.length)startExtract();
+ }else if(R.st==='full'){if(S.ups.courier)startExtract()}
+ if(S.run.st!=='gather')S.heat=Math.max(0,S.heat-5*dt);
+ if(S.run.st==='extract'){S.run.t-=dt;if(S.run.t<=0){const n=S.pack.length;S.pack.forEach(id=>add(id));S.pack=[];S.stats.hauls++;
+   log(`Extracted ${n} item${n===1?'':'s'} to the vault.`);if(live)note(`Extracted ${n} items to the vault`);
+   const back=S.run.back&&S.ups.courier;S.run={st:back?'gather':'idle',z:S.run.z,p:0,t:0};dirty=true}}
+ if(S.run.st==='lowkey'){S.run.t-=dt;if(S.run.t<=0){S.run={st:S.ups.courier?'gather':'idle',z:S.run.z,p:0,t:0};dirty=true}}
+ /* crew */
+ const working=S.crew.filter(c=>c.z&&!(c.away>S.clock));
+ if(working.length){S.debt+=working.length*dt/90;
+  while(S.debt>=1){if(eatFood()){S.debt-=1;S.hungry=false}else{S.debt=1;if(!S.hungry){S.hungry=true;log('The crew is out of food and has stopped working.','bad');dirty=true}break}}}
+ for(const c of S.crew){
+  if(c.away>S.clock||!c.z||S.hungry)continue;if(c.away){c.away=0;log(`${c.n} is back from lying low.`);dirty=true}
+  const z=ZONE[c.z],T=z.t*2.5;c.p+=dt*(1+.25*(c.lvl-1));
+  if(c.p>=T){c.p-=T;if(Math.random()<.03*z.h/7){c.away=S.clock+180000;c.p=0;log(`${c.n} was spotted at ${z.n} and is lying low for 3 minutes.`,'bad');dirty=true}
+   else{const id=roll(z.loot,0);const first=!S.seen[id];add(id);if(live&&first)toast(id,true,c.n);dirty=true}}}
+ /* activity */
+ if(S.act){const a=ACTS.find(x=>x.id===S.act.id);S.act.p+=dt*(S.ups.desk?1.5:1);
+  if(S.act.p>=a.dur){const it=IT[S.act.item];let msg='';
+   if(a.id==='read'){const k=KR[it.r];S.know+=k;msg=`Read ${it.n}: +${k} knowledge.`}
+   else if(a.id==='study'){const k=Math.round(KR[it.r]*1.5);S.know+=k;msg=`Studied ${it.n}: +${k} knowledge.`}
+   else if(a.id==='exhibit'){const c=Math.round(it.v*1.5*(S.ups.forger?1.25:1)),k=Math.ceil(KR[it.r]/2);S.scrip+=c;S.know+=k;msg=`Exhibited ${it.n}: +${c} scrip, +${k} knowledge.`}
+   else{S.sup+=1;msg='The soup kitchen fed the block: +1 supporter.'}
+   log(msg,'good');if(live)note(msg);S.act=null;S.wait=S.rep?a.id:null;if(S.rep)startAct(a.id);dirty=true}}
+ else if(S.rep&&S.wait){startAct(S.wait);if(S.act)dirty=true}
+}
+
+/* ---------- save ---------- */
+let ref=null,lastCloud=0;
+function save(){S.last=Date.now();S.saved=S.last;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ if(ref&&S.last-lastCloud>30000){lastCloud=S.last;ref.set({save:JSON.stringify(S),at:S.last}).catch(()=>{})}}
+function load(data){const o=Object.assign(fresh(),data);o.gear=Object.assign(fresh().gear,data.gear||{});o.stats=Object.assign(fresh().stats,data.stats||{});o.run=data.run||fresh().run;return o}
+function catchUp(show){const now=Date.now(),max=(S.ups.safe?24:8)*3600,el=Math.max(0,Math.min(max,(now-S.last)/1000));S.clock=Math.max(S.clock,now-el*1000);
+ {const before={v:{...S.vault},k:S.know,s:S.scrip,p:S.sup,r:S.stats.raids,pk:S.pack.length};live=false;let t=el;while(t>0){const d=Math.min(1,t);step(d);t-=d}
+  const got={};for(const id in S.vault){const d=S.vault[id]-(before.v[id]||0);if(d>0)got[id]=d}
+  offline=el>30?{el,got,k:S.know-before.k,s:S.scrip-before.s,p:S.sup-before.p,r:S.stats.raids-before.r,pk:S.pack.length}:null;if(show&&offline&&el>60)showAway()}
+ S.last=now;S.clock=now;live=true}
+function boot(data){
+ let d=data&&data.v?data:null;
+ if(!d){try{const j=localStorage.getItem(KEY);if(j)d=JSON.parse(j)}catch(e){}}
+ if(d)S=load(d);else log('You set up the hideout in a cellar under the old bakery. Time to find food.');
+ catchUp();buildNav();go(location.hash.slice(1)||'home');if(offline&&Object.keys(offline.got).length+offline.k+offline.s>0)showAway();
+ window.claude?.hot?.snapshot?.(()=>S);
+ setInterval(tick,200);setInterval(save,5000);addEventListener('pagehide',save);
+ cloud();
+}
+async function cloud(){try{const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');if(!db||!user)return;const id=await user.id();if(!id)return;
+ const r=db.doc('data/users/'+id+'/game');const snap=await r.get();
+ if(snap.exists){const c=snap.data();if(c.at>S.saved+60000){S=load(JSON.parse(c.save));offline=null;catchUp();render();note('Loaded your save from another device')}}
+ ref=r;lastCloud=0;save()}catch(e){}}
+
+/* ---------- ui helpers ---------- */
+const $=s=>document.querySelector(s);
+let view='home',vsort='rar',vfilt='all',gtab='all',ctab='items',mtab='sell',vsel=null,lastR=0,down=false;
+addEventListener('pointerdown',()=>down=true,true);addEventListener('pointerup',()=>setTimeout(()=>down=false,60),true);addEventListener('pointercancel',()=>down=false,true);
+function toast(id,first,who){const it=IT[id];const el=document.createElement('div');el.className='toast';
+ el.innerHTML=`<span class="c${it.r}">${ic(it.g)}</span><span>+1 ${it.n}${who?` (${who})`:''}${first?' <b class="c4">· new to codex</b>':''}</span>`;pushT(el)}
+function note(t,c){const el=document.createElement('div');el.className='toast';el.innerHTML=`<span style="color:${c==='bad'?'var(--pink)':'var(--acc)'}">${ic(c==='bad'?'eye':'safe')}</span><span>${t}</span>`;pushT(el)}
+function pushT(el){const b=$('#toasts');b.appendChild(el);while(b.children.length>3)b.firstChild.remove();setTimeout(()=>el.remove(),3200)}
+const NAV=[['home','Home','home'],['locations','Locations','pin'],['gear','Gear','coat'],['vault','Vault','safe'],['market','Market','coin'],['crew','Crew','crew'],['activities','Activities','lamp'],['codex','Codex','codex']];
+function buildNav(){$('#nav').innerHTML=NAV.map(([id,n,g])=>`<button data-go="${id}">${ic(g,'')}<span>${n}</span></button>`).join('')}
+function go(v){if(!NAV.some(n=>n[0]===v))v='home';view=v;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();$('#main').scrollTop=0}
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&v!==view)go(v)});
+const bar=(k,cls='')=>`<div class="meter ${cls}"><i data-l="${k}"></i></div>`;
+function chips(){const pk=S.pack.length;$('#chips').innerHTML=`<span><b>${fmt(S.scrip)}</b> scrip</span><span><b>${fmt(S.know)}</b> knowledge</span><span><b>${S.sup}</b> supporters</span>`;
+ const R=S.run,rb=$('#runbar');if(R.st==='idle'&&!pk){rb.hidden=true;return}rb.hidden=false;
+ const z=ZONE[R.z];const lab={gather:`Gathering at ${z?z.n:''}`,full:'Pack full',extract:'Extracting…',lowkey:'Lying low',idle:'Holding a pack'}[R.st];
+ rb.innerHTML=`<span style="white-space:nowrap">${lab}</span><span class="pill">${pk}/${cap()}</span><span style="color:var(--dim)">Heat</span>${bar('heat','heat')}`+
+ (R.st==='extract'||R.st==='lowkey'?`<span class="pill" data-l="rt"></span>`:`<button class="btn go" data-x="extract" ${pk?'':'disabled'} style="min-height:38px">Extract</button>`)}
+function updLive(){document.querySelectorAll('[data-l]').forEach(el=>{const k=el.dataset.l;let w=null,t=null;
+ if(k==='heat')w=Math.min(100,S.heat);
+ else if(k==='rt')t=dur(S.run.t);
+ else if(k.startsWith('z:')){const z=ZONE[k.slice(2)];w=S.run.z===z.id&&S.run.st==='gather'?S.run.p/zt(z)*100:0}
+ else if(k==='act'&&S.act){w=S.act.p/ACTS.find(a=>a.id===S.act.id).dur*100}
+ else if(k.startsWith('c:')){const c=S.crew[+k.slice(2)];if(c&&c.z){w=c.p/(ZONE[c.z].t*2.5)*100}}
+ else if(k.startsWith('ca:')){const c=S.crew[+k.slice(3)];if(c)t=c.away>S.clock?'Lying low, '+dur((c.away-S.clock)/1000):S.hungry?'Hungry, not working':c.z?'Working':'Unassigned'}
+ if(w!==null)el.style.width=Math.max(0,Math.min(100,w))+'%';if(t!==null&&el.textContent!==t)el.textContent=t})}
+function tick(){const now=Date.now();let dt=(now-S.last)/1000;S.last=now;if(dt>5){S.last=now-dt*1000;catchUp(true);dirty=true}else{while(dt>0){const d=Math.min(1,dt);step(d);dt-=d}}
+ if(dirty&&!down&&now-lastR>350&&!(document.activeElement&&document.activeElement.tagName==='SELECT')){render()}else{chips();updLive()}}
+
+/* ---------- scenes ---------- */
+function rnd(seed){let s=seed;return()=>(s=(s*9301+49297)%233280)/233280}
+function scene(L,h=120){const r=rnd(L.id.length*977+L.hue.charCodeAt(2));let far='',near='';
+ for(let x=-10;x<420;){const w=18+r()*34,hh=30+r()*50;far+=`<rect x="${x}" y="${h-hh-20}" width="${w}" height="${hh+20}" fill="#1b1e1f"/>${r()>.6?`<rect x="${x}" y="${h-hh-20}" width="${w}" height="2" fill="${L.hue}" opacity=".7"/>`:''}`;x+=w+2}
+ for(let x=-10;x<420;){const w=24+r()*40,hh=18+r()*36;near+=`<rect x="${x}" y="${h-hh}" width="${w}" height="${hh}" fill="#08090a"/>${r()>.5?`<rect x="${x+2}" y="${h-hh+3}" width="${w-4}" height="1.5" fill="${L.hue}"/>`:''}`;
+  for(let i=0;i<3;i++)if(r()>.6)near+=`<rect x="${x+4+r()*(w-10)}" y="${h-hh+6+r()*(hh-14)}" width="6" height="2" fill="#f2f2ee" opacity=".6"/>`;x+=w+3}
+ const lm={shop:`<rect x="170" y="${h-64}" width="110" height="64" fill="#141719"/><rect x="180" y="${h-82}" width="90" height="20" rx="2" fill="${L.hue}"/><text x="225" y="${h-67}" text-anchor="middle" font-family="Archivo,Arial" font-weight="900" font-size="14" fill="#0a0a0a">VALUMART</text><rect x="190" y="${h-44}" width="30" height="44" fill="#2a2622"/><rect x="232" y="${h-44}" width="36" height="22" fill="#c8ff00" opacity=".25"/>`,
+  lib:`<path d="M160 ${h-58}l65-26 65 26z" fill="#141719"/><rect x="164" y="${h-58}" width="122" height="58" fill="#141719"/>${[0,1,2,3,4].map(i=>`<rect x="${172+i*23}" y="${h-52}" width="9" height="52" fill="${L.hue}" opacity=".55"/>`).join('')}<path d="M200 ${h-90}c6-10 0-18 8-26 2 10 10 12 6 26" fill="${L.hue}" opacity=".5"/>`,
+  arch:`<path d="M150 ${h}v-40a75 40 0 0 1 150 0v40z" fill="#141719"/><path d="M180 ${h}v-28a45 26 0 0 1 90 0v28z" fill="#050505"/><circle cx="225" cy="${h-18}" r="5" fill="#c8ff00"/>`,
+  dome:`<rect x="168" y="${h-50}" width="114" height="50" fill="#141719"/><path d="M180 ${h-50}a45 40 0 0 1 90 0z" fill="#141719"/><path d="M225 ${h-90}v-10" stroke="${L.hue}" stroke-width="3"/><rect x="186" y="${h-40}" width="78" height="12" fill="${L.hue}" opacity=".5"/>`,
+  tower:`<rect x="200" y="${h-110}" width="50" height="110" fill="#141719"/><rect x="185" y="${h-50}" width="80" height="50" fill="#141719"/><circle cx="225" cy="${h-86}" r="11" fill="${L.hue}"/><circle cx="225" cy="${h-86}" r="4" fill="#0a0a0a"/>`}[L.lm];
+ return `<svg class="scene" viewBox="0 0 400 ${h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${L.n} skyline"><defs><linearGradient id="sky-${L.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050505"/><stop offset="1" stop-color="${L.hue}" stop-opacity=".35"/></linearGradient></defs>
+ <rect width="400" height="${h}" fill="url(#sky-${L.id})"/><path d="M330 0L250 ${h}h60L345 0z" fill="#fff" opacity=".06"/><circle cx="337" cy="6" r="5" fill="#fff" opacity=".5"/>${far}${lm}${near}</svg>`}
+function hideout(){const W=400,H=230;let books='',n=0;const bc=['#c8ff00','#ff2f7d','#3fe0ff','#f2f2ee','#5d625f','#b98cff'];
+ let bk=0;for(const id in S.vault)if(IT[id].t==='book')bk+=S.vault[id];const fd=Object.keys(S.vault).filter(i=>IT[i].t==='food').reduce((a,i)=>a+S.vault[i],0);
+ const art=Object.keys(S.vault).filter(i=>IT[i].t==='art');const rel=Object.keys(S.vault).filter(i=>IT[i].t==='relic');
+ for(let s=0;s<3;s++){let x=24;for(let i=0;i<18&&n<Math.min(bk,54);i++,n++){const w=6+((n*7)%5),hh=22+((n*13)%9);books+=`<rect x="${x}" y="${60+s*42-hh}" width="${w}" height="${hh}" fill="${bc[n%6]}"/>`;x+=w+1.5}}
+ let cans='';for(let i=0;i<Math.min(fd,24);i++){const x=268+(i%8)*13,y=H-24-Math.floor(i/8)*15;cans+=`<rect x="${x}" y="${y}" width="11" height="14" rx="2" fill="${i%3?'#5d625f':'#ff2f7d'}"/>`}
+ const frames=art.slice(0,3).map((id,i)=>`<rect x="${190+i*62}" y="26" width="46" height="36" fill="#141311" stroke="#3fe0ff" stroke-width="2"/><path d="M${196+i*62} 56l12-14 9 9 7-6 12 11z" fill="${['#3fe0ff','#ff2f7d','#c8ff00'][i]}"/>`).join('');
+ return `<svg class="scene" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your hideout: shelves of rescued books, art on the wall, crates of food">
+ <rect width="${W}" height="${H}" fill="#0c0e0f"/>${Array.from({length:12},(_,r)=>Array.from({length:9},(_,c)=>`<rect x="${c*48-(r%2)*24}" y="${r*20}" width="46" height="18" fill="#121516"/>`).join('')).join('')}
+ <path d="M200 0v14" stroke="#333" stroke-width="2"/><path d="M200 18L60 ${H}h280z" fill="#c8ff00" opacity=".06"/><rect x="186" y="14" width="28" height="5" fill="#c8ff00"/>
+ ${[0,1,2].map(s=>`<rect x="16" y="${60+s*42}" width="150" height="5" fill="#2a2f31"/>`).join('')}${books}
+ ${frames}<rect x="0" y="${H-10}" width="${W}" height="10" fill="#050606"/>
+ <rect x="196" y="${H-58}" width="64" height="6" fill="#2a2f31"/><rect x="200" y="${H-52}" width="5" height="42" fill="#2a2f31"/><rect x="251" y="${H-52}" width="5" height="42" fill="#2a2f31"/>
+ ${rel.length?`<rect x="208" y="${H-78}" width="40" height="20" rx="3" fill="#1f2426"/><circle cx="238" cy="${H-68}" r="6" fill="#0a0a0a" stroke="#3fe0ff"/><path d="M214 ${H-78}l18-12" stroke="#9a9c96" stroke-width="2"/>`:''}
+ ${cans}<text x="${W-14}" y="22" text-anchor="end" font-family="Space Mono,monospace" font-size="11" fill="#c8ff00">THEY ERASE · WE PRESERVE</text></svg>`}
+function doll(){const eq=S.gear.eq;return `<div class="doll"><svg class="fig" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="16" r="9" fill="#1c2022"/><path d="M36 30h28l6 34H30z" fill="#1c2022"/><path d="M36 32l-14 22M64 32l14 22" stroke="#1c2022" stroke-width="7" stroke-linecap="round"/><path d="M38 64l-6 30M62 64l6 30" stroke="#1c2022" stroke-width="9" stroke-linecap="round"/></svg>
+ ${SLOTS.map(([k,n,x,y])=>{const g=GR[eq[k]];return `<button class="slot ${g?'f':''}" style="left:${x}%;top:${y}%" data-uneq="${k}" aria-label="${n}: ${g?g.n:'empty'}">${g?ic(g.g):''}<span>${g?g.n:n}</span></button>`}).join('')}</div>`}
+const stxt=st=>Object.entries(st).map(([k,v])=>k==='cap'?`+${v} pack`:`+${Math.round(v*100)}% ${({spd:'speed',stl:'stealth',lck:'luck'})[k]}`).join(', ')||'No bonus';
+const lootTxt=z=>{const e=Object.entries(z.loot),s=e.reduce((a,b)=>a+b[1],0);return e.sort((a,b)=>b[1]-a[1]).slice(0,4).map(([id])=>IT[id].n).join(', ')+'…'};
+
+/* ---------- views ---------- */
+const V={};
+V.home=()=>{const nz=Object.values(ZONE).filter(z=>!unlocked(z)).sort((a,b)=>a.k-b.k)[0];const disc=Object.keys(S.seen).filter(i=>IT[i]).length;
+ const goals=[[S.know>=1000,`Gather 1,000 knowledge (${fmt(S.know)} so far)`],[has('radio')>0,'Keep an old radio in the vault'],[has('charter')>0,'Recover the Founding Charter from the Central archive']];
+ return `<h1>The hideout</h1>${hideout()}
+ <div class="stats"><div class="stat"><b>${fmt(S.scrip)}</b><span>Scrip</span></div><div class="stat"><b>${fmt(S.know)}</b><span>Knowledge</span></div><div class="stat"><b>${S.sup}</b><span>Supporters</span></div><div class="stat"><b>${S.crew.length}</b><span>Crew</span></div><div class="stat"><b>${disc}/${Object.keys(IT).length}</b><span>Codex found</span></div></div>
+ <div class="two"><div class="card"><h3>Next step</h3>${S.run.st==='idle'&&!S.stats.hauls?`<p>Go to Locations and start gathering at ValuMart ruins. Fill your pack, then extract before the heat meter hits the top.</p><button class="btn go" data-go="locations">Go to Locations</button>`:
+ nz?`<p>${nz.n} opens at ${nz.k} knowledge.</p>${`<div class="meter"><i style="width:${Math.min(100,S.know/nz.k*100)}%"></i></div>`}<p class="sub">Read books in Activities to gain knowledge.</p>`:'<p>Every location is open to you.</p>'}
+ <h3 style="margin-top:6px">Broadcast the free signal</h3><div class="steps">${goals.map(([d,t])=>`<div class="step ${d?'done':''}"><i></i><span>${t}</span></div>`).join('')}</div>
+ ${goals.every(g=>g[0])&&!S.won?'<button class="btn go" data-x="win">Broadcast</button>':S.won?'<p class="c4">The signal is out. The city heard the truth. Keep collecting, the codex is not full yet.</p>':''}</div>
+ <div class="card"><h3>Recent events</h3><div class="log">${S.log.map(l=>`<div class="${l.c}">${l.t}</div>`).join('')||'Nothing yet.'}</div></div></div>`};
+V.locations=()=>`<div><h1>Locations</h1><p class="sub">Gather until your pack is full, then extract. Each item found raises heat. At 100 heat the enforcers raid you and you lose your pack.</p></div>
+ ${LOCS.map(L=>`<section class="card">${scene(L)}<div><h2>${L.n}</h2><p class="sub">${L.d}</p></div>${L.z.map(z=>{const on=S.run.z===z.id&&S.run.st!=='idle';const u=unlocked(z);
+  return `<div class="zone ${on?'on':''}"><div class="row"><h3>${z.n}</h3><span class="sp pill">Heat +${(z.h*(1-stat().stl)).toFixed(1)} / item</span></div>
+  ${u?`<p class="sub">1 item / ${zt(z).toFixed(1)}s · ${lootTxt(z)}</p>${bar('z:'+z.id)}
+  <div class="row">${on&&(S.run.st==='gather'||S.run.st==='full')?`<button class="btn" data-x="stop">Stop</button><button class="btn go" data-x="extract" ${S.pack.length?'':'disabled'}>Extract ${S.pack.length}/${cap()}</button>${S.run.st==='full'?'<span class="c3">Pack full</span>':''}`:
+   `<button class="btn go" data-gather="${z.id}" ${S.run.st==='extract'||S.run.st==='lowkey'?'disabled':''}>Gather</button>${S.run.st==='lowkey'?'<span class="lock">Lying low after a raid…</span>':''}`}</div>`
+  :`<p class="lock">Locked: needs ${z.k} knowledge (you have ${fmt(S.know)}).</p>`}</div>`}).join('')}</section>`).join('')}`;
+V.gear=()=>{const st=stat();const list=S.gear.own.filter(id=>gtab==='all'||(gtab==='wear'?['head','body','legs','feet'].includes(GR[id].slot):GR[id].slot===gtab));
+ return `<h1>Gear</h1><div class="two"><div class="card">${doll()}<div class="stats"><div class="stat"><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div class="stat"><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div class="stat"><b>${cap()}</b><span>Pack size</span></div><div class="stat"><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div><p class="sub">Tap a slot to take an item off.</p></div>
+ <div class="card"><div class="tabs">${[['all','All'],['wear','Clothing'],['tool','Tools'],['bag','Bags']].map(([k,n])=>`<button data-gtab="${k}" aria-pressed="${gtab===k}">${n}</button>`).join('')}</div>
+ <div class="grid">${list.map(id=>{const g=GR[id],on=S.gear.eq[g.slot]===id;return `<button class="tile ${on?'sel':''}" data-eq="${id}">${ic(g.g)}<span>${g.n}</span><span class="rar" style="color:var(--dim)">${stxt(g.st)}</span>${on?'<span class="c4 rar">Equipped</span>':''}</button>`}).join('')}</div>
+ <p class="sub">Buy more gear at the Market.</p></div></div>`};
+V.vault=()=>{let ids=Object.keys(S.vault).filter(i=>IT[i]&&(vfilt==='all'||IT[i].t===vfilt));
+ const so={rar:(a,b)=>IT[b].r-IT[a].r||IT[b].v-IT[a].v,val:(a,b)=>IT[b].v-IT[a].v,name:(a,b)=>IT[a].n.localeCompare(IT[b].n),count:(a,b)=>S.vault[b]-S.vault[a]};ids.sort(so[vsort]);
+ const tot=t=>Object.keys(S.vault).filter(i=>IT[i].t===t).reduce((a,i)=>a+S.vault[i],0);const sel=vsel&&S.vault[vsel]?IT[vsel]:null;
+ return `<h1>Vault</h1><div class="vault"><div class="side"><h3>Sort</h3>${[['rar','Rarity'],['val','Value'],['name','Name'],['count','Count']].map(([k,n])=>`<button data-vsort="${k}" aria-pressed="${vsort===k}">${n}</button>`).join('')}</div>
+ <div class="card"><div class="cats">${Object.keys(TN).map(t=>`<button class="cat" data-vfilt="${vfilt===t?'all':t}" aria-pressed="${vfilt===t}" style="border:1px solid ${vfilt===t?'var(--acc)':'transparent'}">${ic(TG[t])}<b>${tot(t)}</b>${TN[t]}</button>`).join('')}</div>
+ ${sel?`<div class="zone"><div class="row"><span class="c${sel.r}" style="width:40px;height:40px">${ic(sel.g,'')}</span><div><h3>${sel.n}</h3><span class="rar c${sel.r}">${RN[sel.r]} · ${TN[sel.t]} · worth ${price(sel.id)} scrip</span></div></div><p class="lore">${sel.l}</p><div class="row"><button class="btn" data-sell="${sel.id}">Sell 1 for ${price(sel.id)}</button><button class="btn" data-vsel="">Close</button></div></div>`:''}
+ <div class="grid">${ids.map(id=>{const it=IT[id];return `<button class="tile ${vsel===id?'sel':''}" data-vsel="${id}"><span class="n">×${S.vault[id]}</span><span class="c${it.r}">${ic(it.g)}</span><span>${it.n}</span><span class="rar c${it.r}">${RN[it.r]}</span></button>`}).join('')||'<p class="sub">Nothing here yet. Gather something and extract it.</p>'}</div></div></div>`};
+const price=id=>Math.round(IT[id].v*(S.ups.forger?1.25:1));
+V.market=()=>`<h1>Black market</h1><div class="tabs">${[['sell','Sell'],['gear','Buy gear'],['ups','Contacts']].map(([k,n])=>`<button data-mtab="${k}" aria-pressed="${mtab===k}">${n}</button>`).join('')}</div>
+ ${mtab==='sell'?`<div class="card"><div class="row"><p class="sub">Sell what you can spare. Keep books and artifacts for knowledge, and food for the crew.</p><button class="btn sp" data-x="sellcommon">Sell all common art</button></div><div class="grid">${Object.keys(S.vault).filter(i=>IT[i]).sort((a,b)=>IT[a].t.localeCompare(IT[b].t)||IT[a].r-IT[b].r).map(id=>{const it=IT[id];return `<div class="tile"><span class="n">×${S.vault[id]}</span><span class="c${it.r}">${ic(it.g)}</span><span>${it.n}</span><div class="row" style="justify-content:center"><button class="btn" data-sell="${id}">${price(id)}</button><button class="btn" data-sellall="${id}" aria-label="Sell all ${it.n}">All</button></div></div>`}).join('')||'<p class="sub">Your vault is empty.</p>'}</div></div>`:''}
+ ${mtab==='gear'?`<div class="card"><div class="grid">${Object.values(GR).filter(g=>g.p>0).map(g=>{const own=S.gear.own.includes(g.id),lk=S.know<g.k;return `<div class="tile ${lk?'locked':''}">${ic(g.g)}<span>${g.n}</span><span class="rar" style="color:var(--dim)">${SLOTS.find(s=>s[0]===g.slot)[1]} · ${stxt(g.st)}</span>${own?'<span class="c4 rar">Owned</span>':lk?`<span class="lock">Needs ${g.k} knowledge</span>`:`<button class="btn go" data-buy="${g.id}" ${S.scrip<g.p?'disabled':''}>${g.p} scrip</button>`}</div>`}).join('')}</div></div>`:''}
+ ${mtab==='ups'?`<div class="card"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${UPS.map(([id,n,p,k,d])=>`<div class="tile ${S.know<k?'locked':''}" style="text-align:left;justify-items:start">${ic(id==='courier'?'crew':id==='safe'?'home':id==='forger'?'page':'lamp')}<h3>${n}</h3><span class="sub">${d}</span>${S.ups[id]?'<span class="c4">Owned</span>':S.know<k?`<span class="lock">Needs ${k} knowledge</span>`:`<button class="btn go" data-up="${id}" ${S.scrip<p?'disabled':''}>${p} scrip</button>`}</div>`).join('')}</div></div>`:''}`;
+const hireCost=()=>Math.round(40*1.7**S.crew.length);
+V.crew=()=>{const zs=Object.values(ZONE).filter(unlocked);
+ return `<h1>Crew</h1><div class="card"><p>Crew members gather on their own, even while you are away. They are slower than you but send everything straight to the vault. Each one eats 1 food every 90 seconds, and they can get spotted and have to lie low.</p>
+ <div class="row"><button class="btn go" data-x="hire" ${S.sup<1||S.scrip<hireCost()||S.crew.length>=8?'disabled':''}>Recruit: 1 supporter + ${hireCost()} scrip</button><span class="sub">${S.crew.length}/8 crew. Get supporters from the soup kitchen in Activities.</span></div>${S.hungry?'<p style="color:var(--pink)">Your crew is hungry. Put food in the vault.</p>':''}</div>
+ <div class="two">${S.crew.map((c,i)=>`<div class="card"><div class="row">${ic('crew','hi')}<h3 style="flex:1">${c.n}</h3><span class="pill">Level ${c.lvl}</span></div>
+ <select id="cz-${i}" data-cz="${i}" aria-label="Assignment for ${c.n}"><option value="">Stay at the hideout</option>${zs.map(z=>`<option value="${z.id}" ${c.z===z.id?'selected':''}>${z.n} (1 / ${(z.t*2.5/(1+.25*(c.lvl-1))).toFixed(0)}s)</option>`).join('')}</select>
+ ${bar('c:'+i)}<p class="sub" data-l="ca:${i}"></p><div class="row"><button class="btn" data-train="${i}" ${c.lvl>=5||S.scrip<60*c.lvl**2?'disabled':''}>${c.lvl>=5?'Max level':`Train: ${60*c.lvl**2} scrip`}</button></div></div>`).join('')}</div>`};
+V.activities=()=>{const cnt=t=>Object.keys(S.vault).filter(i=>IT[i].t===t).reduce((a,i)=>a+S.vault[i],0);const a=S.act&&ACTS.find(x=>x.id===S.act.id);
+ return `<h1>Activities</h1><div class="card"><h3>${a?`${a.n}${S.act.item?': '+IT[S.act.item].n:''}`:S.wait&&S.rep?'Waiting for more '+TN[ACTS.find(x=>x.id===S.wait).t].toLowerCase():'Nothing in progress'}</h3>${bar('act')}<label class="ck"><input type="checkbox" id="rep" ${S.rep?'checked':''}> Repeat automatically, using the cheapest item first</label></div>
+ <div class="two">${ACTS.map(x=>{const n=cnt(x.t),ok=x.id==='soup'?n>=5:n>0;return `<div class="card"><div class="row">${ic(x.ic,'hi')}<h3 style="flex:1">${x.n}</h3><span class="pill">${x.dur/(S.ups.desk?1.5:1)}s</span></div><p class="sub">${x.d}</p><div class="row"><span class="sub">You have ${n} ${TN[x.t].toLowerCase()}</span><button class="btn go sp" data-act="${x.id}" ${!ok||S.act?'disabled':''}>Start</button></div></div>`}).join('')}</div>`};
+V.codex=()=>{const lists={items:Object.values(IT).map(i=>({k:i.id,n:i.n,g:i.g,r:i.r,l:i.l,f:!!S.seen[i.id],s:`${RN[i.r]} ${TN[i.t].toLowerCase()}`})),gear:Object.values(GR).map(g=>({k:g.id,n:g.n,g:g.g,r:null,l:g.l,f:S.gear.own.includes(g.id),s:stxt(g.st)})),places:Object.values(ZONE).map(z=>({k:z.id,n:z.n,g:'pin',r:null,l:ZLOC[z.id].d,f:unlocked(z),s:ZLOC[z.id].n}))};
+ const L=lists[ctab],f=L.filter(x=>x.f).length;
+ return `<h1>Codex</h1><div class="tabs">${[['items','Artifacts'],['gear','Gear'],['places','Places']].map(([k,n])=>`<button data-ctab="${k}" aria-pressed="${ctab===k}">${n}</button>`).join('')}</div>
+ <div class="card"><div class="row"><h3>${f} of ${L.length} recorded</h3></div><div class="meter"><i style="width:${f/L.length*100}%"></i></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${L.map(x=>`<div class="tile ${x.f?'':'locked'}" style="text-align:left;justify-items:start"><div class="row"><span class="${x.r!==null&&x.f?'c'+x.r:''}" style="width:34px;height:34px">${ic(x.f?x.g:'eye','')}</span><b>${x.f?x.n:'Unknown'}</b></div><span class="rar ${x.r!==null?'c'+x.r:''}">${x.f?x.s:x.r!==null?RN[x.r]:'Not found yet'}</span>${x.f?`<p class="lore">${x.l}</p>`:''}</div>`).join('')}</div></div>`};
+function render(){dirty=false;lastR=Date.now();chips();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===view?'page':'false'));
+ const m=$('#main'),y=m.scrollTop;m.innerHTML=`<div class="wrap">${V[view]()}</div>`;m.scrollTop=y;updLive()}
+function modal(h){$('#mbody').innerHTML=h;$('#modal').hidden=false}
+function showAway(){const o=offline;const items=Object.entries(o.got).sort((a,b)=>IT[b[0]].r-IT[a[0]].r);
+ modal(`<h2>While you were away</h2><p class="sub">${dur(o.el)} passed.</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))">${items.slice(0,12).map(([id,n])=>`<div class="tile"><span class="n">+${n}</span><span class="c${IT[id].r}">${ic(IT[id].g)}</span><span style="font-size:13px">${IT[id].n}</span></div>`).join('')}</div>
+ <p>${o.k>0?`+${o.k} knowledge. `:''}${o.s>0?`+${o.s} scrip. `:''}${o.p>0?`+${o.p} supporters. `:''}${o.r?`<span style="color:var(--pink)">Raided ${o.r} time${o.r>1?'s':''}.</span>`:''}${o.pk?` ${o.pk} items waiting in your pack.`:''}</p><button class="btn go" data-x="close">Back to work</button>`)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go){go(d.go);return}
+ if(d.gather)startGather(d.gather);
+ else if(d.x==='extract')startExtract();
+ else if(d.x==='stop')stopRun();
+ else if(d.x==='close'){$('#modal').hidden=true}
+ else if(d.x==='hire'){const c=hireCost();if(S.sup>=1&&S.scrip>=c&&S.crew.length<8){S.sup--;S.scrip-=c;const used=S.crew.map(x=>x.n);const nm=NAMES.find(n=>!used.includes(n))||'Recruit';S.crew.push({n:nm,lvl:1,z:Object.values(ZONE).find(unlocked).id,p:0,away:0});log(`${nm} joined the crew.`,'good')}}
+ else if(d.x==='sellcommon'){for(const id in S.vault)if(IT[id].t==='art'&&IT[id].r===0){S.scrip+=price(id)*S.vault[id];delete S.vault[id]}}
+ else if(d.x==='win'){S.won=true;log('You broadcast the Founding Charter on every frequency. The city heard.','good');modal(`<h2>The signal is out</h2><p class="lore">For eleven minutes, every radio in the city read the Founding Charter aloud: the clauses they cut, the promises they broke. Then the jammers came on. It was enough. People remember now.</p><button class="btn go" data-x="close">Keep going</button>`)}
+ else if(d.train!==undefined){const c=S.crew[+d.train],p=60*c.lvl**2;if(c.lvl<5&&S.scrip>=p){S.scrip-=p;c.lvl++}}
+ else if(d.uneq){delete S.gear.eq[d.uneq]}
+ else if(d.eq){const g=GR[d.eq];S.gear.eq[g.slot]=S.gear.eq[g.slot]===g.id?undefined:g.id;if(!S.gear.eq[g.slot])delete S.gear.eq[g.slot]}
+ else if(d.gtab)gtab=d.gtab;
+ else if(d.vsort)vsort=d.vsort;
+ else if(d.vfilt)vfilt=d.vfilt;
+ else if(d.vsel!==undefined)vsel=d.vsel||null;
+ else if(d.sell){if(has(d.sell)){S.scrip+=price(d.sell);add(d.sell,-1)}}
+ else if(d.sellall){const n=has(d.sellall);S.scrip+=price(d.sellall)*n;add(d.sellall,-n)}
+ else if(d.mtab)mtab=d.mtab;
+ else if(d.ctab)ctab=d.ctab;
+ else if(d.buy){const g=GR[d.buy];if(S.scrip>=g.p&&S.know>=g.k&&!S.gear.own.includes(g.id)){S.scrip-=g.p;S.gear.own.push(g.id);S.gear.eq[g.slot]=g.id;note(`Bought and equipped ${g.n}`)}}
+ else if(d.up){const u=UPS.find(x=>x[0]===d.up);if(S.scrip>=u[2]&&S.know>=u[3]&&!S.ups[u[0]]){S.scrip-=u[2];S.ups[u[0]]=1;note(`${u[1]} acquired`)}}
+ else if(d.act){S.wait=d.act;startAct(d.act)}
+ else return;
+ render();save()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='rep'){S.rep=t.checked;if(!S.rep)S.wait=null;save()}else if(t.dataset.cz!==undefined){const c=S.crew[+t.dataset.cz];c.z=t.value||null;c.p=0;t.blur();render();save()}});
+
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
