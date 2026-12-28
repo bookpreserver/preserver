@@ -5,6 +5,8 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
+import { freeSquares } from './grid.js';
+import { rigStacks } from './rig.js';
 import { runLevel, searchTime } from './run.js';
 import { pathLength } from './world.js';
 import { levelOf } from './xp.js';
@@ -53,13 +55,19 @@ export function gunInHand({ run, equipped }) {
 /** What the rig holds for a gun: magazines or cells that are `full`, `part` full or `empty`, and `loose` rounds. */
 export function spareAmmo(rig, gun) {
   const spare = { full: 0, part: 0, empty: 0, loose: 0 };
-  for (const { id, n, rounds } of rig.stacks) {
+  for (const { id, n, rounds } of rigStacks(rig)) {
     const { type, ammo, rounds: size } = ITEMS[id];
     if (ammo !== GUNS[gun.id].ammo) continue;
     if (type === 'ammo') spare.loose += n;
     else for (const count of rounds) spare[count === size ? 'full' : count ? 'part' : 'empty'] += 1;
   }
   return spare;
+}
+
+/** How many squares of a bag are taken, out of how many. */
+export function squares(bag) {
+  const total = bag.w * bag.h;
+  return { used: total - freeSquares(bag), total };
 }
 
 /** How long what the runner is doing takes in all, or null if it is not something with a set time. */

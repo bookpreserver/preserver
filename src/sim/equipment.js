@@ -11,7 +11,7 @@ import { pick } from './rng.js';
 const GUN_BONUS = { dmg: 1, rate: -1, acc: 1, ap: 1, reload: -1, crit: 1 };
 const GEAR_BONUS = {
   block: 1, acc: 1, walk: 1, reload: -1, searchAll: -1, search: -1,
-  rigSlots: 1, packSlots: 1, fractureLeg: -1,
+  rigGrid: 1, packGrid: 1, fractureLeg: -1,
 };
 
 // The stats that can slow the runner down, and when they do.
@@ -67,7 +67,7 @@ export function makeGear(state, src, id, rarity) {
 }
 
 function improve(key, value, direction) {
-  if (key === 'rigSlots' || key === 'packSlots') return value + Math.max(1, Math.round(value * B.rarity.bonus));
+  if (key === 'rigGrid' || key === 'packGrid') return [value[0], value[1] + B.rarity.bonusRows];
   const factor = 1 + direction * B.rarity.bonus;
   const scale = (n) => n * factor;
   return typeof value === 'object' ? mapValues(value, scale) : scale(value);
@@ -99,7 +99,7 @@ export function gearStats(inst) {
   return stats;
 }
 
-/** What all worn gear adds up to. Guns and empty slots are ignored. */
+/** What all worn gear adds up to, with the squares of the backpack and rig. Guns and empty slots are ignored. */
 export function runnerStats(equipped) {
   const worn = Object.values(equipped).filter((inst) => inst && GEAR[inst.id]);
   const pieces = worn.map(gearStats);
@@ -107,7 +107,7 @@ export function runnerStats(equipped) {
   const total = {
     walk: 1, search: mapValues(CONTAINERS, () => 1), reload: 1, acc: 0,
     block: Object.fromEntries(PARTS.map((part) => [part, 0])),
-    packSlots: B.slots.pack, rigSlots: B.slots.rig,
+    packGrid: B.grid.pack, rigGrid: B.grid.rig,
     fractureLeg: 1, bleed: 1, fracture: 1, treat: 1, drain: 1, luck: 0,
   };
 
@@ -116,8 +116,8 @@ export function runnerStats(equipped) {
     total.walk *= noSlow ? Math.max(1, walk) : walk;
     total.reload *= piece.reload ?? 1;
     total.acc += piece.acc ?? 0;
-    total.packSlots += piece.packSlots ?? 0;
-    total.rigSlots += piece.rigSlots ?? 0;
+    total.packGrid = piece.packGrid ?? total.packGrid;
+    total.rigGrid = piece.rigGrid ?? total.rigGrid;
     total.fractureLeg *= piece.fractureLeg ?? 1;
     for (const [part, n] of Object.entries(piece.block ?? {})) total.block[part] += n;
     for (const type of Object.keys(total.search)) {

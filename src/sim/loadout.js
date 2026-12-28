@@ -7,6 +7,7 @@ import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { kitEquipment, kitSupplies } from '../state/state.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
+import { canPlace, place } from './grid.js';
 import { lower } from './nowText.js';
 import { canLoad, reloadSize, RIG_TYPES } from './rig.js';
 import { beginRun, turnsBack, willFindDanger } from './run.js';
@@ -28,11 +29,41 @@ function isKitRun({ equipped, items }) {
 
 // --- Saving ---
 
-/** How many slots a list of { id, n } takes up. */
-export const slotsFor = (list) => list.reduce((sum, { id, n }) => sum + Math.ceil(n / ITEMS[id].stack), 0);
+/** Stacks as large as they can be. */
+function inStacks(id, n) {
+  const { stack: limit } = ITEMS[id];
+  return Array.from({ length: Math.ceil(n / limit) }, (_, i) => ({ id, n: Math.min(limit, n - i * limit) }));
+}
+
+const isMag = ({ id }) => ITEMS[id].type === 'mag';
+
+/**
+ * Packs a list of { id, n } into a grid of [width, height]: `stacks` with their places, and in `noRoom` what
+ * doesn't fit. Magazines go first, so that they are filled before rounds are packed loose, and the rest in
+ * the order of the list. `supply` makes the stacks of what fits; it may give fewer than it is asked for.
+ */
+export function packPlan(list, [w, h], supply = inStacks) {
+  const bag = { w, h, stacks: [] };
+  const noRoom = [];
+  for (const { id, n } of [...list].sort((a, b) => isMag(b) - isMag(a))) {
+    const { stack: limit } = ITEMS[id];
+    let fits = 0;
+    while (fits < n && canPlace(bag, Array(fits / limit + 1).fill(id))) fits += limit;
+    fits = Math.min(fits, n);
+    if (fits < n) noRoom.push({ id, n: n - fits });
+    for (const stack of supply(id, fits)) place(bag, stack);
+  }
+  return { stacks: bag.stacks, noRoom };
+}
+
+/** Whether lists of { id, n }, one entry per item, fit in the rig and backpack that are worn. */
+export function fitsLoadout({ equipped }, rig, pack) {
+  const { rigGrid, packGrid } = runnerStats(equipped);
+  return { rig: !packPlan(rig, rigGrid).noRoom.length, pack: !packPlan(pack, packGrid).noRoom.length };
+}
 
 /** The list with repeats merged, or the reason it cannot be packed. */
-function checkList(list, types, slots, wrongType, tooMany) {
+function checkList(list, types, wrongType) {
   const counts = {};
   for (const { id, n } of list) {
     if (!Object.hasOwn(ITEMS, id)) return { why: 'There is no such item.' };
@@ -40,20 +71,19 @@ function checkList(list, types, slots, wrongType, tooMany) {
     if (!isCount(n)) return { why: 'Choose how many of each to pack.' };
     add(counts, id, n);
   }
-  const merged = asList(counts);
-  return slotsFor(merged) > slots ? { why: tooMany } : { list: merged };
+  return { list: asList(counts) };
 }
 
 /** Saves what is worn, apart from the kit, and what to pack: lists of { id, n }. */
 export function saveLoadout(state, rig, pack) {
   if (state.run) return refuse(LOCKED);
-  const { rigSlots, packSlots } = runnerStats(state.equipped);
-  const checkedRig = checkList(rig, RIG_TYPES, rigSlots,
-    'Only ammo, magazines and meds go in the rig.', 'That does not fit in your rig.');
+  const checkedRig = checkList(rig, RIG_TYPES, 'Only ammo, magazines and meds go in the rig.');
   if (checkedRig.why) return refuse(checkedRig.why);
-  const checkedPack = checkList(pack, PACK_TYPES, packSlots,
-    'Only food and drink go in the backpack.', 'That does not fit in your backpack.');
+  const checkedPack = checkList(pack, PACK_TYPES, 'Only food and drink go in the backpack.');
   if (checkedPack.why) return refuse(checkedPack.why);
+  const fits = fitsLoadout(state, checkedRig.list, checkedPack.list);
+  if (!fits.rig) return refuse('That does not fit in your rig.');
+  if (!fits.pack) return refuse('That does not fit in your backpack.');
 
   const owned = Object.entries(state.equipped).filter(([, inst]) => inst && !inst.kit);
   const gear = Object.fromEntries(owned.map(([slot, { id, rarity }]) => [slot, { id, rarity }]));
@@ -82,39 +112,30 @@ function fillMags(items, id, n) {
 }
 
 /**
- * Takes a list of supplies out of storage and into stacks. Adds to `missing` what storage lacks,
- * and returns `noRoom`, what the slots cannot hold.
+ * Takes a list of supplies out of storage and packs it. Adds to `missing` what storage lacks, and returns
+ * the stacks and `noRoom`, as packPlan does.
  */
-function packList(items, list, slots, missing) {
-  const stacks = [];
-  const noRoom = [];
-  for (const { id, n } of list) {
-    const { type, ammo, stack: limit, rounds: size } = ITEMS[id];
-    const fits = Math.min(n, (slots - stacks.length) * limit);
-    if (fits < n) noRoom.push({ id, n: n - fits });
-    let left = take(items, id, fits);
-    if (left < fits) add(missing, id, fits - left);
-    while (left > 0) {
-      const stack = { id, n: Math.min(left, limit) };
-      if (type === 'mag') {
-        stack.rounds = fillMags(items, id, stack.n);
-        const unfilled = stack.rounds.reduce((sum, rounds) => sum + size - rounds, 0);
-        if (unfilled) add(missing, `r_${ammo}`, unfilled);
-      }
-      stacks.push(stack);
-      left -= stack.n;
-    }
-  }
-  return { stacks, noRoom };
+function packList(items, list, grid, missing) {
+  return packPlan(list, grid, (id, n) => {
+    const { type, ammo, rounds: size } = ITEMS[id];
+    const taken = take(items, id, n);
+    if (taken < n) add(missing, id, n - taken);
+    const stacks = inStacks(id, taken);
+    if (type !== 'mag') return stacks;
+    return stacks.map((stack) => {
+      const rounds = fillMags(items, id, stack.n);
+      const unfilled = rounds.reduce((sum, count) => sum + size - count, 0);
+      if (unfilled) add(missing, `r_${ammo}`, unfilled);
+      return { ...stack, rounds };
+    });
+  });
 }
 
-/** Packs both lists. Magazines go first, so that they are filled before rounds are packed loose. */
+/** Packs both lists. */
 function packSupplies({ items, equipped }, { rig, pack }, missing) {
-  const { rigSlots, packSlots } = runnerStats(equipped);
-  const isMag = ({ id }) => ITEMS[id].type === 'mag';
-  const magsFirst = [...rig].sort((a, b) => isMag(b) - isMag(a));
-  const packedRig = packList(items, magsFirst, rigSlots, missing);
-  const packedPack = packList(items, pack, packSlots, missing);
+  const { rigGrid, packGrid } = runnerStats(equipped);
+  const packedRig = packList(items, rig, rigGrid, missing);
+  const packedPack = packList(items, pack, packGrid, missing);
   const notes = [];
   if (packedRig.noRoom.length) notes.push(`Your rig is too small for ${listText(packedRig.noRoom)}.`);
   if (packedPack.noRoom.length) notes.push(`Your backpack is too small for ${listText(packedPack.noRoom)}.`);
@@ -132,7 +153,7 @@ export function defaultLoadout(state) {
 function chooseSupplies({ equipped, items: stored }) {
   const { spareMags, roundStacks, meds } = B.defaultLoadout;
   const items = { ...stored };
-  const { rigSlots, packSlots } = runnerStats(equipped);
+  const { rigGrid, packGrid } = runnerStats(equipped);
   const kinds = carriedGuns({ equipped }).map(({ id }) => GUNS[id].ammo);
   const rig = {};
 
@@ -154,18 +175,14 @@ function chooseSupplies({ equipped, items: stored }) {
   const cheapest = (type) => Object.keys(items)
     .filter((id) => ITEMS[id].type === type).sort((a, b) => ITEMS[a].value - ITEMS[b].value).slice(0, 1);
   const pack = [...cheapest('drink'), ...cheapest('food')].map((id) => ({ id, n: 1 }));
-  return { rig: trim(asList(rig), rigSlots), pack: trim(pack, packSlots) };
+  return { rig: trim(asList(rig), rigGrid), pack: trim(pack, packGrid) };
 }
 
-/** The list cut to what the slots hold. */
-function trim(list, slots) {
-  let free = slots;
-  return list.flatMap(({ id, n }) => {
-    const { stack } = ITEMS[id];
-    const fits = Math.min(n, free * stack);
-    free -= Math.ceil(fits / stack);
-    return fits ? [{ id, n: fits }] : [];
-  });
+/** The list cut to what fits in the grid. */
+function trim(list, grid) {
+  const counts = {};
+  for (const { id, n } of packPlan(list, grid).stacks) add(counts, id, n);
+  return asList(counts);
 }
 
 // --- What is short ---

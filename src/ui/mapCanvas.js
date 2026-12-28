@@ -5,7 +5,7 @@ import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
 import { MAPS } from '../data/maps.js';
 import { total } from '../sim/body.js';
-import { areaStatus, progress } from '../sim/watch.js';
+import { areaStatus, progress, squares } from '../sim/watch.js';
 import { drawEffects, drawWords } from './mapEffects.js';
 import { drawLabel, drawOverview } from './mapLabels.js';
 import { expire, guardSpot, moveRunner, shakeAt } from './mapFx.js';
@@ -214,10 +214,11 @@ function drawTheRunner(x, fx, state, now) {
   x.fillRect(px - 8, py - 8, 16, 16);
 
   const hurt = fx.list.some(({ kind, target, at: since }) => kind === 'number' && target === 'runner' && now - since < 90);
+  const pack = squares(run.pack);
   at(x, px, py, () => {
     x.rotate(fx.facing);
     x.scale(1.12, 1.12);
-    drawRunner(x, fx.moving ? now / 520 : 0, run.pack.stacks.length / run.pack.slots, hurt);
+    drawRunner(x, fx.moving ? now / 520 : 0, pack.used / pack.total, hurt);
   });
 
   const done = progress(state);

@@ -3,9 +3,11 @@
 import { PARTS } from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { label, sellPrice } from '../sim/equipment.js';
+import { label } from '../sim/equipment.js';
+import { freeSquares, isFull } from '../sim/grid.js';
 import { packValue } from '../sim/pack.js';
-import { gunInHand, spareAmmo } from '../sim/watch.js';
+import { rigStacks } from '../sim/rig.js';
+import { gunInHand, spareAmmo, squares } from '../sim/watch.js';
 import { meter, readout } from './bodyPanel.js';
 import { el, keyed, setAttr, setText, show } from './dom.js';
 import { money, number } from './format.js';
@@ -93,42 +95,45 @@ function tile({ id, inst, rarity }) {
   return node;
 }
 
-/** The slots of the backpack, with guns and gear found first, which take none. */
-function tilesOf({ pack, found }) {
+/** Everything in the backpack, guns and gear first, then every free square. */
+function tilesOf(pack) {
   const seen = {};
-  const stacks = pack.stacks.map(({ id, n }) => {
+  const tiles = pack.stacks.map(({ id, n, inst }) => {
+    if (inst) return { key: `gear ${inst.uid}`, id, inst, n, rarity: inst.rarity };
     seen[id] = (seen[id] ?? 0) + 1;
     return { key: `${id} ${seen[id]}`, id, n, rarity: ITEMS[id].rarity };
   });
-  const empty = Array.from({ length: Math.max(0, pack.slots - stacks.length) }, (_, i) => ({ key: `empty ${i}` }));
-  const gear = found.equipment.map((inst) => ({ key: `gear ${inst.uid}`, id: inst.id, inst, n: 1, rarity: inst.rarity }));
-  return [...gear, ...stacks, ...empty];
+  const empty = Array.from({ length: freeSquares(pack) }, (_, i) => ({ key: `empty ${i}` }));
+  return [...tiles.sort((a, b) => Boolean(b.inst) - Boolean(a.inst)), ...empty];
 }
 
-const worthOf = ({ pack, found }) => packValue(pack) + found.equipment.reduce((sum, inst) => sum + sellPrice(inst), 0);
+function spaceText(bag) {
+  const { used, total } = squares(bag);
+  return `${used}/${total}`;
+}
 
-/** The backpack slot by slot, and the rig with the meds that are left. */
+/** What is in the backpack, and the rig with the meds that are left. */
 export function haulPanel() {
-  const slots = el('b');
+  const space = el('b');
   const worth = el('b');
   const tiles = el('ul', { class: 'tiles' });
-  const rigSlots = el('b');
+  const rigSpace = el('b');
   const meds = el('ul', { class: 'meds' });
   const node = el('div', { class: 'haul' },
-    el('p', { class: 'haul-head' }, el('span', {}, 'Backpack ', slots), el('span', {}, 'worth ', worth)),
+    el('p', { class: 'haul-head' }, el('span', {}, 'Backpack ', space), el('span', {}, 'worth ', worth)),
     tiles,
-    el('div', { class: 'haul-head' }, el('span', {}, 'Rig ', rigSlots), meds));
+    el('div', { class: 'haul-head' }, el('span', {}, 'Rig ', rigSpace), meds));
 
   node.update = ({ run }) => {
     const { pack, rig } = run;
-    setText(slots, `${pack.stacks.length}/${pack.slots}`);
-    setText(worth, money(worthOf(run)));
-    slots.classList.toggle('full', pack.stacks.length >= pack.slots);
-    keyed(tiles, tilesOf(run), ({ key }) => key, tile, (row, { id, n }) => { if (id) row.update(n); });
+    setText(space, spaceText(pack));
+    setText(worth, money(packValue(pack)));
+    space.classList.toggle('full', isFull(pack));
+    keyed(tiles, tilesOf(run.pack), ({ key }) => key, tile, (row, { id, n }) => { if (id) row.update(n); });
 
-    setText(rigSlots, `${rig.stacks.length}/${rig.slots}`);
+    setText(rigSpace, spaceText(rig));
     const counts = new Map();
-    for (const { id, n } of rig.stacks) if (ITEMS[id].type === 'med') counts.set(id, (counts.get(id) ?? 0) + n);
+    for (const { id, n } of rigStacks(rig)) if (ITEMS[id].type === 'med') counts.set(id, (counts.get(id) ?? 0) + n);
     const made = ([id]) => {
       const count = el('b');
       const row = el('li', { title: ITEMS[id].name }, icon(ITEMS[id].icon), el('span', { class: 'hidden-text' }, ITEMS[id].name), ' ', count);

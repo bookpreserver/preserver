@@ -35,7 +35,7 @@ test('gun stats use the magazine that is in the gun', () => {
 test('gear stats read as plain words', () => {
   assert.deepEqual(texts(item('helmet2')), { 'Protects head': 'Stops 62%', Accuracy: '+3%' });
   assert.deepEqual(texts(item('armor3')), { 'Protects chest, stomach, arms and legs': 'Stops 75%', Walking: '20% slower' });
-  assert.deepEqual(texts(item('rig3')), { 'Rig slots': '+6', Reloading: '20% slower' });
+  assert.deepEqual(texts(item('rig3')), { 'Rig space': '20 squares, 4×5', Reloading: '20% slower' });
   assert.deepEqual(texts(item('boots1')), { Walking: '15% faster' });
   assert.deepEqual(texts(item('boots2')), { 'Leg fractures': '50% fewer' });
   assert.deepEqual(texts(item('boots3')), { 'Heavy gear': 'No slowdown' });
@@ -67,7 +67,7 @@ test('traits are the gun\'s own quirks, its perks and its bonus', () => {
   assert.deepEqual(names(item('beam')), ['Ramps up']);
   assert.deepEqual(names(item('rail')), ['Piercing beam']);
   assert.deepEqual(names(item('helmet1', { perks: ['padded'] })), ['Padded']);
-  for (const [id, bonus] of [['smg', 'reload'], ['rig1', 'rigSlots'], ['boots2', 'fractureLeg']]) {
+  for (const [id, bonus] of [['smg', 'reload'], ['rig1', 'rigGrid'], ['boots2', 'fractureLeg']]) {
     assert.match(traits(item(id, { bonus }))[0].text, /^[A-Z][a-z ]+$/);
   }
 });

@@ -6,16 +6,17 @@ import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
 import { MAPS } from '../../src/data/maps.js';
 import { shouldLeave, total } from '../../src/sim/body.js';
-import { makeGear, makeGun, sellPrice } from '../../src/sim/equipment.js';
+import { makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipment.js';
+import { isValid } from '../../src/sim/grid.js';
 import {
-  buy, checkGo, confirmsSale, defaultLoadout, equip, go, itemSellPrice, KEEP_TYPES, kitOffered, learnXp, recoverHome,
-  refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, slotsFor, takeKit, tryAgain,
+  buy, checkGo, confirmsSale, defaultLoadout, equip, fitsLoadout, go, itemSellPrice, KEEP_TYPES, kitOffered, learnXp, recoverHome,
+  packPlan, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, tryAgain,
   unequip, use, waitingFor,
 } from '../../src/sim/home.js';
 import { cellTimeLeft } from '../../src/sim/rig.js';
 import { finishRun, stepRun } from '../../src/sim/run.js';
 import { levelOf, xpToNext } from '../../src/sim/xp.js';
-import { newState } from '../../src/state/state.js';
+import { kitSupplies, newState } from '../../src/state/state.js';
 
 const KIT_SUPPLIES = { ...B.kit.rig, ...B.kit.pack };
 const LOCKED = 'You cannot change that during a run.';
@@ -57,7 +58,11 @@ function atLevel(state, level) {
 }
 
 const load = (gun, rounds, size = gun.loaded.size) => { gun.loaded = { size, rounds }; };
-const packed = ({ stacks }) => stacks;
+/** What is in a bag, whose places have to be valid. */
+function packed(bag) {
+  assert.ok(isValid(bag));
+  return bag.stacks.map(({ x, y, turned, ...stack }) => stack);
+}
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
 
 // --- Go ---
@@ -308,7 +313,7 @@ test('refill that is short lists what is missing and still packs the rest', () =
 
 test('a smaller rig than the loadout needs packs what fits and says so', () => {
   const state = owner(['arifle', 'rig1'], { r_light: 500, m_light: 6, bandage: 9 });
-  saveLoadout(state, [{ id: 'bandage', n: 9 }, { id: 'r_light', n: 120 }, { id: 'm_light', n: 6 }], []);
+  assert.ok(saveLoadout(state, [{ id: 'bandage', n: 9 }, { id: 'r_light', n: 120 }, { id: 'm_light', n: 6 }], []).ok);
   unequip(state, 'rig');
   state.loadout.gear = {};
   const result = go(state, 'blocks');
@@ -324,16 +329,17 @@ test('saveLoadout stores ids and rarities without the kit, and checks the lists'
   const state = newState(1, 0);
   wear(state, 'arifle', 2);
   const twice = [{ id: 'bandage', n: 1 }, { id: 'bandage', n: 2 }];
-  assert.ok(saveLoadout(state, twice, [{ id: 'beans', n: 50 }]).ok);
+  assert.ok(saveLoadout(state, twice, [{ id: 'beans', n: 80 }]).ok);
   assert.deepEqual(state.loadout, {
-    gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'bandage', n: 3 }], pack: [{ id: 'beans', n: 50 }],
+    gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'bandage', n: 3 }], pack: [{ id: 'beans', n: 80 }],
   });
   const cases = [
     [[{ id: 'beans', n: 1 }], [], 'Only ammo, magazines and meds go in the rig.'],
     [[], [{ id: 'bandage', n: 1 }], 'Only food and drink go in the backpack.'],
     [[], [{ id: 'oil', n: 1 }], 'Only food and drink go in the backpack.'],
-    [[{ id: 'bandage', n: 19 }], [], 'That does not fit in your rig.'],
-    [[], [{ id: 'beans', n: 51 }], 'That does not fit in your backpack.'],
+    [[{ id: 'bandage', n: 25 }], [], 'That does not fit in your rig.'],
+    [[{ id: 'medkit', n: 6 }, { id: 'bandage', n: 1 }], [], 'That does not fit in your rig.'],
+    [[], [{ id: 'beans', n: 81 }], 'That does not fit in your backpack.'],
     [[{ id: 'nothing', n: 1 }], [], 'There is no such item.'],
     [[{ id: 'bandage', n: 0 }], [], 'Choose how many of each to pack.'],
     [[{ id: 'bandage', n: 1.5 }], [], 'Choose how many of each to pack.'],
@@ -361,7 +367,7 @@ test('with no saved loadout, go packs the sensible default', () => {
   assert.deepEqual(packed(state.run.pack), wanted.pack);
 });
 
-test('the default is never short and stops at the slots', () => {
+test('the default is never short and stops at what fits', () => {
   const few = owner(['arifle'], { r_light: 40, m_light: 5 });
   assert.deepEqual(defaultLoadout(few), { rig: [{ id: 'm_light', n: 2 }], pack: [] });
   assert.deepEqual(go(few, 'blocks'), { ok: true, missing: [] });
@@ -370,7 +376,8 @@ test('the default is never short and stops at the slots', () => {
   const full = owner(['arifle'], {
     r_light: 400, m_light: 5, bandage: 1, tourniquet: 1, medkit: 1, splint: 1, painkiller: 1, surgery: 1,
   });
-  assert.equal(defaultLoadout(full).rig.length, B.slots.rig);
+  // 2 squares of magazines, 1 of rounds, 1 for the tourniquet and 4 for the medkit.
+  assert.deepEqual(defaultLoadout(full).rig.map(({ id }) => id), ['m_light', 'r_light', 'tourniquet', 'medkit']);
   assert.deepEqual(go(full, 'blocks'), { ok: true, missing: [] });
 });
 
@@ -1213,9 +1220,52 @@ test('checkGo says what go would, with the supplies, and changes nothing', () =>
   assert.equal(checkGo(cases[0], 'blocks').why, 'Already on a run.');
 });
 
-test('slotsFor counts a stack or part of one as a slot', () => {
-  assert.equal(slotsFor([]), 0);
-  assert.equal(slotsFor([{ id: 'r_light', n: 61 }, { id: 'bandage', n: 3 }]), 3);
+test('packPlan gives stacks their places, magazines first, and says what does not fit', () => {
+  assert.deepEqual(packPlan([], [4, 2]), { stacks: [], noRoom: [] });
+  const { stacks, noRoom } = packPlan([{ id: 'r_light', n: 61 }, { id: 'medkit', n: 5 }, { id: 'm_light', n: 4 }, { id: 'bandage', n: 1 }], [4, 2]);
+  // Two stacks of magazines and two of rounds leave no 2x2 for medkits, but there is room for a bandage.
+  assert.deepEqual(packed({ w: 4, h: 2, stacks }), [
+    { id: 'm_light', n: 3 }, { id: 'm_light', n: 1 }, { id: 'r_light', n: 60 }, { id: 'r_light', n: 1 }, { id: 'bandage', n: 1 },
+  ]);
+  assert.deepEqual(noRoom, [{ id: 'medkit', n: 5 }]);
+  // Part of an entry can fit.
+  assert.deepEqual(packPlan([{ id: 'medkit', n: 7 }], [4, 2]).noRoom, [{ id: 'medkit', n: 1 }]);
+});
+
+test('fitsLoadout goes by size, with the gear that is worn', () => {
+  const state = owner();
+  const [medkits, water] = [[{ id: 'medkit', n: 9 }], [{ id: 'water', n: 25 }]];
+  assert.deepEqual(fitsLoadout(state, medkits, water), { rig: false, pack: false });
+  wear(state, 'rig1'); // 12 squares, but only two rows of a 2x2 and one to spare
+  assert.deepEqual(fitsLoadout(state, medkits, water), { rig: false, pack: false });
+  wear(state, 'rig2');
+  assert.deepEqual(fitsLoadout(state, medkits, water), { rig: true, pack: false });
+  wear(state, 'backpack1');
+  assert.deepEqual(fitsLoadout(state, medkits, water), { rig: true, pack: true });
+});
+
+test('the kit and every default loadout fit', () => {
+  const kit = kitSupplies();
+  for (const [gear, stacks] of [[[], kit], [['rig1', 'backpack3'], kit]]) {
+    const { rigGrid, packGrid } = runnerStats(owner(gear).equipped);
+    assert.ok(isValid({ w: rigGrid[0], h: rigGrid[1], stacks: stacks.rig }) && isValid({ w: packGrid[0], h: packGrid[1], stacks: stacks.pack }));
+  }
+
+  const guns = Object.values(GUNS);
+  for (const primary of guns.filter(({ slot }) => slot === 'primary')) {
+    for (const sidearm of guns.filter(({ slot }) => slot === 'sidearm')) {
+      for (const gear of [[], ['rig1', 'backpack1'], ['rig2', 'backpack2'], ['rig3', 'backpack3']]) {
+        const state = owner([primary.id, sidearm.id, ...gear]);
+        for (const id of Object.keys(ITEMS)) state.items[id] = 200;
+        const { rig, pack } = defaultLoadout(state);
+        const name = [primary.id, sidearm.id, ...gear].join();
+        assert.deepEqual(fitsLoadout(state, rig, pack), { rig: true, pack: true }, name);
+        assert.ok(rig.some(({ id }) => ITEMS[id].type === 'mag') || primary.ammo === 'shell', name);
+        assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] }, name);
+        assert.deepEqual(packed(state.run.rig).reduce((sum, { n }) => sum + n, 0), rig.reduce((sum, { n }) => sum + n, 0), name);
+      }
+    }
+  }
 });
 
 test('waitingFor says what run again is waiting for', () => {

@@ -5,9 +5,8 @@ import { GEAR } from '../src/data/gear.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { nextTreatment, shouldLeave, total } from '../src/sim/body.js';
-import { runnerStats } from '../src/sim/equipment.js';
 import {
-  buy, equip, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, tryAgain, unequip, use,
+  buy, equip, fitsLoadout, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, tryAgain, unequip, use,
 } from '../src/sim/home.js';
 import { levelOf } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
@@ -43,10 +42,12 @@ function packing(equipped) {
     else if (ammo === 'shell') rig.r_shell = 40;
     else Object.assign(rig, { [`m_${ammo}`]: 2, [`r_${ammo}`]: ITEMS[`r_${ammo}`].stack });
   }
-  const { rigSlots } = runnerStats(equipped);
-  let free = rigSlots - Object.entries(rig).reduce((sum, [id, n]) => sum + Math.ceil(n / ITEMS[id].stack), 0);
-  for (const [med, n] of Object.entries(MEDS)) if (free-- > 0) rig[med] = n;
-  if (free > 0) Object.assign(rig, { medkit: 3, bandage: 6 });
+  const addIfRoom = (meds) => {
+    const list = Object.entries({ ...rig, ...meds }).map(([id, n]) => ({ id, n }));
+    if (fitsLoadout({ equipped }, list, []).rig) Object.assign(rig, meds);
+  };
+  for (const [med, n] of Object.entries(MEDS)) addIfRoom({ [med]: n });
+  if (Object.keys(MEDS).every((med) => rig[med])) addIfRoom({ medkit: 3, bandage: 6 });
   return { rig, pack: PACK };
 }
 

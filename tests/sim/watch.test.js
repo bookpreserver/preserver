@@ -6,7 +6,7 @@ import { makeGun } from '../../src/sim/equipment.js';
 import { startFight } from '../../src/sim/fight.js';
 import { deathText } from '../../src/sim/nowText.js';
 import { beginRun, stepRun } from '../../src/sim/run.js';
-import { areaStatus, attackKind, gunInHand, progress, spareAmmo } from '../../src/sim/watch.js';
+import { areaStatus, attackKind, gunInHand, progress, spareAmmo, squares } from '../../src/sim/watch.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
 
@@ -78,11 +78,11 @@ test('gunInHand is the primary, or the sidearm without one, and the active gun i
 test('spareAmmo counts full, part-full and empty magazines and loose rounds for the gun', () => {
   const state = newState(1, 0);
   const rig = {
-    slots: 9,
     stacks: [
-      { id: 'm_light', n: 3, rounds: [30, 11, 0] }, { id: 'm_light_x', n: 2, rounds: [60, 30] }, { id: 'm_heavy', n: 1, rounds: [10] },
+      { id: 'm_light', n: 3, rounds: [30, 11, 0] }, { id: 'm_light_x', n: 1, rounds: [60] }, { id: 'm_heavy', n: 1, rounds: [10] },
       { id: 'r_light', n: 60 }, { id: 'r_light', n: 5 }, { id: 'r_shell', n: 7 }, { id: 'bandage', n: 2 },
     ],
+    held: [{ id: 'm_light_x', n: 1, rounds: [30] }],
   };
   const spares = (id) => spareAmmo(rig, makeGun(state, state, id, 0));
   assert.deepEqual(spares('arifle'), { full: 2, part: 2, empty: 1, loose: 65 });
@@ -118,6 +118,11 @@ test('progress covers treating, refilling, eating and waiting at the exit', () =
   assert.equal(progress(state), 0.5);
   run.pos = [20, 20];
   assert.equal(progress(state), null);
+});
+
+test('squares counts what is taken out of the whole bag', () => {
+  assert.deepEqual(squares({ w: 5, h: 5, stacks: [] }), { used: 0, total: 25 });
+  assert.deepEqual(squares({ w: 5, h: 5, stacks: [{ id: 'arifle', n: 1 }, { id: 'beans', n: 5 }] }), { used: 9, total: 25 });
 });
 
 test('attackKind follows what a guard fires', () => {

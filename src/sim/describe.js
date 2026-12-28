@@ -70,6 +70,8 @@ function blockLine(block) {
   return line('block', `Protects ${listOf(places)}`, `Stops ${percent(Math.max(...Object.values(block)))}`, worth);
 }
 
+const gridLine = (key, label, [w, h]) => line(key, label, `${w * h} squares, ${w}×${h}`, w * h);
+
 const GEAR_LINES = {
   block: blockLine,
   acc: (n) => line('acc', 'Accuracy', `+${percent(n)}`, n),
@@ -77,8 +79,8 @@ const GEAR_LINES = {
   reload: (n) => line('reload', 'Reloading', change(n, 'slower', 'faster'), 1 - n),
   searchAll: (n) => line('searchAll', 'Searching', change(n, 'slower', 'faster'), 1 - n),
   search: searchLine,
-  rigSlots: (n) => line('rigSlots', 'Rig slots', `+${n}`, n),
-  packSlots: (n) => line('packSlots', 'Backpack slots', `+${n}`, n),
+  rigGrid: (grid) => gridLine('rigGrid', 'Rig space', grid),
+  packGrid: (grid) => gridLine('packGrid', 'Backpack space', grid),
   fractureLeg: (n) => line('fractureLeg', 'Leg fractures', change(n, 'more', 'fewer'), 1 - n),
   noSlow: () => line('noSlow', 'Heavy gear', 'No slowdown', 1),
 };
@@ -113,7 +115,7 @@ export function compare(inst, worn) {
 const BONUSES = {
   dmg: 'More damage', rate: 'Fires faster', acc: 'More accurate', ap: 'Ignores more armor', crit: 'More critical hits',
   reload: 'Reloads faster', block: 'Stops more damage', walk: 'Walks faster', searchAll: 'Searches faster',
-  search: 'Opens faster', rigSlots: 'More rig slots', packSlots: 'More backpack slots', fractureLeg: 'Fewer leg fractures',
+  search: 'Opens faster', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
 };
 
 const QUIRKS = {

@@ -2,7 +2,7 @@
 //   block: share of damage stopped, per body part covered
 //   acc: added accuracy          walk, reload, searchAll: multipliers
 //   search: search time multiplier per container type
-//   rigSlots, packSlots: extra slots
+//   rigGrid, packGrid: its squares, as [width, height]
 //   fractureLeg: leg fracture chance multiplier
 //   noSlow: cancels every walk penalty from gear
 // A penalty is a walk below 1, or a reload or searchAll above 1.
@@ -26,13 +26,13 @@ add('armor', 1, 'Level 1 armor', 50, { block: { chest: 0.35 } });
 add('armor', 2, 'Level 2 armor', 140, { block: { chest: 0.62, stomach: 0.62 } });
 add('armor', 3, 'Level 3 armor', 450, { block: body(0.75), walk: 0.8 });
 
-add('rig', 1, 'Small rig', 30, { rigSlots: 2 });
-add('rig', 2, 'Medium rig', 90, { rigSlots: 4 });
-add('rig', 3, 'Large rig', 260, { rigSlots: 6, reload: 1.2 });
+add('rig', 1, 'Small rig', 30, { rigGrid: [4, 3] });
+add('rig', 2, 'Medium rig', 90, { rigGrid: [4, 4] });
+add('rig', 3, 'Large rig', 260, { rigGrid: [4, 5], reload: 1.2 });
 
-add('backpack', 1, 'Small backpack', 30, { packSlots: 4 });
-add('backpack', 2, 'Medium backpack', 100, { packSlots: 8 });
-add('backpack', 3, 'Large backpack', 300, { packSlots: 14, walk: 0.88 });
+add('backpack', 1, 'Small backpack', 30, { packGrid: [4, 4] });
+add('backpack', 2, 'Medium backpack', 100, { packGrid: [5, 5] });
+add('backpack', 3, 'Large backpack', 300, { packGrid: [6, 6], walk: 0.88 });
 
 add('boots', 1, 'Light boots', 25, { walk: 1.15 });
 add('boots', 2, 'Standard boots', 80, { fractureLeg: 0.5 });

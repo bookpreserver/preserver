@@ -4,10 +4,12 @@ import B from '../../src/data/balance.js';
 import { GUARDS } from '../../src/data/guards.js';
 import { ITEMS } from '../../src/data/items.js';
 import { GEAR } from '../../src/data/gear.js';
+import { GUNS } from '../../src/data/guns.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
 import { beginRun, finishRun, stepRun } from '../../src/sim/run.js';
 import { leavingText, leftText } from '../../src/sim/nowText.js';
-import { makeGear, makeGun } from '../../src/sim/equipment.js';
+import { makeGear, makeGun, sellPrice } from '../../src/sim/equipment.js';
+import { bagWith, isFull, isValid, place } from '../../src/sim/grid.js';
 import { pathOffset } from '../../src/sim/world.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
@@ -67,6 +69,11 @@ function play(state, until = () => false, onTick = () => {}) {
   return events;
 }
 
+/** Stacks without their places in the bag. */
+const withoutPlaces = (stacks) => stacks.map(({ x, y, turned, ...stack }) => stack);
+/** A bag of this size with these stacks. */
+const bag = (w, h, ...stacks) => bagWith([w, h], stacks);
+
 const countItems = (stacks) => stacks.reduce((all, { id, n }) => ({ ...all, [id]: (all[id] ?? 0) + n }), {});
 
 // --- Starting and finishing ---
@@ -80,8 +87,8 @@ test('beginRun sets off from the exit and takes its randomness from the state', 
   assert.equal(run.phase, 'walk');
   assert.notEqual(state.rng, 5);
   assert.notEqual(run.rng, state.rng);
-  assert.deepEqual(run.pack, { slots: 10, stacks: supplies.pack });
-  assert.deepEqual(run.rig, { slots: 6, stacks: supplies.rig });
+  assert.deepEqual(run.pack, { w: 4, h: 4, stacks: supplies.pack });
+  assert.deepEqual(run.rig, { w: 4, h: 2, stacks: supplies.rig, held: [] });
   assert.deepEqual(run.brought, supplies);
   assert.deepEqual(run.skipped, { 1: 'level', 2: 'level', 3: 'level' });
   run.rig.stacks[0].n = 1;
@@ -265,7 +272,7 @@ const reasonIn = (state) => {
 test('each reason to leave triggers: pack, hurt, ammo, supplies, clear', () => {
   const box = { x: 25, y: 20, stocks: 'drink' };
   const full = crafted({ containers: [box] });
-  full.run.pack.slots = 0;
+  full.run.pack = bag(1, 1);
   assert.equal(reasonIn(full), 'pack');
 
   const hurt = crafted({ containers: [box] });
@@ -279,7 +286,7 @@ test('each reason to leave triggers: pack, hurt, ammo, supplies, clear', () => {
 
   const thirsty = crafted({ containers: [box] });
   thirsty.body.water = 19;
-  thirsty.run.pack.stacks = [{ id: 'bread', n: 1 }];
+  thirsty.run.pack = bag(4, 4, { id: 'bread', n: 1 });
   assert.equal(reasonIn(thirsty), 'supplies');
 
   assert.equal(reasonIn(crafted({ containers: [box] })), 'clear');
@@ -288,7 +295,7 @@ test('each reason to leave triggers: pack, hurt, ammo, supplies, clear', () => {
 test('hurt is checked after treatment and only when the order is on', () => {
   const treated = crafted();
   treated.body.parts.chest.hp = 20;
-  treated.run.rig.stacks.push({ id: 'medkit', n: 1 });
+  assert.ok(place(treated.run.rig, { id: 'medkit', n: 1 }));
   assert.equal(reasonIn(treated), 'clear');
 
   const off = crafted({ change: (s) => { s.orders.leaveAt = 0; } });
@@ -316,7 +323,7 @@ test('on the way out it opens containers within 12 units of the path and swaps u
   let swaps = 0;
   for (const seed of seeds(60)) {
     const strong = strongRun(seed);
-    strong.run.pack.slots = 8; // fills up in the gallery, where rarer loot starts
+    strong.run.pack = bag(3, 3, ...withoutPlaces(strong.run.pack.stacks)); // fills up in the gallery, where rarer loot starts
     play(strong, () => {
       const before = strong.run.leaving ? copy(strong.run.pack.stacks) : null;
       const dropped = before ? ofType(stepRun(strong), 'dropped') : [];
@@ -376,14 +383,14 @@ test('between fights: treat, refill magazines, then eat or drink', () => {
   assert.deepEqual(events, [{ type: 'treated', med: 'bandage', part: 'armL' }, { type: 'ate', id: 'water' }]);
   assert.equal(state.body.parts.armL.bleed, 0);
   assert.equal(state.equipped.sidearm.loaded.rounds, 18);
-  assert.deepEqual(state.run.rig.stacks, [{ id: 'r_pistol', n: 28 }]);
-  assert.deepEqual(state.run.pack.stacks, [{ id: 'bread', n: 1 }]);
+  assert.deepEqual(withoutPlaces(state.run.rig.stacks), [{ id: 'r_pistol', n: 28 }]);
+  assert.deepEqual(withoutPlaces(state.run.pack.stacks), [{ id: 'bread', n: 1 }]);
 });
 
 test('the smallest item that helps is eaten first', () => {
   const state = crafted();
   state.body.water = 39;
-  state.run.pack.stacks = [{ id: 'canteen', n: 1 }, { id: 'juice', n: 1 }, { id: 'water', n: 1 }];
+  state.run.pack = bag(4, 4, { id: 'canteen', n: 1 }, { id: 'juice', n: 1 }, { id: 'water', n: 1 });
   const events = play(state, (all) => ofType(all, 'ate').length);
   assert.deepEqual(ofType(events, 'ate'), [{ type: 'ate', id: 'juice' }]);
 });
@@ -391,7 +398,7 @@ test('the smallest item that helps is eaten first', () => {
 test('a shotgun tube is topped up between fights like a magazine', () => {
   const state = crafted({ change: (s) => { s.equipped.primary = makeGun(s, s, 'pump', 0); } });
   state.equipped.primary.loaded.rounds = 1;
-  state.run.rig.stacks.push({ id: 'r_shell', n: 9 });
+  assert.ok(place(state.run.rig, { id: 'r_shell', n: 9 }));
   play(state, () => state.run.phase === 'walk' && state.run.t > 1);
   assert.equal(state.equipped.primary.loaded.rounds, 6);
   assert.equal(countItems(state.run.rig.stacks).r_shell, 4);
@@ -450,8 +457,8 @@ test('ammo, magazines and meds never enter the pack; nothing else enters the rig
   for (const seed of seeds(100)) {
     play(seed % 2 ? kitRun(seed) : strongRun(seed), () => false, (run) => {
       if (!run) return;
-      for (const { id } of run.pack.stacks) assert.ok(!RIG_TYPES.includes(ITEMS[id].type), id);
-      for (const { id } of run.rig.stacks) assert.ok(RIG_TYPES.includes(ITEMS[id].type), id);
+      for (const { id, inst } of run.pack.stacks) assert.ok(inst ? !ITEMS[id] : !RIG_TYPES.includes(ITEMS[id].type), id);
+      for (const { id } of [...run.rig.stacks, ...run.rig.held]) assert.ok(RIG_TYPES.includes(ITEMS[id].type), id);
     });
   }
 });
@@ -460,13 +467,13 @@ test('a find that does not fit the rig is left behind and does not send the runn
   for (const seed of seeds(200)) {
     const state = crafted({ containers: [{ x: 21, y: 20, type: 'locker' }, { x: 40, y: 20 }] });
     state.run.rng = seed;
-    state.run.rig = { slots: 1, stacks: [{ id: 'r_pistol', n: 58 }] };
+    state.run.rig = { ...bag(1, 1, { id: 'r_pistol', n: 58 }), held: [] };
     const [opened] = ofType(play(state, (events) => ofType(events, 'opened').length), 'opened');
     const rounds = opened.items.find(({ id }) => id === 'r_pistol');
     if (!rounds) continue;
     assert.equal(rounds.kept, 2);
     assert.ok(rounds.n > 2);
-    assert.deepEqual(state.run.rig.stacks, [{ id: 'r_pistol', n: 60 }]);
+    assert.deepEqual(withoutPlaces(state.run.rig.stacks), [{ id: 'r_pistol', n: 60 }]);
     assert.equal(state.run.leaving, null);
     return;
   }
@@ -504,10 +511,176 @@ test('XP counts at once and survives death', () => {
 
 test('a find that is not kept gives no XP and is not marked as seen', () => {
   const state = crafted({ containers: [{ x: 21, y: 20, type: 'shelf', stocks: 'drink' }] });
-  state.run.pack = { slots: 0, stacks: [] };
+  state.run.pack = bag(1, 1, { id: 'coin', n: 1 });
+  state.orders.keep.types = ['book', 'art', 'relic', 'tech', 'mat', 'seed'];
   play(state, (events) => ofType(events, 'opened').length);
   assert.equal(state.xp, 3);
   assert.deepEqual(state.seen, {});
+});
+
+/** Opens a container at once, without the search, with this seed. */
+function openNow(seed, { type = 'crate', area = 0, stocks, pack, change = () => {} }) {
+  const state = crafted({ containers: [{ x: 20, y: 20, type, area, ...(stocks && { stocks }) }, { x: 40, y: 20 }], change });
+  Object.assign(state.run, { rng: seed, phase: 'open', target: 1, timer: 0, ...(pack && { pack }) });
+  return { state, events: stepRun(state) };
+}
+
+/** The first seed for which opening the container goes as `wanted(events, state)` says. */
+function openUntil(options, wanted) {
+  for (const seed of seeds(5000)) {
+    const result = openNow(seed, options());
+    if (wanted(result.events, result.state)) return result;
+  }
+  return assert.fail('no container has that');
+}
+
+const gunStack = (id, rarity) => ({ id, n: 1, inst: makeGun({ uid: 1000 }, { rng: 1 }, id, rarity) });
+const atLevel12 = (s) => { s.xp = LEVEL_12; };
+
+test('found guns take space and come home', () => {
+  const { state, events } = openUntil(
+    () => ({ type: 'safe', area: 3, change: atLevel12 }),
+    ([{ equipment }]) => equipment?.some(({ id, kept }) => id === 'arifle' && kept),
+  );
+  const { inst } = state.run.pack.stacks.find(({ id }) => id === 'arifle');
+  const [{ equipment }] = ofType(events, 'opened');
+  assert.deepEqual(equipment, [{ uid: inst.uid, id: 'arifle', rarity: inst.rarity, kept: 1 }]);
+  assert.ok(isValid(state.run.pack));
+  assert.deepEqual(state.run.found.equipment, undefined);
+  finishRun(state, 'out');
+  assert.deepEqual([state.equipment, state.last.equipment], [[inst], [inst]]);
+  assert.notEqual(state.last.equipment[0], inst, 'the summary is a snapshot');
+});
+
+test('a gun dropped for something rarer is in the event, and in neither the summary nor storage', () => {
+  const { state, events } = openUntil(
+    () => ({ type: 'cabinet', area: 3, change: atLevel12, pack: bag(3, 2, gunStack('smg', 0)) }),
+    (all) => ofType(all, 'dropped').length,
+  );
+  const [{ inst, ...dropped }] = ofType(events, 'dropped');
+  assert.deepEqual([dropped.id, dropped.n, inst.id, inst.uid], ['smg', 1, 'smg', 1000]);
+  assert.ok(ITEMS[dropped.kept].rarity > 0);
+  finishRun(state, 'out');
+  assert.deepEqual([state.equipment, state.last.equipment], [[], []]);
+  assert.equal(state.last.value, Object.entries(state.last.items).reduce((sum, [id, n]) => sum + ITEMS[id].value * n, 0));
+});
+
+test('a found gun counts at its sell price, and is lost on death', () => {
+  const state = crafted();
+  const smg = gunStack('smg', 1);
+  assert.ok(place(state.run.pack, smg));
+  finishRun(state, 'dead');
+  assert.deepEqual([state.equipment, state.last.equipment, state.last.value], [[], [smg.inst], sellPrice(smg.inst)]);
+});
+
+test('a rifle that does not fit a half-empty backpack does not send the runner home', () => {
+  const { state, events } = openUntil(
+    () => ({ type: 'safe', area: 3, change: atLevel12, pack: bag(4, 4, { id: 'bust', n: 1 }) }),
+    (all, { run }) => all[0].equipment?.some(({ id }) => id === 'sniper') && run.pack.stacks.length === 2 && !ofType(all, 'dropped').length,
+  );
+  assert.equal(ofType(events, 'opened')[0].equipment[0].kept, 0);
+  assert.equal(isFull(state.run.pack), false);
+  assert.equal(state.run.leaving, null);
+  assert.deepEqual(ofType(events, 'leaving'), []);
+});
+
+test('the runner heads out when no 1x2 is left', () => {
+  const opened = (pack) => openUntil(
+    () => ({ type: 'shelf', pack: pack() }),
+    ([{ items }], { run }) => items?.length === 1 && items[0].id === 'beans' && items[0].kept && run.pack.stacks.length > 1,
+  ).state.run;
+  // One square is left either way, but only next to another is it of use.
+  assert.equal(opened(() => bag(3, 1, { id: 'bread', n: 5 })).leaving, 'pack');
+  assert.equal(opened(() => bag(4, 1, { id: 'bread', n: 5 })).leaving, null);
+});
+
+test('a find that merges leaves a full pack no fuller, but the runner heads out all the same', () => {
+  const { state, events } = openUntil(
+    () => ({ type: 'shelf', pack: bag(1, 1, { id: 'beans', n: 1 }) }),
+    ([{ items }]) => items?.length === 1 && items[0].id === 'beans',
+  );
+  assert.deepEqual([state.run.pack.stacks[0].n, state.run.leaving], [2, 'pack']);
+  assert.equal(ofType(events, 'leaving').length, 1);
+});
+
+test('100 whole runs: bags are valid at every step and rounds, items and equipment are conserved', () => {
+  const add = (counts, id, n) => { counts[id] = (counts[id] ?? 0) + n; };
+  const clean = (counts) => Object.fromEntries(Object.entries(counts).filter(([, n]) => n).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const guns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
+  /** What is carried: items, found equipment by uid, and each kind of round, magazine and cell with those in the guns. */
+  const carried = (state) => {
+    const { pack, rig } = state.run;
+    const items = {};
+    const supplies = {};
+    for (const { id, n, inst } of pack.stacks) if (!inst) add(items, id, n);
+    for (const { id, n, rounds } of [...rig.stacks, ...rig.held]) {
+      add(supplies, id, n);
+      for (const count of rounds ?? []) add(supplies, `rounds ${ITEMS[id].ammo}`, count);
+      if (ITEMS[id].type === 'ammo') add(supplies, `rounds ${ITEMS[id].ammo}`, n);
+    }
+    for (const { id, loaded } of guns(state)) {
+      const { ammo, tube } = GUNS[id];
+      add(supplies, `rounds ${ammo}`, loaded.rounds);
+      if (!tube) add(supplies, ammo === 'cell' ? 'cell' : `m_${ammo}${loaded.size === ITEMS[`m_${ammo}`].rounds ? '' : '_x'}`, 1);
+    }
+    return { items: clean(items), equipment: pack.stacks.flatMap(({ inst }) => inst?.uid ?? []).sort((a, b) => a - b), supplies: clean(supplies) };
+  };
+
+  const seen = { held: 0, guns: 0, dropped: 0, left: 0 };
+  for (const seed of seeds(100)) {
+    const state = seed % 2 ? strongRun(seed) : kitRun(seed, atLevel12);
+    if (seed % 4 === 1) { // a full rig, with no place for the magazine in the gun
+      state.equipped.primary.loaded = { size: 60, rounds: 60 };
+      const stacks = [{ id: 'm_light', n: 3, rounds: [30, 30, 30] }, { id: 'medkit', n: 3 }, { id: 'bandage', n: 3 }, { id: 'tourniquet', n: 3 }];
+      state.run.rig = { ...bag(4, 2, ...stacks), held: [] };
+    }
+    let before = carried(state);
+    while (state.run) {
+      const { run } = state;
+      const events = stepRun(state);
+      if (!state.run) break;
+      assert.ok(isValid(run.pack) && isValid(run.rig), `seed ${seed}`);
+      if (run.rig.held.length) seen.held += 1;
+      const after = carried(state);
+
+      const finds = events.filter(({ type }) => type === 'opened' || type === 'looted');
+      const items = { ...before.items };
+      const supplies = { ...before.supplies };
+      let equipment = [...before.equipment];
+      for (const { id, kept, n } of finds.flatMap((find) => find.items)) {
+        add(RIG_TYPES.includes(ITEMS[id].type) ? supplies : items, id, kept);
+        if (kept < n) seen.left += 1;
+      }
+      for (const { uid, kept } of finds.flatMap((find) => find.equipment)) {
+        if (kept) equipment.push(uid);
+        seen.guns += kept;
+      }
+      for (const { id, n, inst } of ofType(events, 'dropped')) {
+        seen.dropped += 1;
+        if (inst) equipment = equipment.filter((uid) => uid !== inst.uid);
+        else add(items, id, -n);
+      }
+      for (const { id } of ofType(events, 'ate')) add(items, id, -1);
+      for (const { med } of ofType(events, 'treated')) add(supplies, med, -1);
+      assert.deepEqual(after.items, clean(items), `seed ${seed}`);
+      assert.deepEqual(after.equipment, equipment.sort((a, b) => a - b), `seed ${seed}`);
+
+      const useful = guns(state).map(({ id }) => GUNS[id].ammo);
+      for (const id of new Set([...Object.keys(supplies), ...Object.keys(after.supplies)])) {
+        const [was, is] = [supplies[id] ?? 0, after.supplies[id] ?? 0];
+        const { type, ammo } = ITEMS[id] ?? {};
+        if (type === 'med' || (type === 'mag' && useful.includes(ammo))) assert.equal(is, was, `seed ${seed}: ${id}`);
+        else if (type === 'mag') assert.ok(is <= was, `seed ${seed}: ${id}`); // useless ones can make room
+        else if (!type && !finds.length) assert.ok(run.fight || events.some(({ from }) => from === 'runner') ? is <= was : is === was, `seed ${seed}: ${id}`);
+      }
+      before = after;
+    }
+    if (!state.last.out) continue;
+    assert.deepEqual(state.equipment.map(({ uid }) => uid).sort((a, b) => a - b), before.equipment);
+    const kit = seed % 2 ? {} : { water: 1, bread: 1 };
+    for (const [id, n] of Object.entries(before.items)) assert.equal(state.items[id] ?? 0, Math.max(0, n - (kit[id] ?? 0)), `seed ${seed}: ${id}`);
+  }
+  assert.ok(Object.values(seen).every((n) => n > 5), JSON.stringify(seen));
 });
 
 // --- Death ---
@@ -517,8 +690,9 @@ function loaded() {
   const state = strongRun(4);
   Object.assign(state, { cash: 70, coins: 2, streak: 3, items: { beans: 2, r_light: 5 }, cells: [30] });
   state.equipment = [makeGear(state, state, 'boots1', 0)];
-  state.run.found = { cash: 40, coins: 3, equipment: [makeGun(state, state, 'smg', 1)] };
-  state.run.pack.stacks.push({ id: 'oil', n: 1 });
+  state.run.found = { cash: 40, coins: 3 };
+  assert.ok(place(state.run.pack, { id: 'oil', n: 1 }));
+  assert.ok(place(state.run.pack, { id: 'smg', n: 1, inst: makeGun(state, state, 'smg', 1) }));
   return state;
 }
 
@@ -624,8 +798,8 @@ test('a runner who bleeds out has lost even if the last guard just fell', () => 
 
 test('getting out banks everything; magazines are unloaded into loose rounds; part-used cells start charging', () => {
   const state = loaded();
-  const [found] = state.run.found.equipment;
-  state.run.pack.stacks = [{ id: 'beans', n: 4 }, { id: 'oil', n: 1 }];
+  const { inst: found } = state.run.pack.stacks.find(({ inst }) => inst);
+  state.run.pack.stacks = [{ id: 'beans', n: 4 }, { id: 'smg', n: 1, inst: found }, { id: 'oil', n: 1 }];
   state.run.rig.stacks = [
     { id: 'm_light', n: 2, rounds: [30, 11] }, { id: 'm_light_x', n: 1, rounds: [0] }, { id: 'r_light', n: 7 },
     { id: 'cell', n: 3, rounds: [20, 5, 0] }, { id: 'medkit', n: 1 },

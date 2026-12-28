@@ -1,8 +1,10 @@
-// The rig: ammo, magazines and meds, and how rounds get into guns.
+// The rig: a grid of ammo, magazines and meds, and how rounds get into guns. Magazines out of a gun that
+// had no room are `held`, without a place, and count like the rest until there is room for them.
 
 import B from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
 import { GUNS } from '../data/guns.js';
+import { leastToDrop, place } from './grid.js';
 
 /** The item types the rig holds. The backpack holds everything else. */
 export const RIG_TYPES = ['ammo', 'mag', 'med'];
@@ -22,12 +24,16 @@ export const chargeTime = (rounds) => B.cellCharge * (1 - rounds / ITEMS.cell.ro
 /** Seconds until a cell in a gun is charged. `charge` is what it has charged towards its next round. */
 export const cellTimeLeft = ({ rounds, charge = 0 }) => chargeTime(rounds) - charge;
 
+/** Everything in the rig, with the magazines that are held. */
+export const rigStacks = ({ stacks, held }) => [...stacks, ...held];
+
 const openStack = (rig, id) => rig.stacks.find((stack) => stack.id === id && stack.n < ITEMS[id].stack);
 
 const emptyStack = (id) => (ITEMS[id].type === 'mag' ? { id, n: 0, rounds: [] } : { id, n: 0 });
 
 function drop(rig, stack) {
-  rig.stacks.splice(rig.stacks.indexOf(stack), 1);
+  const list = rig.held.includes(stack) ? rig.held : rig.stacks;
+  list.splice(list.indexOf(stack), 1);
 }
 
 // Takes one from a stack. For a magazine, `index` says which one.
@@ -37,7 +43,7 @@ function takeOne(rig, stack, index = 0) {
   if (!stack.n) drop(rig, stack);
 }
 
-const smallestStack = (rig, id) => rig.stacks.filter((stack) => stack.id === id).sort((a, b) => a.n - b.n)[0];
+const smallestStack = (rig, id) => rigStacks(rig).filter((stack) => stack.id === id).sort((a, b) => a.n - b.n)[0];
 
 // Meds, and ammo or magazines that fit a carried gun.
 function isUseful(id, guns) {
@@ -45,10 +51,10 @@ function isUseful(id, guns) {
   return type === 'med' || guns.some((gun) => ammoOf(gun) === ammo);
 }
 
-// The stack to give up for a useful find: the useless one with the lowest total value.
-function leastUseful(rig, guns) {
-  const value = ({ id, n }) => ITEMS[id].value * n;
-  return rig.stacks.filter((stack) => !isUseful(stack.id, guns)).sort((a, b) => value(a) - value(b))[0];
+// The useless stacks to give up for a useful find: as few as make room, with the lowest total value.
+function toDropFor(rig, id, guns) {
+  const useless = rig.stacks.filter((stack) => !isUseful(stack.id, guns));
+  return leastToDrop(rig, id, useless.map((stack) => ({ stack, rank: 0, value: ITEMS[stack.id].value * stack.n })));
 }
 
 // Where the next one of a find goes, or null if there is no room for it.
@@ -56,13 +62,11 @@ function roomFor(rig, id, guns) {
   const open = openStack(rig, id);
   if (open) return open;
   const stack = emptyStack(id);
-  if (rig.stacks.length < rig.slots) {
-    rig.stacks.push(stack);
-    return stack;
-  }
-  const useless = isUseful(id, guns) && leastUseful(rig, guns);
+  if (place(rig, stack)) return stack;
+  const useless = isUseful(id, guns) && toDropFor(rig, id, guns);
   if (!useless) return null;
-  rig.stacks.splice(rig.stacks.indexOf(useless), 1, stack);
+  for (const other of useless) drop(rig, other);
+  place(rig, stack);
   return stack;
 }
 
@@ -76,22 +80,30 @@ export function addToRig(rig, id, n, guns, rounds) {
     stack.rounds?.push(rounds?.[added] ?? ITEMS[id].rounds);
     added += 1;
   }
+  putHeldAway(rig);
   return added;
 }
 
-// A magazine out of a gun is always kept, even if that puts the rig a slot over.
+// A magazine out of a gun is always kept: held if the rig has no room for it.
 function keepMag(rig, id, rounds) {
   let stack = openStack(rig, id);
   if (!stack) {
     stack = emptyStack(id);
-    rig.stacks.push(stack);
+    if (!place(rig, stack)) rig.held.push(stack);
   }
   stack.n += 1;
   stack.rounds.push(rounds);
 }
 
+// For whenever something may have left the rig.
+function putHeldAway(rig) {
+  if (!rig.held.length) return;
+  const held = rig.held.splice(0);
+  for (const { id, rounds } of held) for (const count of rounds) keepMag(rig, id, count);
+}
+
 function fullestSpare(rig, ammo) {
-  return rig.stacks
+  return rigStacks(rig)
     .filter((stack) => holds(stack.id, ammo))
     .flatMap((stack) => stack.rounds.map((rounds, index) => ({ stack, index, rounds })))
     .sort((a, b) => b.rounds - a.rounds)[0];
@@ -105,6 +117,7 @@ export function swapMag(rig, gun) {
   if (!spare || spare.rounds <= (old?.rounds ?? 0)) return false;
   takeOne(rig, spare.stack, spare.index);
   if (old) keepMag(rig, magId(ammo, old.size), old.rounds);
+  putHeldAway(rig);
   gun.loaded = { size: ITEMS[spare.stack.id].rounds, rounds: spare.rounds };
   return true;
 }
@@ -123,13 +136,14 @@ export function loadShell(rig, gun) {
   const shells = smallestStack(rig, 'r_shell');
   if (ammoOf(gun) !== 'shell' || !shells || gun.loaded.rounds >= gun.loaded.size) return false;
   takeOne(rig, shells);
+  putHeldAway(rig);
   gun.loaded.rounds += 1;
   return true;
 }
 
 // Every magazine that can be filled by hand, with a way to add rounds to it. Cells cannot.
 function refillable(rig, gun) {
-  const spares = rig.stacks
+  const spares = rigStacks(rig)
     .filter(({ id }) => ITEMS[id].type === 'mag' && ITEMS[id].ammo !== 'cell')
     .flatMap((stack) => stack.rounds.map((rounds, index) => ({
       ammo: ITEMS[stack.id].ammo,
@@ -166,6 +180,7 @@ export function refillMags(rig, gun) {
     if (!loose.n) drop(rig, loose);
   }
   mag.fill(moved);
+  putHeldAway(rig);
   return moved;
 }
 
@@ -174,6 +189,7 @@ export function useMed(rig, id) {
   const stack = smallestStack(rig, id);
   if (!stack || ITEMS[id].type !== 'med') return false;
   takeOne(rig, stack);
+  putHeldAway(rig);
   return true;
 }
 
@@ -181,7 +197,7 @@ export function useMed(rig, id) {
 export function countRounds(rig, guns) {
   const total = { pistol: 0, light: 0, heavy: 0, shell: 0, cell: 0 };
   for (const gun of guns) total[ammoOf(gun)] += gun.loaded?.rounds ?? 0;
-  for (const { id, n, rounds } of rig.stacks) {
+  for (const { id, n, rounds } of rigStacks(rig)) {
     const { type, ammo } = ITEMS[id];
     if (type === 'ammo') total[ammo] += n;
     if (type === 'mag') total[ammo] += rounds.reduce((sum, count) => sum + count, 0);

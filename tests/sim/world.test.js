@@ -296,7 +296,7 @@ const freeKit = () => ({
   boots: inst('boots1'),
   tool: null,
 });
-const freeRig = () => ({ slots: 6, stacks: [{ id: 'bandage', n: 1 }, { id: 'r_pistol', n: 36 }] });
+const freeRig = () => ({ stacks: [{ id: 'bandage', n: 1 }, { id: 'r_pistol', n: 36 }], held: [] });
 const squad = (...kinds) => ({ guards: kinds.map((kind) => ({ kind, hp: GUARDS[kind].hp })) });
 
 test('danger falls with better gear and rises with injuries and bigger groups', () => {
@@ -321,7 +321,7 @@ test('danger falls with better gear and rises with injuries and bigger groups', 
 
 test('danger counts only guns with something to fire, and uses fists otherwise', () => {
   const group = squad('contractor', 'contractor');
-  const measure = (equipped, stacks = []) => danger(equipped, newBody(), { slots: 6, stacks }, group);
+  const measure = (equipped, stacks = []) => danger(equipped, newBody(), { stacks, held: [] }, group);
   const fists = measure({});
   const dry = { primary: gun('arifle', 0), sidearm: null };
   assert.equal(measure(dry), fists);
@@ -332,7 +332,7 @@ test('danger counts only guns with something to fire, and uses fists otherwise',
 });
 
 test('a piercing shot is worth more against a group', () => {
-  const measure = (id, group) => danger({ primary: gun(id, 20) }, newBody(), { slots: 6, stacks: [] }, group);
+  const measure = (id, group) => danger({ primary: gun(id, 20) }, newBody(), { stacks: [], held: [] }, group);
   const growth = (id) => measure(id, squad('riot', 'riot', 'riot')) / measure(id, squad('riot'));
   assert.ok(growth('rail') < growth('lrifle') / 2);
 });

@@ -6,15 +6,16 @@ import { ITEMS } from '../data/items.js';
 import { deathCause, newBody, recover } from './body.js';
 import { carriedGuns, sellPrice } from './equipment.js';
 import { isTooDangerous } from './nowText.js';
-import { chargeTime, countRounds, magId } from './rig.js';
+import { foundEquipment, packItems } from './pack.js';
+import { chargeTime, countRounds, magId, rigStacks } from './rig.js';
 import { add, take, unloadGun } from './storage.js';
 import { gainXp, levelOf } from './xp.js';
 
-/** Item counts in the pack and rig with magazines unloaded into loose rounds, and the rounds in each cell. */
-function unpack(packStacks, rigStacks) {
+/** Item counts in these stacks, with magazines unloaded into loose rounds, and the rounds in each cell. */
+function unpack(stacks) {
   const items = {};
   const cells = [];
-  for (const { id, n, rounds } of [...packStacks, ...rigStacks]) {
+  for (const { id, n, rounds } of stacks) {
     add(items, id, n);
     if (id === 'cell') cells.push(...rounds);
     else for (const count of rounds ?? []) add(items, `r_${ITEMS[id].ammo}`, count);
@@ -22,10 +23,13 @@ function unpack(packStacks, rigStacks) {
   return { items, cells };
 }
 
+const carried = ({ pack, rig }) => unpack([...packItems(pack), ...rigStacks(rig)]);
+
 /** What the runner carries beyond what they set out with. */
-function gained({ pack, rig, brought }) {
-  const before = unpack(brought.pack, brought.rig).items;
-  const after = Object.entries(unpack(pack.stacks, rig.stacks).items);
+function gained(run) {
+  const { brought } = run;
+  const before = unpack([...brought.pack, ...brought.rig]).items;
+  const after = Object.entries(carried(run).items);
   return Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
 }
 
@@ -58,9 +62,15 @@ function restoreKitGun({ run, equipped, cells }, items) {
   gun.loaded = { size, rounds: kept };
 }
 
-function bank(state) {
-  const { pack, rig, brought, found } = state.run;
-  const { items, cells } = unpack(pack.stacks, rig.stacks);
+/** Adds what the fight fired from the kit gun to what is known of its load. For when the fight is over. */
+export function countKitRounds({ fight, kitLoad }) {
+  if (fight.kitFired) kitLoad.fired = (kitLoad.fired ?? 0) + fight.kitFired;
+}
+
+/** Puts away everything the runner carries, and stops their bleeding. */
+export function bringHome(state) {
+  const { pack, brought, found } = state.run;
+  const { items, cells } = carried(state.run);
   restoreKitGun(state, items);
   for (const [id, n] of Object.entries(brought.kit ?? {})) takeBack(state, id, n - take(items, id, n));
 
@@ -70,9 +80,10 @@ function bank(state) {
   if (used.length) items.cell -= used.length;
 
   for (const [id, n] of Object.entries(items)) if (n) add(state.items, id, n);
-  state.equipment.push(...found.equipment);
+  state.equipment.push(...foundEquipment(pack));
   state.cash += found.cash;
   state.coins += found.coins;
+  recover(state.body, 0);
 }
 
 function loseEverything(state) {
@@ -93,7 +104,7 @@ function hintFor({ body, run, equipped }, { cause, part }) {
 
   if (cause === 'bleed') {
     const worst = Math.max(...Object.values(body.parts).map(({ bleed }) => bleed));
-    const has = (med) => run.rig.stacks.some(({ id }) => id === med);
+    const has = (med) => rigStacks(run.rig).some(({ id }) => id === med);
     if (worst === 2 && !has('tourniquet')) return 'Heavy bleed, no tourniquet';
     if (worst === 1 && !has('bandage')) return 'Bleeding, no bandage';
   }
@@ -143,7 +154,7 @@ function rewardExtraction(state) {
 
 /**
  * Ends the run and returns its summary, also kept in state.last. `items`, `equipment`, `cash` and
- * `coins` are what the runner gained, which is lost if `out` is false. `value` covers the first two.
+ * `coins` are what the runner gained and still had, which is lost if `out` is false. `value` covers the first two.
  * `streakCoins` were paid on top of `coins`. `level` is the one reached, or null if it did not rise.
  * `tooDangerous` is whether they left because every open area left was. `lost` is what was worn on death.
  */
@@ -152,7 +163,8 @@ export function finishRun(state, how) {
   if (!run) return null;
   const out = how === 'out';
   const items = gained(run);
-  const { equipment, cash, coins } = structuredClone(run.found);
+  const { cash, coins } = run.found;
+  const equipment = structuredClone(foundEquipment(run.pack));
   const value = Object.entries(items).reduce((sum, [id, n]) => sum + ITEMS[id].value * n, 0)
     + equipment.reduce((sum, inst) => sum + sellPrice(inst), 0);
   // Both need the body and equipment as they were.
@@ -161,8 +173,7 @@ export function finishRun(state, how) {
 
   let reward = { xp: 0, streakCoins: 0 };
   if (out) {
-    bank(state);
-    recover(state.body, 0); // bleeding stops on arrival
+    bringHome(state);
     if (achieved(run)) reward = rewardExtraction(state);
     else if (state.again) Object.assign(state, { again: false, againOff: whyEmpty(run) });
   } else {

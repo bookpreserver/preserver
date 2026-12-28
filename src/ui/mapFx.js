@@ -106,7 +106,7 @@ function findsOf({ items, equipment, cash, coins }) {
   const kept = items.filter((item) => item.kept).map(({ id, kept: n }) => (
     { text: n > 1 ? `${ITEMS[id].name} ×${n}` : ITEMS[id].name, rarity: ITEMS[id].rarity }
   ));
-  const gear = equipment.map((inst) => ({ text: label(inst), rarity: inst.rarity }));
+  const gear = equipment.filter((inst) => inst.kept).map((inst) => ({ text: label(inst), rarity: inst.rarity }));
   const funds = [cash && { text: `+${money(cash)}` }, coins && { text: `+${coins} ghost coin${coins > 1 ? 's' : ''}` }].filter(Boolean);
   return [...[...gear, ...kept].sort((a, b) => b.rarity - a.rarity), ...funds];
 }

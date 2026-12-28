@@ -80,7 +80,7 @@ test('conditional perks are only reported', () => {
 test('epic rig has one perk plus a bonus', () => {
   const rig = makeGear(newish(), { rng: 3 }, 'rig1', 3);
   assert.deepEqual(rig.perks, ['medic']);
-  assert.equal(rig.bonus, 'rigSlots');
+  assert.equal(rig.bonus, 'rigGrid');
   const tool = makeGear(newish(), { rng: 3 }, 'tool1', 3);
   assert.deepEqual(tool.perks, ['lucky']);
   assert.equal(tool.bonus, 'search');
@@ -183,10 +183,10 @@ test("Uncommon heavy boots are faster, even while cancelling other gear's penalt
   near(runnerStats({ boots, armor: item('armor3'), backpack: item('backpack3') }).walk, 1.08);
 });
 
-test('gear bonuses move the helpful way, and slots gain at least 1', () => {
+test('gear bonuses move the helpful way, and rigs and backpacks gain a row', () => {
   const stats = (slot, id, bonus) => runnerStats({ [slot]: item(id, { rarity: 1, bonus }) });
-  assert.equal(stats('rig', 'rig1', 'rigSlots').rigSlots, 9);
-  assert.equal(stats('backpack', 'backpack3', 'packSlots').packSlots, 21);
+  assert.deepEqual(stats('rig', 'rig1', 'rigGrid').rigGrid, [4, 4]);
+  assert.deepEqual(stats('backpack', 'backpack3', 'packGrid').packGrid, [6, 7]);
   near(stats('armor', 'armor3', 'walk').walk, GEAR.armor3.walk * 1.08);
   near(stats('rig', 'rig3', 'reload').reload, 1.2 * 0.92);
   near(stats('helmet', 'helmet3', 'searchAll').search.safe, 1.15 * 0.92);
@@ -195,10 +195,10 @@ test('gear bonuses move the helpful way, and slots gain at least 1', () => {
   near(stats('boots', 'boots2', 'fractureLeg').fractureLeg, 0.5 * 0.92);
 });
 
-test('base slots', () => {
-  const r = runnerStats(none);
-  assert.equal(r.packSlots, 6);
-  assert.equal(r.rigSlots, 6);
+test('backpacks and rigs have the squares of their size, and 4x2 without one', () => {
+  const grids = (slot, key) => [null, 1, 2, 3].map((size) => runnerStats({ ...none, [slot]: size && item(`${slot}${size}`) })[key]);
+  assert.deepEqual(grids('backpack', 'packGrid'), [[4, 2], [4, 4], [5, 5], [6, 6]]);
+  assert.deepEqual(grids('rig', 'rigGrid'), [[4, 2], [4, 3], [4, 4], [4, 5]]);
 });
 
 test('no gear is neutral', () => {
@@ -210,9 +210,8 @@ test('no gear is neutral', () => {
   assert.deepEqual(r.search, { shelf: 1, crate: 1, register: 1, locker: 1, cabinet: 1, case: 1, safe: 1, cache: 1 });
 });
 
-test('large backpack gives 20 slots and slows walking', () => {
+test('a large backpack slows walking', () => {
   const r = runnerStats({ ...none, backpack: item('backpack3') });
-  assert.equal(r.packSlots, 20);
   near(r.walk, 0.88);
 });
 

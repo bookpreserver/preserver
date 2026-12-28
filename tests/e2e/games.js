@@ -1,7 +1,7 @@
 // Saved games for the browser tests, played forward to where a test starts.
 
-import { addToPack } from '../../src/sim/pack.js';
 import { makeGear, makeGun } from '../../src/sim/equipment.js';
+import { place } from '../../src/sim/grid.js';
 import { go } from '../../src/sim/home.js';
 import { stepRun } from '../../src/sim/run.js';
 import { xpToNext } from '../../src/sim/xp.js';
@@ -57,6 +57,6 @@ export const equipped = (gun = 'arifle') => (state) => {
 /** Fills the backpack with common things, so that the next find is swapped in or left. */
 export function fillPack({ run }) {
   for (const id of ['cloth', 'paper', 'sketch', 'poster', 'zine', 'photo', 'coin', 'phone', 'scrapm', 'wire', 'badge', 'fuel', 'spud', 'cseed', 'comic', 'atlas', 'cassette']) {
-    if (run.pack.stacks.length < run.pack.slots) addToPack(run.pack, id, { keep: { ids: [], types: [] }, loadoutIds: [] });
+    place(run.pack, { id, n: 1 });
   }
 }

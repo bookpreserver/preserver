@@ -9,6 +9,7 @@ import {
   buy, equip, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep,
   setLeaveAt, shopStock, takeKit, tryAgain, unequip, use,
 } from '../../src/sim/home.js';
+import { isValid } from '../../src/sim/grid.js';
 import { stepRun } from '../../src/sim/run.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
 import { newState } from '../../src/state/state.js';
@@ -28,12 +29,12 @@ function census(state, { kitGuns = false } = {}) {
   for (const [id, n] of Object.entries(state.items)) if (['ammo', 'mag'].includes(ITEMS[id].type)) add(id, n);
   add('cell', state.cells.length);
   for (const gun of [...wornGuns(state), ...state.equipment].filter(({ id, kit }) => GUNS[id] && (kitGuns || !kit))) addLoaded(gun, add);
-  for (const { id, n, rounds } of state.run?.rig.stacks ?? []) {
+  for (const { id, n, rounds } of [...state.run?.rig.stacks ?? [], ...state.run?.rig.held ?? []]) {
     if (!['ammo', 'mag'].includes(ITEMS[id].type)) continue;
     add(id, n);
     if (rounds && id !== 'cell') add(`r_${ITEMS[id].ammo}`, rounds.reduce((sum, r) => sum + r, 0));
   }
-  for (const gun of state.run?.found.equipment ?? []) if (GUNS[gun.id]) addLoaded(gun, add);
+  for (const { id, inst } of state.run?.pack.stacks ?? []) if (GUNS[id]) addLoaded(inst, add);
   return count;
 }
 
@@ -101,6 +102,7 @@ function playRun(state, src) {
       if (state.last.out) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0 && -n <= (kit[id] ?? 0), `${id} ${n}`);
       return;
     }
+    assert.ok(isValid(state.run.pack) && isValid(state.run.rig));
     const found = events.some(({ type }) => type === 'opened' || type === 'looted');
     if (!found) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0, `${id} appeared: ${n}`);
     // Meddling mid-run

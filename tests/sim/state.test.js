@@ -7,7 +7,7 @@ test('a new state has the shared shape, $50, full health and the free kit equipp
   const state = newState(7, 1234);
   const { equipped, ...rest } = state;
   assert.deepEqual(rest, {
-    version: 1, uid: 4, rng: 7, at: 1234, cash: 50, coins: 0, xp: 0, streak: 0, seen: {},
+    version: 2, uid: 4, rng: 7, at: 1234, cash: 50, coins: 0, xp: 0, streak: 0, seen: {},
     body: newBody(), items: {}, equipment: [], cells: [],
     loadout: null, orders: { keep: { ids: [], types: [] }, leaveAt: 35 },
     again: false, againOff: null, run: null, last: null,
@@ -24,10 +24,10 @@ test('a new state has the shared shape, $50, full health and the free kit equipp
   assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
 });
 
-test('the kit supplies are 36 rounds, a bandage, a water and a stale bread, counted as kit', () => {
+test('the kit supplies are 36 rounds, a bandage, a water and a stale bread, counted as kit, and have their places', () => {
   assert.deepEqual(kitSupplies(), {
-    rig: [{ id: 'r_pistol', n: 36 }, { id: 'bandage', n: 1 }],
-    pack: [{ id: 'water', n: 1 }, { id: 'bread', n: 1 }],
+    rig: [{ id: 'r_pistol', n: 36, x: 0, y: 0 }, { id: 'bandage', n: 1, x: 1, y: 0 }],
+    pack: [{ id: 'water', n: 1, x: 0, y: 0 }, { id: 'bread', n: 1, x: 1, y: 0 }],
     kit: { r_pistol: 36, bandage: 1, water: 1, bread: 1 },
   });
 });

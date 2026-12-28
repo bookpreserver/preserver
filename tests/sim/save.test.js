@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkGo, go, tryAgain } from '../../src/sim/home.js';
 import { stepRun } from '../../src/sim/run.js';
+import { advance } from '../../src/state/clock.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
 import { newState } from '../../src/state/state.js';
 import { playCareer } from '../../tools/careers.js';
@@ -89,10 +90,13 @@ test('a save with a malformed run or body is bad', () => {
   const { run, body } = state;
   const badRuns = [
     {}, { map: 'nowhere' }, { rng: null }, { t: '3' }, { phase: undefined }, { pos: [1] }, { pos: null }, { target: undefined },
-    { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { rig: {} }, { found: {} }, { brought: null }, { kitLoad: null },
+    { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { pack: { ...run.pack, w: 0 } }, { pack: { ...run.pack, h: 1e9 } }, { rig: {} }, { rig: { ...run.rig, held: undefined } }, { found: {} }, { brought: null }, { kitLoad: null },
     { stats: null }, { fight: 1 }, { fight: undefined }, { doing: 1 }, { tally: {} }, { containers: {} }, { groups: null },
     { phase: 'dance' }, { phase: 'toString' }, { target: 9999 }, { phase: 'walk', target: -1 }, { phase: 'open', target: null },
     { phase: 'open', target: 'exit' }, { phase: 'fight', fight: null }, { phase: 'fight', fight: { group: 9999 } },
+    { pack: { ...run.pack, stacks: [{ id: 'beans', n: 1, x: 0, y: 0 }, { id: 'bread', n: 1, x: 0, y: 0 }] } }, // on top of each other
+    { pack: { ...run.pack, stacks: [{ id: 'beans', n: 1, x: 9, y: 0 }] } }, { pack: { ...run.pack, stacks: [{ id: 'beans', n: 1 }] } },
+    { pack: { ...run.pack, stacks: [{ id: 'beans', n: '1', x: 0, y: 0 }] } }, { rig: { ...run.rig, held: [{ id: 'm_light', n: 2, rounds: [3] }] } },
     { phase: 'treat', doing: null }, { phase: 'treat', doing: { id: 'beans' } }, { phase: 'eat', doing: null }, { phase: 'eat', doing: { id: 'nothing' } },
   ];
   assertBad(JSON.stringify({ ...state, run: {} }));
@@ -183,11 +187,11 @@ function during(phase) {
 
 test('unknown items on a run are dropped too, and the run goes on to its end', () => {
   const clean = during('walk');
-  clean.run.found.equipment = [];
   const dirty = structuredClone(clean);
-  dirty.run.pack.stacks.unshift({ id: UNKNOWN, n: 1 });
-  dirty.run.rig.stacks.push({ id: UNKNOWN, n: 1, rounds: [3] });
-  dirty.run.found.equipment.push({ uid: 99, id: UNKNOWN, rarity: 0, perks: [], bonus: null, kit: false });
+  dirty.run.pack.stacks.unshift({ id: UNKNOWN, n: 1, x: 0, y: 0 });
+  dirty.run.pack.stacks.push({ id: UNKNOWN, n: 1, x: 1, y: 0, inst: { uid: 99, id: UNKNOWN, rarity: 0, perks: [], bonus: null, kit: false } });
+  dirty.run.rig.stacks.push({ id: UNKNOWN, n: 1, x: 0, y: 0, rounds: [3] });
+  dirty.run.rig.held.push({ id: UNKNOWN, n: 1, rounds: [3] });
   dirty.run.brought.pack.push({ id: UNKNOWN, n: 1 });
   dirty.run.brought.rig.push({ id: UNKNOWN, n: 1 });
   dirty.run.brought.kit = { [UNKNOWN]: 1 };
@@ -234,10 +238,113 @@ test('loading changes no save the game writes, over whole careers', () => {
   check(healed);
 });
 
-test('saves from before this check load unchanged', () => {
+// --- Version 1 ---
+
+// Saves written by the code of commit 32f55d9, the last with version 1, as [{ name, save, home? }]. The runs
+// have most of their containers and groups left out. `home` is what finishRun of that code then brought home,
+// after counting what a fight under way had fired from the kit gun, which it did at the end of a fight.
+const VERSION_1 = JSON.parse(readFileSync(new URL('./fixtures/version1.json', import.meta.url), 'utf8'));
+const LATER = NOW + 3600_000;
+const loadOld = (old, now = LATER) => load(memory({ [KEY]: JSON.stringify(old) }), now);
+/** The names of the two bonuses that changed. */
+const renamed = (old) => JSON.parse(JSON.stringify(old).replaceAll('"bonus":"rigSlots"', '"bonus":"rigGrid"').replaceAll('"bonus":"packSlots"', '"bonus":"packGrid"'));
+
+test('version 1 saves: home progress is unchanged', () => {
+  const homes = VERSION_1.filter(({ save: { run } }) => !run);
+  for (const { name, save: old } of homes) {
+    const { state, note } = loadOld(old);
+    assert.equal(note, null, name);
+    assert.deepEqual(state, { ...renamed(old), version: 2 }, name);
+  }
+  const all = homes.map(({ save: old }) => old);
+  assert.ok(all.some(({ loadout }) => loadout) && all.some(({ cells }) => cells.length) && all.some(({ again }) => again));
+  assert.ok(all.some(({ equipment }) => equipment.some(({ bonus }) => /Slots/.test(bonus))), 'a bonus is renamed in storage');
+  assert.ok(all.some(({ equipped }) => Object.values(equipped).some((inst) => /Slots/.test(inst?.bonus))), 'and on the runner');
+});
+
+test('version 1 saves in every run phase come home with everything found', () => {
+  const runs = VERSION_1.filter(({ save: { run } }) => run);
+  assert.deepEqual([...new Set(runs.map(({ save: { run } }) => run.phase))].sort(), ['eat', 'fight', 'open', 'refill', 'treat', 'walk']);
+  for (const { name, save: old, home } of runs) {
+    const { state, note } = loadOld(old);
+    assert.equal(note, null, name);
+    const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, ...rest } = state;
+    assert.deepEqual([run, version, at], [null, 2, LATER], name);
+    assert.deepEqual([items, cells], [home.items, home.cells], name);
+    assert.deepEqual(equipment, [...renamed(old).equipment, ...renamed(old).run.found.equipment], name);
+    assert.deepEqual(equipment.map(({ uid }) => uid), home.equipment, name);
+    assert.deepEqual([cash, coins], [old.cash + old.run.found.cash, old.coins + old.run.found.coins], name);
+    assert.deepEqual(Object.values(equipped).flatMap((inst) => inst?.loaded ?? []), home.worn, name);
+    assert.deepEqual(Object.values(equipped).map((inst) => inst?.uid), Object.values(old.equipped).map((inst) => inst?.uid), name);
+    assert.deepEqual([again, againOff], old.again ? [false, 'The game was updated, so your runner came home.'] : [false, old.againOff], name);
+
+    // Bleeding stops, as on any way home, but nothing has healed yet.
+    for (const [part, { hp }] of Object.entries(old.body.parts)) assert.equal(body.parts[part].hp, hp, name);
+    assert.ok(Object.values(body.parts).every(({ bleed }) => bleed === 0), name);
+    // No XP, streak or summary, and nothing else is touched.
+    for (const key of Object.keys(rest)) assert.deepEqual(rest[key], renamed(old)[key], `${name}: ${key}`);
+    assert.deepEqual(Object.keys(state).sort(), Object.keys(old).sort());
+    // It is a save like any other from now on.
+    assert.deepEqual(reloaded(state), state);
+  }
+  const some = (check) => assert.ok(runs.some(({ save: old }) => check(old.run, old)), String(check));
+  some((run) => run.pack.stacks.length >= run.pack.slots);
+  some((run) => run.found.equipment.some(({ loaded }) => loaded));
+  some((run) => run.brought.kit);
+  some((run, { equipped: { primary, sidearm } }) => run.fight?.kitFired && primary && !primary.kit && sidearm.kit);
+  some((run, { again }) => again);
+});
+
+test('time at home counts from when an ended version 1 run is loaded', () => {
+  const { save: old } = VERSION_1.find(({ save: { run } }) => run);
+  const { state } = loadOld(old, LATER);
+  const before = JSON.stringify(state.body);
+  advance(state, LATER, false);
+  assert.equal(JSON.stringify(state.body), before);
+  advance(state, LATER + 600_000, false);
+  assert.notEqual(JSON.stringify(state.body), before);
+});
+
+test('older version 1 saves load too', () => {
   const saves = JSON.parse(readFileSync(new URL('./oldSaves.json', import.meta.url), 'utf8'));
   assert.ok(saves.some(({ run }) => run) && saves.some(({ run, last }) => !run && last));
-  for (const old of saves) assert.equal(JSON.stringify(reloaded(old)), JSON.stringify(old));
+  for (const old of saves) {
+    const back = reloaded(old);
+    if (old.run) assert.deepEqual([back.run, back.xp, back.cash], [null, old.xp, old.cash + old.run.found.cash]);
+    else assert.deepEqual(back, { ...renamed(old), version: 2 });
+  }
+});
+
+test('a malformed version 1 run is bad, and is not half banked', () => {
+  const { save: old } = VERSION_1.find(({ name }) => name.startsWith('fight, firing the kit gun'));
+  const { run, equipped } = old;
+  const withRig = (...stacks) => ({ rig: { ...run.rig, stacks } });
+  for (const change of [
+    {}, { phase: 'dance' }, { phase: 'identify' }, { target: 9999 }, { fight: null }, { pack: { w: 4, h: 4, stacks: [] } }, { rig: { slots: 6 } },
+    { found: { cash: 1, coins: 0 } }, { found: { cash: '1', coins: 0, equipment: [] } }, { found: { cash: 1, coins: 0, equipment: [null] } },
+    { brought: { pack: [], rig: [], kit: { water: '1' } } }, { kitLoad: {} }, { kitLoad: { size: 18, rounds: null } }, { tally: {} },
+    withRig({ id: 'bandage' }), withRig({ id: 'bandage', n: '3' }), withRig({ id: 'bandage', n: -3 }), withRig(null),
+    withRig({ id: 'm_pistol', n: 1 }), withRig({ id: 'm_pistol', n: 2, rounds: [3] }), withRig({ id: 'cell', n: 1, rounds: [null] }),
+  ]) {
+    const next = Object.keys(change).length ? { ...run, ...change } : {};
+    assert.equal(loadOld({ ...old, run: next }).note, 'bad', JSON.stringify(change));
+  }
+  const withGun = (loaded) => ({ ...old, equipped: { ...equipped, sidearm: { ...equipped.sidearm, loaded } } });
+  for (const loaded of [null, {}, { size: 18, rounds: '4' }]) assert.equal(loadOld(withGun(loaded)).note, 'bad');
+  assert.equal(loadOld({ ...old, cash: '5' }).note, 'bad');
+});
+
+test('unknown items and equipment in a version 1 run are left out of what comes home', () => {
+  for (const { name, save: old, home } of VERSION_1.filter(({ save: { run } }) => run)) {
+    const dirty = structuredClone(old);
+    dirty.items[UNKNOWN] = 1;
+    dirty.run.pack.stacks.unshift({ id: UNKNOWN, n: 1 });
+    dirty.run.rig.stacks.push({ id: UNKNOWN, n: 1, rounds: [3] });
+    dirty.run.found.equipment.unshift({ uid: 99, id: UNKNOWN, rarity: 0, perks: [], bonus: null, kit: false });
+    dirty.run.brought.kit = { ...dirty.run.brought.kit, [UNKNOWN]: 1 };
+    const { state } = loadOld(dirty);
+    assert.deepEqual([state.items, state.equipment.map(({ uid }) => uid)], [home.items, home.equipment], name);
+  }
 });
 
 test('a save from a newer version is kept, not overwritten', () => {
@@ -323,8 +430,9 @@ test('migrations upgrade an old save one version at a time', () => {
 });
 
 test('a migration that fails leaves a bad save', () => {
-  const store = memory({ [KEY]: saved() });
+  const old = saved({ version: 1 });
+  const store = memory({ [KEY]: old });
   const { note } = load(store, NOW, [() => { throw new Error('broken'); }]);
   assert.equal(note, 'bad');
-  assert.equal(store.data.get(BAD), saved());
+  assert.equal(store.data.get(BAD), old);
 });

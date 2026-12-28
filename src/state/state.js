@@ -3,6 +3,7 @@
 import B from '../data/balance.js';
 import { newBody } from '../sim/body.js';
 import { makeGear, makeGun } from '../sim/equipment.js';
+import { bagWith } from '../sim/grid.js';
 
 const noEquipment = () => ({
   primary: null, sidearm: null, helmet: null, armor: null, rig: null, backpack: null, boots: null, tool: null,
@@ -18,15 +19,18 @@ export function kitEquipment(state) {
 
 const stacks = (counts) => Object.entries(counts).map(([id, n]) => ({ id, n }));
 
-/** The kit's supplies, ready for beginRun. `kit` marks what is taken back if it returns unused. */
+/**
+ * The kit's supplies, ready for beginRun, with places that fit any backpack and rig, or none. `kit` marks
+ * what is taken back if it returns unused.
+ */
 export function kitSupplies() {
   const { rig, pack } = B.kit;
-  return { rig: stacks(rig), pack: stacks(pack), kit: { ...rig, ...pack } };
+  return { rig: bagWith(B.grid.rig, stacks(rig)).stacks, pack: bagWith(B.grid.pack, stacks(pack)).stacks, kit: { ...rig, ...pack } };
 }
 
 export function newState(seed, now) {
   const state = {
-    version: 1,
+    version: 2,
     uid: 1,
     rng: seed >>> 0,
     at: now,

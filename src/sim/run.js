@@ -9,10 +9,11 @@ import { CONTAINERS, MAPS } from '../data/maps.js';
 import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
-import { finishRun } from './finish.js';
+import { countKitRounds, finishRun } from './finish.js';
+import { areaOf, bagWith, isFull } from './grid.js';
 import * as text from './nowText.js';
-import { addToPack, takeFromPack } from './pack.js';
-import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, RIG_TYPES, useMed } from './rig.js';
+import { addToPack, packItems, takeFromPack } from './pack.js';
+import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { gainXp, levelOf } from './xp.js';
@@ -29,7 +30,10 @@ const areasOf = (run) => MAPS[run.map].areas;
 const spot = ({ x, y }) => [x, y];
 const targetContainer = (run) => run.containers.find(({ id }) => id === run.target);
 
-/** Starts a run with the equipped gear. Does nothing if one is active. `supplies` is { pack, rig, kit? }. */
+/**
+ * Starts a run with the equipped gear. Does nothing if one is active. `supplies` is { pack, rig, kit? }, lists
+ * of stacks that have to fit.
+ */
 export function beginRun(state, mapId, supplies) {
   if (!state.run) setOut(state, mapId, supplies, buildWorld);
 }
@@ -50,9 +54,9 @@ function setOut(state, mapId, supplies, build) {
     skipped: {}, // area index: 'level' or 'danger'
     leaving: null, // the reason to head out
     leftFrom: null, // where the way out starts
-    pack: { slots: stats.packSlots, stacks: pack },
-    rig: { slots: stats.rigSlots, stacks: rig },
-    found: { cash: 0, coins: 0, equipment: [] },
+    pack: bagWith(stats.packGrid, pack), // with the guns and gear found
+    rig: { ...bagWith(stats.rigGrid, rig), held: [] },
+    found: { cash: 0, coins: 0 },
     brought,
     startXp: state.xp,
     // What the kit gun set off with. The rounds it has `fired` are added after each fight.
@@ -222,7 +226,7 @@ function fight(state, events) {
   if (deathCause(body)) return end(state, 'dead', events);
   if (!run.fight.over) return;
   const downed = run.fight.downed.map((kind) => ({ kind }));
-  if (run.fight.kitFired) run.kitLoad.fired = (run.kitLoad.fired ?? 0) + run.fight.kitFired;
+  countKitRounds(run);
   group.done = true;
   run.fight = null;
   const looted = { type: 'looted', group: group.id };
@@ -258,7 +262,7 @@ function decide(state, events) {
 
 function startTreatment({ run, body }) {
   const meds = {};
-  for (const { id, n } of run.rig.stacks) if (ITEMS[id].type === 'med') meds[id] = (meds[id] ?? 0) + n;
+  for (const { id, n } of rigStacks(run.rig)) if (ITEMS[id].type === 'med') meds[id] = (meds[id] ?? 0) + n;
   const treatment = nextTreatment(body, meds);
   if (!treatment) return false;
   const { med, part, time } = treatment;
@@ -291,10 +295,10 @@ function finishRefill(state) {
   else while (loadShell(rig, gun));
 }
 
-const refillsFor = (run, meter) => run.pack.stacks.map(({ id }) => ITEMS[id]).filter((item) => item[meter]);
+const refillsFor = (run, meter) => packItems(run.pack).map(({ id }) => ITEMS[id]).filter((item) => item[meter]);
 
 function startMeal(state) {
-  const id = nextMeal(state.body, state.run.pack.stacks.map((stack) => stack.id));
+  const id = nextMeal(state.body, packItems(state.run.pack).map((stack) => stack.id));
   if (!id) return false;
   startPhase(state.run, 'eat', text.eatingText(id), RULES.eat, { id });
   return true;
@@ -396,36 +400,45 @@ function award(state, n, events) {
   if (level) events.push({ type: 'level', level });
 }
 
-/** Takes what was found. Returns it for the screen, with how many of each item were `kept`. */
+/** Takes what was found. Returns it for the screen, with how many of each were `kept`. */
 function collect(state, found, events) {
   const { run } = state;
   const items = found.items.map(({ id, n, rounds }) => {
     const kept = RIG_TYPES.includes(ITEMS[id].type)
       ? addToRig(run.rig, id, n, carriedGuns(state), rounds)
-      : packLoot(state, id, n, events);
+      : packLoot(state, { id, n }, events);
     return { id, n, kept };
   });
   run.found.cash += found.cash;
   run.found.coins += found.coins;
-  run.found.equipment.push(...found.equipment);
-  const equipment = found.equipment.map(({ uid, id, rarity }) => ({ uid, id, rarity }));
+  const equipment = found.equipment.map((inst) => {
+    const { uid, id, rarity } = inst;
+    return { uid, id, rarity, kept: packFind(state, { id, n: 1, inst }, events) };
+  });
   return { items, equipment, cash: found.cash, coins: found.coins };
 }
 
-/** Puts loot in the pack, swapping up if it is full. Returns how many were kept. */
-function packLoot(state, id, n, events) {
-  const { run, orders, seen } = state;
-  const { rarity } = ITEMS[id];
-  const guard = { keep: orders.keep, loadoutIds: run.brought.pack.map((stack) => stack.id) };
-  let count = 0;
-  for (let i = 0; i < n; i++) {
-    const { kept, full, dropped } = addToPack(run.pack, id, guard);
-    if (dropped) events.push({ type: 'dropped', id: dropped.id, n: dropped.n, kept: id });
-    if (full) leave(run, 'pack', events);
-    if (!kept) continue;
-    count += 1;
-    award(state, XP.item[rarity] * (seen[id] ? 1 : 1 + XP.firstFind), events);
-    seen[id] = true;
+/**
+ * Puts a stack in the pack, dropping less rare things for it if need be, and heads out once the pack is
+ * full. Returns how many were kept.
+ */
+function packFind({ run, orders }, find, events) {
+  const guard = { keep: orders.keep, loadoutIds: run.brought.pack.map(({ id }) => id) };
+  const { kept, left, dropped } = addToPack(run.pack, find, guard);
+  for (const { id, n, inst } of dropped) events.push({ type: 'dropped', id, n, ...(inst && { inst }), kept: find.id });
+  const isSmall = areaOf(find.id) <= 2;
+  // Large things can fail to fit a pack with plenty of room for others.
+  if (isFull(run.pack) || (isSmall && (left || dropped.length))) leave(run, 'pack', events);
+  return kept;
+}
+
+/** Packs loot, which gives XP. Returns how many were kept. */
+function packLoot(state, find, events) {
+  const { id } = find;
+  const kept = packFind(state, find, events);
+  for (let i = 0; i < kept; i++) {
+    award(state, XP.item[ITEMS[id].rarity] * (state.seen[id] ? 1 : 1 + XP.firstFind), events);
+    state.seen[id] = true;
   }
-  return count;
+  return kept;
 }

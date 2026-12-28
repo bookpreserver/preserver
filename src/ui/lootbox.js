@@ -3,7 +3,7 @@
 
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/maps.js';
-import { label, rarityName } from '../sim/equipment.js';
+import { definition, label, rarityName } from '../sim/equipment.js';
 import { el, svg } from './dom.js';
 import { money, number } from './format.js';
 import { icon } from './icons.js';
@@ -23,7 +23,7 @@ function findsOf({ items, equipment, cash, coins }) {
   const loot = items.map(({ id, n, kept }) => ({
     art: icon(ITEMS[id].icon), name: ITEMS[id].name + times(kept || n), rarity: ITEMS[id].rarity, kept: kept > 0, left: n - kept,
   }));
-  const gear = equipment.map((inst) => ({ art: equipmentArt(inst.id), name: label(inst), rarity: inst.rarity, named: true, kept: true }));
+  const gear = equipment.map((inst) => ({ art: equipmentArt(inst.id), name: label(inst), rarity: inst.rarity, named: true, kept: inst.kept > 0, left: 1 - inst.kept }));
   const funds = [
     cash && { art: icon('coin'), name: `${money(cash)} cash`, kept: true },
     coins && { art: icon('ghost'), name: `${number(coins)} ghost coin${coins > 1 ? 's' : ''}`, kept: true },
@@ -45,10 +45,10 @@ function nameOf({ name, rarity, named, kept, left }, tag, isTagged = false) {
 /** What was given up for each find: "Swapped Canned beans and Wire ×3 for Vinyl record, Fuel can for Bronze bust". */
 function swapText(dropped) {
   const swaps = new Map(); // names of what was dropped, by what was kept
-  for (const { id, n, kept } of dropped) swaps.set(kept, [...(swaps.get(kept) ?? []), ITEMS[id].name + times(n)]);
+  for (const { id, n, inst, kept } of dropped) swaps.set(kept, [...(swaps.get(kept) ?? []), inst ? label(inst) : ITEMS[id].name + times(n)]);
   const each = [...swaps].map(([kept, names]) => {
     const last = names.pop();
-    return `${names.length ? `${names.join(', ')} and ` : ''}${last} for ${ITEMS[kept].name}`;
+    return `${names.length ? `${names.join(', ')} and ` : ''}${last} for ${(ITEMS[kept] ?? definition(kept)).name}`;
   });
   return `Swapped ${each.join(', ')}`;
 }

@@ -13,13 +13,14 @@ export default {
     mult: [1, 1, 1.08, 1.16], // gun damage and gear block
     perks: [0, 0, 1, 2],
     price: [1, 1.6, 3, 6],
-    bonus: 0.08, // how much a bonus improves its one stat
+    bonus: 0.08, // how much a bonus improves its one stat; a rig or backpack gains rows instead
+    bonusRows: 1,
   },
   // Share of the price paid when selling items and equipment. Loot sells for its full value.
   sell: 0.5,
   confirmSale: 2, // items this rare or rarer ask before they are sold
-  // Slots before any gear.
-  slots: { pack: 6, rig: 6 },
+  // Squares without a backpack or rig, as [width, height]. GEAR has the rest.
+  grid: { pack: [4, 2], rig: [4, 2] },
   packSteps: 10000, // the most squares tried when rearranging a bag; up to 6x6 never needs 700
   perk: {
     fast: 0.75, // reload time multiplier

@@ -149,8 +149,8 @@ test('each gear piece changes the stats its row says', () => {
   const expected = {
     helmet1: 'block', helmet2: 'acc block', helmet3: 'block searchAll',
     armor1: 'block', armor2: 'block', armor3: 'block walk',
-    rig1: 'rigSlots', rig2: 'rigSlots', rig3: 'reload rigSlots',
-    backpack1: 'packSlots', backpack2: 'packSlots', backpack3: 'packSlots walk',
+    rig1: 'rigGrid', rig2: 'rigGrid', rig3: 'reload rigGrid',
+    backpack1: 'packGrid', backpack2: 'packGrid', backpack3: 'packGrid walk',
     boots1: 'walk', boots2: 'fractureLeg', boots3: 'noSlow walk',
     tool1: 'search', tool2: 'search', tool3: 'search',
   };

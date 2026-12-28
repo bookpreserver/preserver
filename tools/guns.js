@@ -59,7 +59,7 @@ function fightCost(src, gunId, stats, kinds) {
   const { ammo, slot } = GUNS[gunId];
   const gun = makeGun(src, src, gunId, 0);
   const guns = { primary: null, sidearm: null, [slot]: gun };
-  const rig = { slots: SPARES, stacks: [] };
+  const rig = { w: SPARES, h: 2, stacks: [], held: [] };
   const spare = { shell: 'r_shell', cell: 'cell' }[ammo] ?? `m_${ammo}`;
   addToRig(rig, spare, SPARES * ITEMS[spare].stack, [gun]);
   const before = countRounds(rig, [gun])[ammo];

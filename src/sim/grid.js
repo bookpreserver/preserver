@@ -172,7 +172,8 @@ const rearrange = ({ w, h, stacks }, shapes) => arrange(w, h, [...stacks.map(({ 
 
 /**
  * Puts a stack in the first free spot, upright before turned, top row first. If there is none, the whole bag
- * is rearranged to make one. Returns false, with nothing changed, if it cannot fit.
+ * is rearranged to make one. Returns false, with nothing changed, if it cannot fit. Every stack that is in
+ * the bag already must have its spot.
  */
 export function place(bag, stack) {
   const shapes = [shapeOf(stack.id)];
@@ -192,3 +193,48 @@ export const canPlace = (bag, ids) => hasRoom(bag, ids.map(shapeOf));
 
 /** Whether no 1x2 space is left in either direction, even after rearranging. */
 export const isFull = (bag) => !hasRoom(bag, [[1, 2]]);
+
+/** A bag of this size with these stacks put in, in this order. They have to fit. */
+export function bagWith([w, h], stacks) {
+  const bag = { w, h, stacks: [] };
+  for (const stack of stacks) if (!place(bag, stack)) throw new Error(`No room for ${stack.id}`);
+  return bag;
+}
+
+/** Every way to take `count` things out of groups of these sizes, as how many to take from each. */
+function waysToTake([size, ...sizes], count) {
+  if (size === undefined) return count ? [] : [[]];
+  return Array.from({ length: Math.min(size, count) + 1 }, (_, n) => n)
+    .flatMap((n) => waysToTake(sizes, count - n).map((rest) => [n, ...rest]));
+}
+
+/**
+ * What to take out so that a new item fits: as few stacks as possible, then those with the lowest highest
+ * `rank`, then with the lowest total `value`. Candidates are { stack, rank, value }. Null if nothing helps.
+ */
+export function leastToDrop(bag, id, candidates) {
+  const fitsWithout = (out) => canPlace({ ...bag, stacks: bag.stacks.filter((stack) => !out.has(stack)) }, [id]);
+  if (!candidates.length || !fitsWithout(new Set(candidates.map(({ stack }) => stack)))) return null;
+
+  // Whether it fits depends only on how many of each size go, so of each size the cheapest go first.
+  const cheapestFirst = [...candidates].sort((a, b) => a.value - b.value);
+  const sizeOf = ({ stack }) => kindOf(shapeOf(stack.id));
+  const bySize = [...new Set(cheapestFirst.map(sizeOf))].map((size) => cheapestFirst.filter((each) => sizeOf(each) === size));
+  const ranks = [...new Set(candidates.map(({ rank }) => rank))].sort((a, b) => a - b);
+  const needed = areaOf(id) - freeSquares(bag);
+  const failed = new Set();
+  for (let count = 1; ; count++) {
+    for (const highest of ranks) {
+      const sizes = bySize.map((list) => list.filter(({ rank }) => rank <= highest));
+      const ways = waysToTake(sizes.map((list) => list.length), count).filter((way) => !failed.has(String(way))).map((way) => {
+        const out = sizes.flatMap((list, i) => list.slice(0, way[i]));
+        const sum = (of) => out.reduce((total, each) => total + of(each), 0);
+        return { way, out: out.map(({ stack }) => stack), value: sum(({ value }) => value), area: sum(({ stack }) => areaOf(stack.id)) };
+      });
+      for (const { way, out, area } of ways.sort((a, b) => a.value - b.value)) {
+        if (area >= needed && fitsWithout(new Set(out))) return out;
+        failed.add(String(way));
+      }
+    }
+  }
+}

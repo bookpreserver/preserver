@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { startFight, stepFight } from '../../src/sim/fight.js';
 import { newBody } from '../../src/sim/body.js';
 import { runnerStats } from '../../src/sim/equipment.js';
+import { place } from '../../src/sim/grid.js';
 import { countRounds } from '../../src/sim/rig.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GUARDS } from '../../src/data/guards.js';
@@ -19,12 +20,18 @@ const gunOf = (id, rounds, perks = [], size = GUNS[id].tube ?? 30) => (
 const guard = (kind, hp = GUARDS[kind].hp) => ({ kind, hp });
 const groupOf = (...guards) => ({ id: 7, area: 0, x: 0, y: 0, guards, done: false });
 
+function rigWith(stacks) {
+  const rig = { w: 6, h: 6, stacks: [], held: [] };
+  for (const stack of stacks) assert.ok(place(rig, stack));
+  return rig;
+}
+
 /** A fight with an unhurt runner nobody can hurt, unless told otherwise. */
 function setUp({ guards, primary = null, sidearm = null, stacks = [], seed = 1, body = newBody(), stats = UNTOUCHABLE }) {
   const group = groupOf(...guards);
   return {
     group,
-    ctx: { rng: { rng: seed }, fight: startFight(group), group, body, guns: { primary, sidearm }, rig: { slots: 9, stacks }, stats },
+    ctx: { rng: { rng: seed }, fight: startFight(group), group, body, guns: { primary, sidearm }, rig: rigWith(stacks), stats },
   };
 }
 
@@ -134,7 +141,7 @@ test('the runner switches to a sidearm that first needs a reload', () => {
 test('the runner keeps a working sidearm even if the primary could be reloaded', () => {
   const { ctx } = setUp({ guards: [guard('riot', TANK)], primary: gunOf('arifle', 0), sidearm: gunOf('pistol', 99) });
   play(ctx, (seen) => byRunner(seen).length);
-  ctx.rig.stacks.push(mags('m_light', 30));
+  assert.ok(place(ctx.rig, mags('m_light', 30)));
   const events = play(ctx, (seen) => byRunner(seen).length === 5);
   assert.deepEqual(runnerActions(events), Array(5).fill('shot'));
   assert.equal(ctx.fight.runner.active, 'sidearm');

@@ -13,7 +13,7 @@ export const AREAS = MAPS[MAP].areas;
 
 const MID_GEAR = ['helmet1', 'armor1', 'rig1', 'backpack1', 'boots1'];
 const MID_AMMO = { m_light: 3, r_light: 60, m_pistol: 1 }; // magazines are packed full
-const MID_MEDS = { medkit: 2, bandage: 3, tourniquet: 1, splint: 1 };
+const MID_MEDS = { medkit: 2, bandage: 3, tourniquet: 1 }; // with the ammo, 11 of a small rig's 12 squares
 const MID_PACK = { water: 2, beans: 2 };
 
 /** Runs to measure. Without `gear`, the runner has the free kit. */

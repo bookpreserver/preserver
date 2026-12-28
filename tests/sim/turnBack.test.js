@@ -194,7 +194,8 @@ function anyone(src) {
   if (chance(src, 0.4)) {
     const owned = (...types) => Object.keys(state.items).filter((id) => types.includes(ITEMS[id].type) && chance(src, 0.6)).slice(0, 3);
     const asList = (ids) => ids.map((id) => ({ id, n: int(src, 1, 3) }));
-    assert.ok(saveLoadout(state, asList(owned('ammo', 'mag', 'med')), asList(owned('food', 'drink'))).ok);
+    const [rig, pack] = [asList(owned('ammo', 'mag', 'med')), asList(owned('food', 'drink'))];
+    while (!saveLoadout(state, rig, pack).ok) (rig.length ? rig : pack).pop(); // until it fits
   }
   return state;
 }
