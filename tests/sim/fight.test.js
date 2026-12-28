@@ -430,3 +430,12 @@ test('a fight saved and reloaded at any tick ends identically', () => {
     assert.deepEqual(seen, events.map(({ t, ...event }) => event));
   }
 });
+
+test('a fight with no living guards is won at once, without a shot', () => {
+  for (const guards of [[], [guard('drone', 0), guard('medic', 0)]]) {
+    const { ctx } = setUp({ guards, primary: gunOf('smg', 18) });
+    assert.deepEqual(stepFight(ctx, DT), []);
+    assert.equal(ctx.fight.over, 'won');
+    assert.equal(ctx.guns.primary.loaded.rounds, 18);
+  }
+});

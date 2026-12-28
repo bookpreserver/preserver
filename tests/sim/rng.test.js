@@ -54,3 +54,9 @@ test('weighted never picks a zero weight', () => {
   const o = { rng: 1 };
   for (let i = 0; i < 1000; i++) assert.equal(weighted(o, { a: 0, b: 1, c: 0 }), 'b');
 });
+
+test('pick and weighted throw when there is nothing to choose from', () => {
+  const o = { rng: 1 };
+  assert.throws(() => pick(o, []), /Nothing to pick from/);
+  for (const weights of [{}, { a: 0 }, { a: 0, b: -1 }]) assert.throws(() => weighted(o, weights), /No positive weight/);
+});

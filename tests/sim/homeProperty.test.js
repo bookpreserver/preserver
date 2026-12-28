@@ -18,6 +18,7 @@ const CAREERS = 10;
 const SUPPLIES = Object.keys(ITEMS).filter((id) => ['ammo', 'mag', 'med'].includes(ITEMS[id].type));
 const MEALS = Object.keys(ITEMS).filter((id) => ['food', 'drink'].includes(ITEMS[id].type));
 
+const pickAny = (src, list) => (list.length ? pick(src, list) : undefined);
 const wornGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
 
 /** Every magazine, cell and round there is. Cells count whatever their charge. Kit guns count only if asked. */
@@ -77,9 +78,9 @@ const ACTIONS = {
     return [sellItem(state, id, n), ['ammo', 'mag'].includes(ITEMS[id].type) ? { [id]: -n } : {}];
   },
   sellEquipment: (state, src) => [sellEquipment(state, int(src, 1, state.uid))],
-  equip: (state, src) => [equip(state, pick(src, state.equipment)?.uid)],
+  equip: (state, src) => [equip(state, pickAny(src, state.equipment)?.uid)],
   unequip: (state, src) => [unequip(state, pick(src, Object.keys(state.equipped)))],
-  use: (state, src) => [use(state, pick(src, Object.keys(state.items)))],
+  use: (state, src) => [use(state, pickAny(src, Object.keys(state.items)))],
   setKeep: (state, src) => [setKeep(state, 'id', pick(src, MEALS), chance(src, 0.5))],
   setLeaveAt: (state, src) => [setLeaveAt(state, int(src, -10, 100))],
   setAgain: (state, src) => [setAgain(state, chance(src, 0.5))],

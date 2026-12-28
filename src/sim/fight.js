@@ -41,6 +41,10 @@ export function stepFight(ctx, dt) {
   const { fight, group } = ctx;
   const events = [];
   if (fight.over) return events;
+  if (!livingGuards(group.guards).length) {
+    fight.over = 'won';
+    return events;
+  }
   fight.timers ??= rollTimers(ctx);
   const end = Math.min(fight.t + dt, RULES.limit);
 

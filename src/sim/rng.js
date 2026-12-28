@@ -19,17 +19,20 @@ export function chance(o, p) {
   return next(o) < p;
 }
 
+/** One of the array, which must not be empty. */
 export function pick(o, array) {
+  if (!array.length) throw new RangeError('Nothing to pick from');
   return array[int(o, 0, array.length - 1)];
 }
 
-/** A key of weights, chosen in proportion to its weight. */
+/** A key of weights, chosen in proportion to its weight. At least one must be above 0. */
 export function weighted(o, weights) {
   const entries = Object.entries(weights).filter(([, w]) => w > 0);
+  if (!entries.length) throw new RangeError('No positive weight to choose by');
   let roll = next(o) * entries.reduce((sum, [, w]) => sum + w, 0);
   for (const [key, w] of entries) {
     roll -= w;
     if (roll < 0) return key;
   }
-  return entries.at(-1)?.[0]; // only reached through floating-point rounding
+  return entries.at(-1)[0]; // only reached through floating-point rounding
 }
