@@ -20,10 +20,10 @@ Not here yet: crates, blueprints, Legendary and Mythic guns and gear, attachment
 
 ### Fixed in the last check
 
-- The Run again button moved up and down during a run when the runner was hurt, found something or headed out, so a tap could miss it. It now has its own place above the backpack, under panels that keep their height.
+- The Run again button moved up and down during a run when the runner was hurt, found something or headed out, so a tap could miss it. On phones it is now in a bar of its own above the tabs, and on wide screens at the top of the right column, where nothing that changes during a run can move it. The line above the map also stays on one line, so the map no longer shifts.
 - A runner who found every open area too dangerous came home saying "nothing left to open". The Now line and the summary now give the real reason, and Go warns when that is certain from the start.
 - Your own rounds in a free pistol that was refilled during a run disappeared with it. They now go back to storage.
-- A damaged save could load and break the game later. It is now kept aside and a new game starts, like any other save that cannot be read.
+- A save with a damaged run or body could load and break the game later. It is now kept aside and a new game starts, like any other save that cannot be read.
 - An area whose level you reached by reading at home during a run said "Unlocked", though the runner only goes there from the next run on. It now says so.
 - Area names on the map are drawn over guards and containers, not under them.
 
@@ -38,7 +38,7 @@ These are the lines of section 12, "Done when", of [the design](docs/superpowers
 | Level 1, free kit: 80 to 90% get out alive | 85.8% of 5,000 runs |
 | Level 4, shop gear and full supplies: 75 to 85% | 79.5% of 5,000 runs |
 | The same runner with no meds: at least 15 points lower | 54.1%, which is 25.4 points lower |
-| One magazine and no spare rounds: earns clearly less and heads out early | $30 a run instead of $504, home after 1.0 minute instead of 6.0. 73.3% leave because of ammo. This runner has the rifle only, without the spare pistol |
+| One magazine and no spare rounds: earns clearly less and heads out early | $57 a run instead of $504, over after 1.1 minutes instead of 6.0. 94.7% leave because of ammo. Same guns and gear, with only the magazine in each gun |
 | Ammo is the reason to leave in 5 to 20% of runs | 12.9% |
 | Every gun is the best choice somewhere realistic, counting ammo cost | All 16, over 5,000 fights per gun and situation, counting only areas open at that level. Narrowest: the SMG and the assault rifle win in 1 case each, the machine pistol in 2 |
 | A typical run lasts 4 to 10 minutes | 4.8 minutes with the free kit, 6.0 at level 4, 5.4 to 7.8 on average at every level of a career |
@@ -53,7 +53,7 @@ These are the lines of section 12, "Done when", of [the design](docs/superpowers
 | Rounds are never created or lost | `rig.test.js`: `rounds are conserved`. `homeProperty.test.js`: `random careers never create or lose magazines or rounds...`. For saving: `run.test.js`: `saving and reloading every 50 ticks gives the same result as never saving` |
 | Every injury, its treatment and the order | `body.test.js`: `each injury is fixed only by its own med`, `treatment order`, `penalties for zeroed and broken limbs, and pain` |
 | Each reason to head out triggers | `run.test.js`: `each reason to leave triggers: pack, hurt, ammo, supplies, clear` |
-| Nothing the player does mid-run changes the outcome | `homeProperty.test.js`: `nothing the player does during a run changes how it goes or what it brings home`. 24 runs are played twice, once with constant buying, selling, reading and switching of Run again, and compared at every step |
+| Nothing the player does mid-run changes the outcome | `homeProperty.test.js`: `nothing the player does during a run changes how it goes or what it brings home`. 24 runs are played twice, once with constant buying, selling, reading and switching of Run again, and compared at every step. What is in storage afterwards is compared too |
 | Death removes exactly what section 8 says | `run.test.js`: `death removes the pack, rig, found cash and coins and all equipped items, and nothing else`, `death leaves every part at half HP with no injuries and resets the streak` |
 | Closing and reopening gives the same result as never closing | `clock.test.js`: `closing and reopening mid-run gives the same result as never closing` |
 
@@ -63,7 +63,7 @@ These are the lines of section 12, "Done when", of [the design](docs/superpowers
 |---|---|
 | Go, then with no input loot, fight, reload and extract. Then sell, buy, equip and go again | `loop.test.js`: `go, loot, extract, sell, buy, equip, go again`, from a new game |
 | Die, see why, take the free kit and go again | `loop.test.js`: `die, read why, take the kit, go again`, from a new game |
-| No scroll jumps or lost taps while a run updates | `run.test.js`: `nothing jumps while a run updates, on any tab`, `no tap is lost while a run updates`, `wounds, finds and the reason to leave do not move the run again button` |
+| No scroll jumps or lost taps while a run updates | `run.test.js`: `nothing jumps while a run updates, on any tab`, `no tap is lost while a run updates`, `nothing on the run screen can move run again or lose a tap on it`, which puts the longest content on the screen during a press, at 320, 360, 375 and 1280 pixels wide and on a phone held sideways |
 
 **Checked by you**
 
@@ -78,8 +78,8 @@ Target                                Wanted                Measured
 kit survival                          80.0% to 90.0%        85.8%        pass
 mid survival                          75.0% to 85.0%        79.5%        pass
 mid survival lost without meds        at least 15 points    25.4 points  pass
-value with one magazine               under $378            $30          pass
-minutes with one magazine             under 6.0 min         1.0 min      pass
+value with one magazine               under $378            $57          pass
+minutes with one magazine             under 6.0 min         1.1 min      pass
 mid runs ended by low ammo            5.0% to 20.0%         12.9%        pass
 kit run length                        4.0 min to 10.0 min   4.8 min      pass
 mid run length                        4.0 min to 10.0 min   6.0 min      pass
@@ -95,9 +95,9 @@ Depot opened, levels 7-10             at least 25%          35.4%        pass
 Ministry opened, levels 13-16         at least 25%          39.0%        pass
 guns that are the cheapest somewhere  all 16                16           pass
 
-Scenario   Survival  Mean     Median   Fight   Kills  XP   Value  Coins
-kit        85.8%     4.8 min  4.7 min  4.5 s   4.8    239  $222   0.00
-mid        79.5%     6.0 min  6.0 min  5.5 s   9.9    764  $504   0.55
-midNoMeds  54.1%     3.6 min  3.6 min  5.4 s   7.0    503  $226   0.25
-midOneMag  67.6%     1.0 min  0.9 min  17.5 s  1.8    88   $30    0.07
+Scenario   Survival  Mean     Median   Fight  Kills  XP   Value  Coins
+kit        85.8%     4.8 min  4.7 min  4.5 s  4.8    239  $222   0.00
+mid        79.5%     6.0 min  6.0 min  5.5 s  9.9    764  $504   0.55
+midNoMeds  54.1%     3.6 min  3.6 min  5.4 s  7.0    503  $226   0.25
+midOneMag  89.0%     1.1 min  0.9 min  7.0 s  2.5    134  $57    0.14
 ```
