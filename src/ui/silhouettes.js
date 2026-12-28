@@ -44,8 +44,8 @@ const GEAR = {
   tool3: 'M3 14h8v7H3zM11 15.5l3-1.5V9M14 14a5.5 5.5 0 1 0-3-5M14.5 3.5v11M9 9h11M5 17h4',
 };
 
-export const gunArt = (id) => svg('0 0 64 24', `<path fill-rule="evenodd" d="${GUNS[id]}"/>`, 'gun-art');
-export const gearArt = (id) => svg('0 0 24 24', `<path d="${GEAR[id]}"/>`, 'icon');
+const gunArt = (id) => svg('0 0 64 24', `<path fill-rule="evenodd" d="${GUNS[id]}"/>`, 'gun-art');
+const gearArt = (id) => svg('0 0 24 24', `<path d="${GEAR[id]}"/>`, 'icon');
 export const equipmentArt = (id) => (GUNS[id] ? gunArt(id) : gearArt(id));
 
 // The runner from the front, on a 120 by 224 grid, so their right arm is on the left.

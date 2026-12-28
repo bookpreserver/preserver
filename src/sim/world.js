@@ -7,7 +7,7 @@ import { GUNS } from '../data/guns.js';
 import { GEAR } from '../data/gear.js';
 import { ITEMS } from '../data/items.js';
 import { chance, int, next, pick, weighted } from './rng.js';
-import { gunStats, makeGear, makeGun, runnerStats } from './equipment.js';
+import { carriedGuns, gunStats, makeGear, makeGun, runnerStats } from './equipment.js';
 import { canReload, reloadSize } from './rig.js';
 import { penalties } from './body.js';
 
@@ -65,8 +65,6 @@ export function buildWorld(src, mapId) {
 // --- Loot ---
 
 const nothing = () => ({ items: [], equipment: [], cash: 0, coins: 0 });
-
-const carriedGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
 
 const partLoad = (src, size, max) => int(src, Math.ceil(size * LOOT.minLoad), max);
 
@@ -238,7 +236,7 @@ function survivalTime(body, stats, guards) {
 export function danger(equipped, body, rig, group) {
   const stats = runnerStats(equipped);
   const guards = group.guards.filter(({ hp }) => hp > 0);
-  const guns = [equipped.primary, equipped.sidearm].filter((gun) => gun && hasRounds(rig, gun));
+  const guns = carriedGuns({ equipped }).filter((gun) => hasRounds(rig, gun));
   const options = guns.length ? guns : [null]; // null is bare hands
   const toKill = Math.min(...options.map((gun) => killTime(firepower(gun, body, stats), guards)));
   return clamp(DANGER.scale * toKill / survivalTime(body, stats, guards), DANGER.min, DANGER.max);
@@ -267,6 +265,3 @@ export function pathOffset([x, y], [ax, ay], [bx, by]) {
   const upright = { along: across + Math.abs(nearY - ay), off: Math.hypot(x - bx, y - nearY) };
   return upright.off < flat.off ? upright : flat;
 }
-
-/** Whether the point is within `radius` of the path. */
-export const nearPath = (point, from, to, radius) => pathOffset(point, from, to).off <= radius;

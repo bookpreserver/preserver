@@ -98,7 +98,7 @@ function hintFor({ body, run, equipped }, { cause, part }) {
     if (worst === 1 && !has('bandage')) return 'Bleeding, no bandage';
   }
 
-  const guns = [equipped.primary, equipped.sidearm].filter(Boolean);
+  const guns = carriedGuns({ equipped });
   const isDry = (gun) => countRounds(run.rig, [gun])[GUNS[gun.id].ammo] < GUNS[gun.id].use;
   if (guns.length && guns.every(isDry)) return `Ran out of ${AMMO_NAMES[GUNS[guns[0].id].ammo]}`;
 

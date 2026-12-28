@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWorld, danger, nearPath, pathLength, pathPoint, rollContainer, rollDrops } from '../../src/sim/world.js';
+import { buildWorld, danger, pathLength, pathPoint, rollContainer, rollDrops } from '../../src/sim/world.js';
 import { newBody } from '../../src/sim/body.js';
 import B from '../../src/data/balance.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
@@ -381,15 +381,4 @@ test('paths go across first, then down, and stop at the ends', () => {
   assert.deepEqual(pathPoint(from, to, -1), from);
   assert.equal(pathLength(from, from), 0);
   assert.deepEqual(pathPoint(from, from, 3), from);
-});
-
-test('nearPath measures to the L-shaped path, not the straight line', () => {
-  const from = [0, 0];
-  const to = [10, 10];
-  assert.ok(nearPath([5, 2], from, to, 2));
-  assert.ok(nearPath([12, 5], from, to, 2));
-  assert.ok(!nearPath([5, 5], from, to, 4));
-  assert.ok(!nearPath([0, 10], from, to, 9));
-  assert.ok(!nearPath([13, 10], from, to, 2));
-  assert.ok(nearPath([-1, 0], from, to, 1));
 });
