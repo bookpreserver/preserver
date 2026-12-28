@@ -145,6 +145,35 @@ aside{background:#000;border-left:1px solid var(--line);overflow-y:auto;padding:
 select{font:inherit;font-size:16px;min-height:44px;border-radius:0;background:var(--pan2);color:var(--ink);border:1px solid var(--line);padding:0 10px;max-width:100%}
 label.ck{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
 label.ck input{width:20px;height:20px;accent-color:var(--acc)}
+#lbx{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;width:min(94vw,440px);pointer-events:none}
+#lbx .lbw{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;padding:12px 14px;background:linear-gradient(90deg,color-mix(in srgb,var(--bc) 16%,#0b0d0e),#0b0d0e 70%);border:1px solid var(--bc);box-shadow:0 0 0 1px #000,0 10px 30px #000a,0 0 24px color-mix(in srgb,var(--bc) 35%,transparent);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+#lbx.go .lbw{animation:lbin .25s ease-out both,lbout .35s ease-in calc(var(--end,3s)) forwards}
+.lbb{position:relative;width:76px;height:76px;display:grid;place-items:center}
+.lbsv{width:64px;height:64px;fill:#121517;stroke:var(--cc);stroke-width:2.2;stroke-linejoin:round;overflow:visible;position:relative;z-index:1}
+#lbx.go .lbsv{animation:lbshake .6s ease-in both}
+.lbsv .lid{transform-box:fill-box;transform-origin:0% 100%}
+#lbx.go .lid{animation:lblid .45s cubic-bezier(.2,1.6,.4,1) .6s both}
+.lbr{position:absolute;inset:-14px;border-radius:50%;background:radial-gradient(circle,var(--bc) 0,color-mix(in srgb,var(--bc) 40%,transparent) 30%,transparent 65%);opacity:0}
+#lbx.go .lbr{animation:lbray 1.4s ease-out .6s both}
+.lbh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px;color:var(--dim)}.lbh b{font-size:15px;text-transform:uppercase;letter-spacing:.04em}
+.lbh em{font-style:normal;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:var(--bc);margin-left:auto;opacity:0}#lbx.go .lbh em{animation:lbpop .4s cubic-bezier(.2,1.6,.4,1) var(--d) both}
+.lbis{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.lbi{width:76px;min-height:74px;display:grid;justify-items:center;align-content:start;gap:3px;padding:6px 4px;background:#101213;border:1px solid var(--c);border-bottom-width:3px;text-align:center;opacity:0;pointer-events:auto}
+.lbi svg{width:26px;height:26px;color:var(--c)}.lbi b{font-size:11px;line-height:1.15;font-weight:600;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.lbi span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
+.lbi{position:relative}.lbi .nw{position:absolute;top:-7px;right:-5px;font-style:normal;font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;background:var(--acc);color:#000;padding:1px 4px}
+.lbi.r3,.lbi.r4{box-shadow:0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
+#lbx.go .lbi{animation:lbflip .45s cubic-bezier(.2,1.4,.4,1) var(--d) both}
+.lbe{font-weight:900;letter-spacing:.2em;color:var(--dim);border:1px dashed var(--line);padding:10px 16px;opacity:0}#lbx.go .lbe{animation:lbpop .35s ease-out var(--d) both}
+@keyframes lbin{from{transform:translateY(18px);opacity:0}}
+@keyframes lbout{to{transform:translateY(12px);opacity:0}}
+@keyframes lbshake{0%{transform:none}20%{transform:rotate(-3deg)}35%{transform:rotate(4deg)}50%{transform:rotate(-6deg) scale(1.03)}65%{transform:rotate(7deg) scale(1.05)}80%{transform:rotate(-8deg) scale(1.07)}92%{transform:rotate(5deg) scale(1.1)}100%{transform:scale(1)}}
+@keyframes lblid{to{transform:translateY(-2px) rotate(-55deg)}}
+@keyframes lbray{0%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(1.1)}100%{opacity:.25;transform:scale(1)}}
+@keyframes lbflip{from{opacity:0;transform:perspective(300px) rotateY(90deg) translateY(10px) scale(.7)}to{opacity:1;transform:none}}
+@keyframes lbpop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+body.lbon #toasts{bottom:calc(150px + env(safe-area-inset-bottom))}
+@media(max-width:640px){#lbx{bottom:calc(66px + env(safe-area-inset-bottom))}body.lbon #toasts{bottom:calc(200px + env(safe-area-inset-bottom))}.lbi{width:64px;min-height:64px}#lbx .lbw{grid-template-columns:54px 1fr;padding:8px 10px;gap:8px}.lbb{width:54px;height:54px}.lbsv{width:46px;height:46px}.lbis{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){#lbx.go *{animation-duration:.01s!important;animation-delay:0s!important}}
 #toasts{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:6px;z-index:5;pointer-events:none;width:min(92vw,380px)}
 .toast{background:#000;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:0;padding:8px 12px;font-size:14px;display:flex;gap:8px;align-items:center;animation:up .25s ease-out}
 .toast .ic{width:22px;height:22px;flex:none}
@@ -174,7 +203,7 @@ label.ck input{width:20px;height:20px;accent-color:var(--acc)}
 <main id="main"><div class="wrap"><h1>Preserver</h1><p class="sub">Loading the hideout…</p></div></main>
 <aside id="aside" aria-label="Loadout"></aside>
 </div>
-<div id="toasts" aria-live="polite"></div>
+<div id="lbx" hidden aria-live="polite"></div><div id="toasts" aria-live="polite"></div>
 <div id="tip" role="tooltip" hidden></div>
 <div id="spot" hidden></div>
 <div id="coach" role="dialog" aria-label="Tutorial" hidden></div>
@@ -502,13 +531,13 @@ const GR={};
 ['turret','Armed FPV drone','gad','drone',{},950,90,'A racing quadcopter with a pistol zip-tied underneath, flown from your goggles.',{gad:'turret',ch:2}]
 ].forEach(([id,n,slot,g,st,p,k,l,cb])=>GR[id]={id,n,slot,g,st,p,k,l,cb});
 
-const UPS=[['courier','Courier contacts',150,10,'Auto-extract when your pack is full or heat reaches 80.'],
+const UPS=[['courier','Courier contacts',150,10,'Auto-extract whenever your pack is full.'],
 ['safe','Safehouse expansion',400,40,'Bunks and a second stove. Your crew gather 25% faster.'],
 ['forger','Document forger',600,80,'Forged provenance papers. The black market pays 25% more.'],
 ['desk','Second reading desk',900,120,'Activities run 50% faster.']];
 
 const LOCS=[
-{id:'blocks',n:'Market blocks',hue:'#c8ff00',lm:'shop',d:'Megastores and shuttered galleries, sealed behind ration checkpoints. Scanner drones sweep the streets between them.',ex:[48,31],
+{id:'blocks',n:'Market blocks',hue:'#c8ff00',lm:'shop',d:'Megastores and shuttered galleries, sealed behind ration checkpoints.',ex:[48,31],
  dr:[[30,31,24,5,26],[72,20,14,10,17]],z:[
  {id:'valu',n:'ValuMart ruins',k:0,t:8,h:6,rc:[4,5,36,22],ct:{shelf:4,crate:3,register:2,locker:1},loot:{beans:40,bread:40,rice:14,coffee:5,choc:1,ramen:25,sardines:18,oats:20,spam:5,coin:3,phone:4,scrapm:8,cloth:8,spud:5,cseed:5}},
  {id:'gallery',n:'Shuttered gallery',k:15,t:15,h:10,rc:[56,5,40,20],ct:{case:4,crate:2,cabinet:1,register:1},loot:{sketch:40,poster:30,oil:20,bust:6,glass:4,photo:30,woodcut:18,vase:12,zine:15,icon:4,sculpt:3,cloth:6,scrapm:4}},
@@ -588,14 +617,19 @@ const bmemo={};
 const biasLoot=(z,t)=>{const k=z.id+t;if(bmemo[k])return bmemo[k];const b=CT[t].b||{},o={};for(const id in z.loot)o[id]=z.loot[id]*(b[IT[id].t]||1);return bmemo[k]=o};
 let POP=[];
 function openCon(R,st){const z=ZONE[R.z],c=cpos(R.k),ct=CT[c.t];
- const n=(ct.x||1)+(Math.random()<.25?1:0),empty=!ct.x&&Math.random()<.08;let got=0;
- if(!empty)for(let i=0;i<n&&S.pack.length<cap();i++){const id=roll(biasLoot(z,c.t),st.lck+(ct.lb||0));if(!S.pack.length&&!S.pg.length)S.ht=S.clock;S.pack.push(id);S.stats.items++;got++;
-  const first=!S.seen[id];if(first)S.hn.push(id);S.seen[id]=1;if(live){toast(id,first);POP.push({x:c.x,y:c.y,t:IT[id].n,c:IT[id].r,at:performance.now()+i*250})}
-  if(Math.random()<GCH*(1+st.lck)*(ct.g||1)){const g=gearRoll(z);if(g){S.pg.push(g);const [gi,gr]=pgp(g),gn=(tiered(GR[gi])?RN[gr]+' ':'')+GR[gi].n;log(`Rare find in a ${ct.n.toLowerCase()} at ${z.n}: ${gn}. Extract to keep it.`,'good');if(live){note(`Rare find: ${gn}! Extract to keep it.`);POP.push({x:c.x,y:c.y,t:gn,c:4,at:performance.now()+500})}}}
+ const n=(ct.x||1)+(Math.random()<.25?1:0),empty=!ct.x&&Math.random()<.08,got=[],box=live&&!document.hidden&&S.lbx!==false;
+ if(!empty)for(let i=0;i<n&&S.pack.length<cap();i++){const id=roll(biasLoot(z,c.t),st.lck+(ct.lb||0));if(!S.pack.length&&!S.pg.length)S.ht=S.clock;S.pack.push(id);S.stats.items++;
+  const first=!S.seen[id];if(first)S.hn.push(id);S.seen[id]=1;got.push({id,r:IT[id].r,g:IT[id].g,n:IT[id].n,lab:RN[IT[id].r],nw:first});
+  if(live&&!box){toast(id,first);POP.push({x:c.x,y:c.y,t:IT[id].n,c:IT[id].r,at:performance.now()+i*250})}
+  if(Math.random()<GCH*(1+st.lck)*(ct.g||1)){const g=gearRoll(z);if(g){S.pg.push(g);const [gi,gr]=pgp(g),gn=(tiered(GR[gi])?RN[gr]+' ':'')+GR[gi].n;log(`Rare find in a ${ct.n.toLowerCase()} at ${z.n}: ${gn}. Extract to keep it.`,'good');
+   got.push({r:tiered(GR[gi])?gr:4,g:GR[gi].g,n:GR[gi].n,lab:'Gear'});if(live&&!box)note(`Rare find: ${gn}! Extract to keep it.`)}}
   if(IT[id].r>=3)log(`Found ${IT[id].n} in a ${ct.n.toLowerCase()} at ${z.n}.`,'good')}
- if(ct.cash&&!empty){const v=Math.round((ct.cash[0]+Math.random()*(ct.cash[1]-ct.cash[0]))*ztier(z));S.pcash=(S.pcash||0)+v;if(live)POP.push({x:c.x,y:c.y-3,t:'$'+v,c:1,at:performance.now()+got*250})}
- if(empty&&live)POP.push({x:c.x,y:c.y,t:'Empty',c:-1,at:performance.now()});
- R.last={k:R.k,n:got};POP=POP.slice(-8);dirty=true}
+ let v=0;if(ct.cash&&!empty){v=Math.round((ct.cash[0]+Math.random()*(ct.cash[1]-ct.cash[0]))*ztier(z));S.pcash=(S.pcash||0)+v;if(live&&!box)POP.push({x:c.x,y:c.y-3,t:'$'+v,c:1,at:performance.now()})}
+ if(empty&&live&&!box)POP.push({x:c.x,y:c.y,t:'Empty',c:-1,at:performance.now()});
+ const best=got.length?Math.max(...got.map(g=>g.r)):-1;
+ if(live){BURST.push({x:c.x,y:c.y,c:best,at:performance.now()});BURST=BURST.slice(-4)}
+ if(box){const items=got.sort((a,b)=>a.r-b.r);if(v)items.unshift({r:1,g:'dollar',n:'$'+v,lab:'Cash'});showLoot({t:c.t,z:z.n,items,best,empty:empty&&!v})}
+ R.last={k:R.k,n:got.length};POP=POP.slice(-8);dirty=true}
 function raidOut(R,z){const n=S.pack.length,gl=S.pg.length,cs=S.pcash||0;S.pack=[];S.pg=[];S.hn=[];S.ht=0;S.pcash=0;S.heat=60;S.stats.raids++;S.run={st:'lowkey',z:R.z,m:R.m,p:0,t:failRun(90),cd:1};
  log(`Enforcers raided ${z.n}. You dropped ${n} item${n===1?'':'s'}${gl?` and ${gl} piece${gl>1?'s':''} of gear`:''}${cs?` and $${cs}`:''} and ran.`,'bad');if(live)note('Raided! You lost your pack.','bad');dirty=true}
 function walkStep(R,dt,st){
@@ -604,14 +638,14 @@ function walkStep(R,dt,st){
  let d=dt,g=0;
  while(d>0&&g++<30){if(!R.k&&!nextT(R))return;
   const u=Math.min(d,R.T-R.t);R.t+=u;d-=u;const z=ZONE[R.z];
-  if(R.ph==='search')S.heat+=z.h*CT[cpos(R.k).t].h*(1-st.stl)*u/R.T;
-  if(S.heat>=100){raidOut(R,z);return}
+  if(HEAT&&R.ph==='search')S.heat+=z.h*CT[cpos(R.k).t].h*(1-st.stl)*u/R.T;
+  if(HEAT&&S.heat>=100){raidOut(R,z);return}
   if(R.t>=R.T-1e-9){
    if(R.ph==='walk'){const c=cpos(R.k);R.x=c.x;R.y=c.y;R.ph='search';R.t=0;R.T=Math.max(1,z.t*.7*CT[c.t].s/(1+st.spd))}
    else{openCon(R,st);R.lo[R.k]=1;R.k=null;if(S.pack.length>=cap()){R.st='full';return}}}}
  /* drones */
- const L=MAPS[R.m],p=walkPos(R);if(p&&L.dr){for(let i=0;i<L.dr.length;i++){const q=droneAt(L,i,S.clock);if(Math.hypot(q[0]-p[0],q[1]-p[1])<7){S.heat+=2.5*(1-st.stl)*dt;R.spot=S.clock;break}}}
- if(S.heat>=100)raidOut(R,ZONE[R.z])}
+ const L=MAPS[R.m],p=walkPos(R);if(HEAT&&p&&L.dr){for(let i=0;i<L.dr.length;i++){const q=droneAt(L,i,S.clock);if(Math.hypot(q[0]-p[0],q[1]-p[1])<7){S.heat+=2.5*(1-st.stl)*dt;R.spot=S.clock;break}}}
+ if(HEAT&&S.heat>=100)raidOut(R,ZONE[R.z])}
 
 const FV=[1,2,4,7,12];
 function eatFood(){if((S.fbank||0)>=1){S.fbank-=1;return true}const f=Object.keys(S.vault).filter(id=>IT[id].t==='food').sort((a,b)=>IT[a].v/FV[IT[a].r]-IT[b].v/FV[IT[b].r])[0];if(!f)return false;add(f,-1);S.fbank=(S.fbank||0)+FV[IT[f].r]-1;return true}
@@ -620,7 +654,7 @@ function startAct(id,item){const a=ACTS.find(x=>x.id===id);if(!a||S.act)return;
  if(id==='soup'){if(foodN()<5)return;const used=5;for(let i=0;i<5;i++)eatFood();S.act={id,item:null,p:0,used};}
  else{const it=item&&has(item)&&IT[item].t===a.t?item:pickFor(a.t);if(!it)return;add(it,-1);S.act={id,item:it,p:0}}dirty=true}
 function step(dt){
- S.clock+=dt*1000;const st=stat(),R=S.run;
+ S.clock+=dt*1000;const st=stat(),R=S.run;if(!HEAT)S.heat=0;
  if(R.st==='gather'){
   walkStep(R,dt,st);
   if(S.ups.courier&&S.run.st!=='lowkey'&&(S.run.st==='full'||S.heat>=S.axh)&&(S.pack.length||S.pg.length))startExtract();
@@ -691,7 +725,7 @@ const setH=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
 function chips(){const pk=S.pack.length,cs=cstat(),st=stat(),fd=foodN(),low=crewEat()>0&&fd<crewEat()*5;setH($('#chips'),[['scrip','dollar','var(--acc)','$'+fmt(S.scrip),''],['food','bowl','var(--pink)',fmt(fd),'food'],['know','grad','var(--cyan)',fmt(S.know),'knowledge'],['sup','fist','var(--ink)',S.sup,'supporters'],['hp','heart','var(--pink)',cs.hp,'health'],['arm','plate','var(--cyan)',Math.round(cs.arm*100)+'%','armor'],['dps','xhair','var(--acc)',Math.round(Math.max(dps(cs.pri),dps(cs.sec))),'dmg/s'],['spd','bolt','var(--acc)','+'+Math.round(st.spd*100)+'%','speed'],['stl','ghost','var(--dim)',Math.round(st.stl*100)+'%','stealth'],['cap','pack','var(--ink)',cap(),'pack'],['lck','clover','var(--acc)','+'+Math.round(st.lck*100)+'%','luck']].map(([k,g,c,v,n],i)=>`<span data-tip="s:${k}" class="${i===4?'sep':''} ${k==='food'&&low?'lowf':''}"><svg class="g" viewBox="0 0 24 24" style="color:${c}" aria-hidden="true">${G[g]}</svg><b>${v}</b>${n?' '+n:''}</span>`).join(''));abar();
  const R=S.run,rb=$('#runbar');if(R.st==='idle'&&!pk){const lz=MAPS[S.lastz]||ZLOC[S.lastz]||ZLOC[R.z];if(!lz||!lz.z.some(unlocked)){rb.hidden=true;return}rb.hidden=false;setH(rb,`<span class="rl">Idle at the hideout</span><span class="sub">Shortcut: G</span><button class="btn go" data-gather="${lz.id}" style="min-height:38px">${ic('play','g')}Go: ${lz.n}</button>`);return}rb.hidden=false;
  const z=ZONE[R.z];const lab={gather:runTxt()||`Raiding ${z?z.n:''}`,full:'Pack full',extract:'Extracting…',lowkey:S.run.cd?'Cooling down':'Lying low',idle:'Holding a pack',combat:'Under attack!'}[R.st];
- setH(rb,`<span class="rl">${lab}</span><span class="pill" title="Pack">${pk}/${cap()}</span>${S.pcash?`<span class="pill c1" title="Cash in your pack">+$${S.pcash}</span>`:''}${S.pg&&S.pg.length?`<span class="pill" style="color:var(--acc)" title="Rare gear in your pack">+${S.pg.length} gear</span>`:''}${S.streak?`<span class="pill c3" data-tip="s:streak">${S.streak} streak</span>`:''}<span class="hw"><span class="hn">Heat <b data-l="heatn"></b></span><div class="meter heat" data-l="heatm"><i data-l="heat"></i>${S.ups.courier?`<span class="mk" style="left:${S.axh}%" title="Courier auto-extract"></span>`:''}</div></span>${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`+
+ setH(rb,`<span class="rl">${lab}</span><span class="pill" title="Pack">${pk}/${cap()}</span>${S.pcash?`<span class="pill c1" title="Cash in your pack">+$${S.pcash}</span>`:''}${S.pg&&S.pg.length?`<span class="pill" style="color:var(--acc)" title="Rare gear in your pack">+${S.pg.length} gear</span>`:''}${S.streak?`<span class="pill c3" data-tip="s:streak">${S.streak} streak</span>`:''}${HEAT?`<span class="hw"><span class="hn">Heat <b data-l="heatn"></b></span><div class="meter heat" data-l="heatm"><i data-l="heat"></i>${S.ups.courier?`<span class="mk" style="left:${S.axh}%" title="Courier auto-extract"></span>`:''}</div></span>${pk&&R.st!=='combat'?`<span class="pill" style="color:var(--pink)" title="Chance of an ambush if you extract now" data-l="amb"></span>`:''}`:'<span class="sp"></span>'}`+
  (R.st==='combat'?'':R.st==='extract'||R.st==='lowkey'?`<span class="pill" data-l="rt"></span>`:`${R.st==='gather'||R.st==='full'?`<button class="btn" data-x="stop" style="min-height:38px" title="Stop gathering (S)" aria-label="Stop gathering">${ic('stop','g')}</button>`:''}<button class="btn go" data-x="extract" ${pk||(S.pg&&S.pg.length)?'':'disabled'} style="min-height:38px" title="Extract (E)">Extract</button>`))}
 function updLive(){document.querySelectorAll('[data-l]').forEach(el=>{const k=el.dataset.l;let w=null,t=null;
  if(k==='heat')w=Math.min(100,S.heat);
@@ -742,6 +776,7 @@ function doll(){const eq=S.gear.eq;return `<div class="doll"><svg class="fig" vi
  ${SLOTS.map(([k,n,x,y])=>{const g=GR[eq[k]];return `<button class="slot ${g?'f':''}" data-tip="${g?'g:'+g.id:''}" style="left:${x}%;top:${y}%" data-uneq="${k}" aria-label="${n}: ${g?g.n:'empty'}">${g?ic(g.g):''}<span>${g?g.n:n}</span></button>`}).join('')}</div>`}
 const stxt=st=>Object.entries(st).map(([k,v])=>k==='cap'?`+${v} pack`:`+${Math.round(v*100)}% ${({spd:'speed',stl:'stealth',lck:'luck'})[k]}`).join(', ')||'No bonus';
 const GCH=.0025;
+const HEAT=false; /* heat, raids, drones and ambushes are switched off for now */
 const cdFor=base=>Math.round(base*Math.max(.25,1-.1*(S.streak||0)));
 function failRun(base){const t=cdFor(base);S.streak=0;return t}
 const GSL={blocks:['bag','feet','legs','body','head','tool','sec','armor'],under:['bag','feet','legs','body','head','tool','sec','pri','armor','gad'],ministry:['pri','sec','armor','gad','head','tool']};
@@ -773,6 +808,15 @@ const lootTxt=z=>{const e=Object.entries(z.loot),s=e.reduce((a,b)=>a+b[1],0);ret
 
 /* ---------- views ---------- */
 const V={};
+/* ---------- lootbox reveal ---------- */
+let BURST=[],lbT=0;
+function showLoot(o){const el=$('#lbx');if(!el)return;const col=CTC[o.t],best=o.best,bc=best<0?'#5b6063':RCOL[best];
+ const cards=o.items.map((it,i)=>`<div class="lbi r${it.r}" style="--d:${.75+i*.28}s;--c:${RCOL[it.r]}" ${it.id?`data-tip="i:${it.id}"`:''}>${it.nw?'<i class="nw">New</i>':''}${ic(it.g)}<b>${it.n}</b><span>${it.lab}</span></div>`).join('');
+ const n=o.items.length,end=.75+n*.28;
+ el.innerHTML=`<div class="lbw" style="--bc:${bc};--cc:${col};--end:${end+2}s"><div class="lbb"><i class="lbr"></i><svg viewBox="0 0 64 64" class="lbsv" aria-hidden="true"><g class="lid"><rect x="7" y="13" width="50" height="12" rx="2"/><rect x="28" y="17" width="8" height="5"/></g><rect x="9" y="25" width="46" height="30" rx="2"/><path d="M9 33h46"/><rect x="27" y="29" width="10" height="9" rx="1"/></svg></div>
+ <div class="lbc"><div class="lbh"><b style="color:${col}">${CT[o.t].n}</b><span>${o.z}</span>${best>=2?`<em style="--d:${end}s">${RN[best]} find</em>`:''}</div><div class="lbis">${o.empty?`<div class="lbe" style="--d:.7s">Empty</div>`:cards}</div></div></div>`;
+ el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');document.body.classList.add('lbon');
+ clearTimeout(lbT);lbT=setTimeout(()=>{el.classList.remove('go');el.hidden=true;document.body.classList.remove('lbon')},(end+2.4)*1000)}
 /* ---------- raid map ---------- */
 const CTC={shelf:'#c9b38a',crate:'#a08a5a',register:'#c8ff00',locker:'#7f9aa3',cabinet:'#b9bdb5',case:'#3fe0ff',safe:'#ffcc33',cache:'#c77dff'};
 const RCOL=['#b9bdb5','#c8ff00','#3fe0ff','#c77dff','#ffb02e'];
@@ -793,7 +837,7 @@ function drawMap(cv){const L=MAPS[cv.dataset.m];if(!L)return;const W=cv.clientWi
   x.fillStyle=!u?'#5b6063':sel?L.hue:'#8a8f8c';x.font=fnt(2.6*s,800);x.textBaseline='top';x.fillText(z.n.toUpperCase(),a+1.6*s,b+1.4*s,w-3*s);
   if(!u){x.font=fnt(2.3*s,600);x.fillStyle='#8a8f8c';x.fillText(`Locked · ${z.k} knowledge`,a+1.6*s,b+4.6*s,w-3*s)}
   else if(!sel){x.font=fnt(2.2*s,600);x.fillStyle='#5b6063';x.fillText('Not on route · tap to add',a+1.6*s,b+4.6*s,w-3*s)}
-  CON[z.id].forEach((c,i)=>{const k=z.id+':'+i,lo=on&&R.lo&&R.lo[k],cx=c.x*s,cy=c.y*s,r=1.6*s,col=!u?'#2a2e30':lo?'#2f3335':CTC[c.t];
+  CON[z.id].forEach((c,i)=>{const k=z.id+':'+i,lo=on&&R.lo&&R.lo[k],sk=on&&R.st==='gather'&&R.k===k&&R.ph==='search'?Math.min(1,(R.t+(now-stepWall)/1000)/R.T):0,cx=c.x*s+(sk?Math.sin(now/(40-sk*22))*sk*sk*.8*s:0),cy=c.y*s+(sk>.6?Math.cos(now/31)*(sk-.6)*.9*s:0),r=1.6*s,col=!u?'#2a2e30':lo?'#2f3335':CTC[c.t];
    x.fillStyle=lo||!u?'#151719':'#101213';x.strokeStyle=col;x.lineWidth=1.4;
    if(c.t==='cache'){x.setLineDash([2,2]);x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.stroke();x.setLineDash([])}
    else{const ww=c.t==='locker'?r*1.3:c.t==='shelf'||c.t==='case'?r*2.6:r*2,hh=c.t==='locker'?r*2.4:c.t==='shelf'?r*1.2:r*2;x.beginPath();x.rect(cx-ww/2,cy-hh/2,ww,hh);x.fill();x.stroke();
@@ -803,11 +847,15 @@ function drawMap(cv){const L=MAPS[cv.dataset.m];if(!L)return;const W=cv.clientWi
     else if(c.t==='shelf'){x.moveTo(cx-ww/2,cy);x.lineTo(cx+ww/2,cy)}x.stroke()}
    if(on&&R.st==='gather'&&R.k===k){const f=R.ph==='search'?Math.min(1,(R.t+(now-stepWall)/1000)/R.T):0;x.strokeStyle=L.hue;x.lineWidth=2;x.beginPath();x.arc(cx,cy,r*1.9,-Math.PI/2,-Math.PI/2+f*Math.PI*2);x.stroke();
     if(R.ph==='walk'){x.globalAlpha=.4+.3*Math.sin(now/180);x.beginPath();x.arc(cx,cy,r*1.9,0,7);x.stroke();x.globalAlpha=1}}})}
+ /* bursts */
+ if(on)BURST.forEach(b=>{const a=(now-b.at)/900;if(a<0||a>1)return;const col=b.c<0?'#5b6063':RCOL[b.c],bx=b.x*s,by=b.y*s,rad=(2+a*(6+Math.max(0,b.c)*2.5))*s;x.globalAlpha=(1-a)*.9;x.strokeStyle=col;x.lineWidth=2;
+  x.beginPath();x.arc(bx,by,rad,0,7);x.stroke();const nr=8+Math.max(0,b.c)*3;x.beginPath();for(let i=0;i<nr;i++){const an=i/nr*Math.PI*2+b.at;x.moveTo(bx+Math.cos(an)*rad*.45,by+Math.sin(an)*rad*.45);x.lineTo(bx+Math.cos(an)*rad*1.15,by+Math.sin(an)*rad*1.15)}x.stroke();
+  x.fillStyle=col;x.globalAlpha=(1-a)*.25;x.beginPath();x.arc(bx,by,rad*.8,0,7);x.fill();x.globalAlpha=1});
  /* exit */
  const [ex,ey]=[L.ex[0]*s,L.ex[1]*s];x.fillStyle='#c8ff00';x.beginPath();x.moveTo(ex,ey-2.2*s);x.lineTo(ex+2*s,ey+1*s);x.lineTo(ex-2*s,ey+1*s);x.closePath();x.fill();
  x.font=fnt(2.2*s,800);x.textBaseline='middle';x.fillText('EXFIL',ex+2.8*s,ey-.3*s);
  /* drones */
- (L.dr||[]).forEach((d,i)=>{const [dx,dy]=droneAt(L,i,clk);x.fillStyle='rgba(255,47,125,.07)';x.strokeStyle='rgba(255,47,125,.35)';x.lineWidth=1;x.beginPath();x.arc(dx*s,dy*s,7*s,0,7);x.fill();x.stroke();
+ (HEAT?L.dr||[]:[]).forEach((d,i)=>{const [dx,dy]=droneAt(L,i,clk);x.fillStyle='rgba(255,47,125,.07)';x.strokeStyle='rgba(255,47,125,.35)';x.lineWidth=1;x.beginPath();x.arc(dx*s,dy*s,7*s,0,7);x.fill();x.stroke();
   const a=now/400+i;x.strokeStyle='rgba(255,47,125,.6)';x.beginPath();x.moveTo(dx*s,dy*s);x.arc(dx*s,dy*s,7*s,a,a+.5);x.closePath();x.stroke();x.fillStyle='#ff2f7d';x.beginPath();x.arc(dx*s,dy*s,.9*s,0,7);x.fill()});
  /* runner */
  if(on){const p=walkPos(R,Math.min(.4,(now-stepWall)/1000));if(p){const [px,py]=[p[0]*s,p[1]*s];
@@ -853,13 +901,14 @@ V.home=()=>{const nz=Object.values(ZONE).filter(z=>!unlocked(z)).sort((a,b)=>a.k
  return `<h1>The hideout</h1>${MAPS[S.run.m]&&['gather','full','extract'].includes(S.run.st)?mapCard(MAPS[S.run.m],false):''}${quick()}${hideout()}
  <div class="stats"><div class="stat"><b>${fmt(S.scrip)}</b><span>Dollars</span></div><div class="stat"><b>${fmt(S.know)}</b><span>Knowledge</span></div><div class="stat"><b>${S.sup}</b><span>Supporters</span></div><div class="stat"><b>${S.crew.length}</b><span>Crew</span></div><div class="stat"><b>${disc}/${Object.keys(IT).length}</b><span>Codex found</span></div></div>
  <div class="stats"><div class="stat"><b>${S.stats.hauls}</b><span>Hauls extracted</span></div><div class="stat"><b>${S.stats.items}</b><span>Items found</span></div><div class="stat"><b>${S.stats.wins||0} / ${S.stats.losses||0}</b><span>Fights won / lost</span></div><div class="stat"><b>${S.stats.raids}</b><span>Hauls lost</span></div><div class="stat"><b>${Object.values(S.kills).reduce((a,b)=>a+b,0)}</b><span>Enemies defeated</span></div></div>
- <div class="two"><div class="card"><div class="row"><h3 style="flex:1">Next step</h3><button class="btn" data-x="tour">${S.tut&&S.tut.done?'Replay the tour':'Take the tour'}</button></div>${S.run.st==='idle'&&!S.stats.hauls?`<p>Go to Locations and start a run in the Market blocks. Your runner opens containers until the pack is full. Extract before the heat meter hits the top.</p><button class="btn go" data-go="locations">Go to Locations</button>`:
+ <div class="two"><div class="card"><div class="row"><h3 style="flex:1">Next step</h3><button class="btn" data-x="tour">${S.tut&&S.tut.done?'Replay the tour':'Take the tour'}</button></div>${S.run.st==='idle'&&!S.stats.hauls?`<p>Go to Locations and start a run in the Market blocks. Your runner opens containers until the pack is full. Then extract to bank your haul.</p><button class="btn go" data-go="locations">Go to Locations</button>`:
  nz?`<p>${nz.n} opens at ${nz.k} knowledge.</p>${`<div class="meter"><i style="width:${Math.min(100,S.know/nz.k*100)}%"></i></div>`}<p class="sub">Read books in Activities to gain knowledge.</p>`:'<p>Every location is open to you.</p>'}
  <h3 style="margin-top:6px">Broadcast the free signal</h3><div class="steps">${goals.map(([d,t])=>`<div class="step ${d?'done':''}"><i></i><span>${t}</span></div>`).join('')}</div>
  ${goals.every(g=>g[0])&&!S.won?'<button class="btn go" data-x="win">Broadcast</button>':S.won?'<p class="c4">The signal is out. The city heard the truth. Keep collecting, the codex is not full yet.</p>':''}</div>
  <div class="card"><h3>Recent events</h3><div class="log">${S.log.map(l=>`<div class="${l.c}">${l.t}</div>`).join('')||'Nothing yet.'}</div></div></div>`};
-V.locations=()=>`<div><h1>Locations</h1><p class="sub">Pick a map and choose which areas go on your route, then start a run. Your runner walks the route on their own, opening the nearest container each time, until the pack is full. Searching a container raises heat, and scanner drones (pink circles) add heat if they catch you. At 100 heat the enforcers raid you and you lose your pack. Every extract can trigger an ambush, and the higher your heat, the more likely it is. Runs continue around the clock, even while the game is closed.</p></div>
- ${S.ups.courier?`<div class="card"><label for="axh"><b>Courier auto-extract at heat ${S.axh}</b> <span class="sub">(ambush chance ${amb(S.axh)}%)</span></label><input type="range" id="axh" min="20" max="95" step="5" value="${S.axh}" style="width:100%;accent-color:var(--acc);min-height:44px"></div>`:''}
+V.locations=()=>`<div><h1>Locations</h1><p class="sub">Pick a map and choose which areas go on your route, then start a run. Your runner walks the route on their own, opening the nearest container each time, until the pack is full. ${HEAT?'Searching a container raises heat, and scanner drones (pink circles) add heat if they catch you. At 100 heat the enforcers raid you and you lose your pack. Every extract can trigger an ambush, and the higher your heat, the more likely it is. ':'Then extract to move everything in your pack to the vault. '}Runs continue around the clock, even while the game is closed.</p>
+ <label class="ck"><input type="checkbox" id="lbxon" ${S.lbx!==false?'checked':''}> Show each container opening</label></div>
+ ${HEAT&&S.ups.courier?`<div class="card"><label for="axh"><b>Courier auto-extract at heat ${S.axh}</b> <span class="sub">(ambush chance ${amb(S.axh)}%)</span></label><input type="range" id="axh" min="20" max="95" step="5" value="${S.axh}" style="width:100%;accent-color:var(--acc);min-height:44px"></div>`:''}
  ${LOCS.map(L=>mapCard(L,true)).join('')}${CTL}`;
 V.gear=()=>{const st=stat();const cs=cstat();const list=S.gear.own.filter(id=>GR[id]).sort((a,b)=>(GR[b].cb&&GR[b].cb.dmg?dps(b):0)-(GR[a].cb&&GR[a].cb.dmg?dps(a):0)).filter(id=>GR[id]&&(gtab==='all'||(gtab==='wear'?['head','body','legs','feet'].includes(GR[id].slot):gtab==='weap'?['pri','sec'].includes(GR[id].slot):gtab==='cbt'?['armor','gad'].includes(GR[id].slot):GR[id].slot===gtab)));
  return `<h1>Gear</h1><div class="two"><div class="card">${doll()}<div class="stats"><div class="stat" data-tip="s:spd"><b>+${Math.round(st.spd*100)}%</b><span>Speed</span></div><div class="stat" data-tip="s:stl"><b>${Math.round(st.stl*100)}%</b><span>Stealth</span></div><div class="stat" data-tip="s:cap"><b>${cap()}</b><span>Pack size</span></div><div class="stat" data-tip="s:lck"><b>+${Math.round(st.lck*100)}%</b><span>Luck</span></div></div><p class="sub">Tap a slot to take an item off.</p></div>
@@ -1061,7 +1110,7 @@ class Battle{
 function setTimeoutSafe(b,t,f){(b.q||(b.q=[])).push({t,f})}
 function autoBattle(enc){const b=new Battle(enc,false,true);let n=0;while(!b.done&&n++<4000)b.step(.05);return b}
 function finishExtract(){const eh=S.run.eh??S.heat,R=S.run;
- if(Math.random()*100<amb(eh)){const enc=makeEnc(eh,R.z);S.enc=enc;
+ if(HEAT&&Math.random()*100<amb(eh)){const enc=makeEnc(eh,R.z);S.enc=enc;
   if(live&&!S.autoFight&&!document.hidden){S.run={...R,st:'combat',t:0};openCombat(enc)}
   else{S.run={...R,st:'combat'};resolve(autoBattle(enc),enc,false)}}
  else deposit('')}
@@ -1116,12 +1165,12 @@ function closeCombat(){cancelAnimationFrame(CB.raf);CB.b=null;$('#cbx').hidden=t
 let pendSum=null;
 function exPop(m){const z=ZONE[m.z],cnt={};m.items.forEach(i=>cnt[i]=(cnt[i]||0)+1);const ids=Object.keys(cnt).sort((a,b)=>IT[b].r-IT[a].r||IT[b].v-IT[a].v);
  const best=ids[0],byT={};m.items.forEach(i=>byT[IT[i].t]=(byT[IT[i].t]||0)+1);
- const fight=m.lost?`<span style="color:var(--pink)">Ambushed by ${m.en} and overrun</span>`:m.fight==='win'?`<span class="c2">Ambushed by ${m.en}: you won, +$${m.fs}</span>`:m.fight==='flee'?`<span style="color:var(--pink)">Ambushed by ${m.en}: you fled and dropped ${m.fl}</span>`:`<span class="c1">No ambush</span> <span class="sub">(${amb(m.eh)}% chance)</span>`;
+ const fight=m.lost?`<span style="color:var(--pink)">Ambushed by ${m.en} and overrun</span>`:m.fight==='win'?`<span class="c2">Ambushed by ${m.en}: you won, +$${m.fs}</span>`:m.fight==='flee'?`<span style="color:var(--pink)">Ambushed by ${m.en}: you fled and dropped ${m.fl}</span>`:HEAT?`<span class="c1">No ambush</span> <span class="sub">(${amb(m.eh)}% chance)</span>`:`<span class="c1">Clean extract</span>`;
  const st=(v,l,c='')=>`<div class="stat"><b class="${c}">${v}</b><span>${l}</span></div>`;
  modal(`<div class="row"><h2 style="flex:1">${m.lost?'Run failed':'Haul extracted'}</h2><span class="pill">${z?z.n:''}</span></div>
  <p>${fight}</p>
  ${m.lost?`<p class="sub">Your streak is broken. You lost ${m.n} item${m.n===1?'':'s'}${m.gl?` and ${m.gl} piece${m.gl>1?'s':''} of rare gear`:''}. You are cooling down for ${dur(S.run.t||0)} before the next run starts on its own.</p>`:`
- <div class="stats exs">${st(m.n,'Items')}${m.cash?st('+$'+fmt(m.cash),'Cash found','c1'):''}${st('$'+fmt(m.val),'Market value','c4')}${st(m.kn?'+'+m.kn:'0','Knowledge if read or studied')}${st(m.eh,'Heat at extract')}${m.streak?st(m.streak,'Successful runs in a row','c3'):''}${m.dur?st(dur(m.dur),'Time out'):''}${m.dur>20?st((m.n/(m.dur/60)).toFixed(1),'Items per minute'):''}</div>
+ <div class="stats exs">${st(m.n,'Items')}${m.cash?st('+$'+fmt(m.cash),'Cash found','c1'):''}${st('$'+fmt(m.val),'Market value','c4')}${st(m.kn?'+'+m.kn:'0','Knowledge if read or studied')}${HEAT?st(m.eh,'Heat at extract'):''}${m.streak?st(m.streak,'Successful runs in a row','c3'):''}${m.dur?st(dur(m.dur),'Time out'):''}${m.dur>20?st((m.n/(m.dur/60)).toFixed(1),'Items per minute'):''}</div>
  ${(m.gr||[]).length?`<div class="exg"><h3 style="font-size:16px;color:var(--acc)">Rare gear recovered</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${m.gr.map(a=>{const g=GR[a.id],tr=tiered(g);return `<div class="tile" data-tip="g:${a.id}" style="border-color:var(--r${a.r})"><span class="c${a.r}" style="display:contents">${ic(g.g)}</span><b class="c${a.r}">${tr?RN[a.r]+' ':''}${g.n}</b><span class="sub">${SLN[g.slot]} · ${a.t==='new'?'new, added to Gear':a.t==='up'?`upgraded from ${RN[a.o]}`:`duplicate, salvaged for $${a.v}`}</span></div>`}).join('')}</div></div>`:''}
  ${(m.fguns||[]).filter(u=>GR[u]).length?`<h3 style="font-size:16px">Guns looted from the patrol</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${m.fguns.filter(u=>GR[u]).map(lootTile).join('')}</div>`:''}${m.fg?`<p>The patrol also dropped: <b class="c${m.fgr}">${m.fgr?RN[m.fgr]+' ':''}${GR[m.fg].n}</b></p>`:''}
  ${m.nw.length?`<p><b class="c3">New to the codex:</b> ${m.nw.map(i=>`<span class="c${IT[i].r}" data-tip="i:${i}">${IT[i].n}</span>`).join(', ')}</p>`:''}
@@ -1329,7 +1378,7 @@ const SINFO={scrip:['Dollars','Money. Earn it by selling items, winning fights a
  sup:['Supporters','Neighbours you fed at the soup kitchen. Each new crew member needs one.'],
  hp:['Health','How much damage you can take in a fight. 100, plus your armor.'],arm:['Armor','Cuts the damage of every hit you take in a fight.'],dodge:['Dodge','Chance for an enemy shot to miss you completely.'],
  dps:['Damage per second','Expected damage from your best equipped weapon, counting accuracy, pellets and upgrades.'],
- spd:['Speed','How fast you gather. Higher speed means less time per item.'],stl:['Stealth','Reduces the heat each item adds. Capped at 70%.'],
+ spd:['Speed','How fast you gather. Higher speed means less time per item.'],stl:['Stealth',HEAT?'Reduces the heat each item adds. Capped at 70%.':'Reduces heat. Heat is switched off for now, so stealth has no effect yet.'],
  cap:['Pack size','How many items you can carry before you must extract. Base 6.'],lck:['Luck','Makes rarer items more likely when you gather.'],
  med:['Medkits','Use one in a fight to restore 45% of your health.'],stim:['Combat stims','Use one in a fight to shoot 70% faster for 6 seconds.']};
 function srcs(k){const L=[];const add=(g,v)=>L.push(`${g.n} ${v}`);
@@ -1385,21 +1434,21 @@ addEventListener('keydown',e=>{if(e.key==='Escape')hideTip();if(e.ctrlKey||e.met
 const TUT=[
  {v:'home',t:'Welcome to Preserver',b:'The Directorate is erasing the past. Your job is to raid the city for food, books, art and artifacts, get them home, and keep them safe. This tour covers the basics in about two minutes.'},
  {v:'locations',sel:'[data-gather="blocks"],.mapc.on',t:'Raid a map',b:'Each map has several areas full of containers. Choose which areas are on your route, and your runner walks there on their own, opening shelves, crates, lockers and safes. Every container goes into your pack.',d:'Tap Start run on the Market blocks',ok:()=>S.run.st!=='idle'||S.pack.length>0},
- {sel:'#runbar',t:'Heat and your pack',b:'Every item you find raises heat. At 100 heat the enforcers raid you and you lose the whole pack. Your pack also has a size limit, shown next to it.'},
- {sel:'#runbar [data-x="extract"],#runbar',t:'Extract your haul',b:'Extracting takes 5 seconds and moves your pack to the vault. The pink badge is the chance of an ambush when you extract. Higher heat means more ambushes.',d:'Tap Extract',ok:()=>S.stats.hauls>(S.tut.h0||0)||['extract','combat'].includes(S.run.st)},
- {t:'Ambushes and fighting',b:'When an ambush hits, a battle starts. Your guns fire on their own. Tap an enemy to focus fire, and use your gadget, medkits and stims from the buttons. Win and you keep the haul plus dollars and parts. Flee and you keep half. Lose and the pack is gone.'},
+ {sel:'#runbar',t:'Your pack',b:'Every container you open drops its loot into your pack. Your pack has a size limit, shown here. When it is full, your runner waits for you to extract.'},
+ {sel:'#runbar [data-x="extract"],#runbar',t:'Extract your haul',b:'Extracting takes 5 seconds. Your runner walks back to the exfil point and everything in the pack goes to the vault. A new run starts right after.',d:'Tap Extract',ok:()=>S.stats.hauls>(S.tut.h0||0)||['extract','combat'].includes(S.run.st)},
+ {cb:1,t:'Ambushes and fighting',b:'When an ambush hits, a battle starts. Your guns fire on their own. Tap an enemy to focus fire, and use your gadget, medkits and stims from the buttons. Win and you keep the haul plus dollars and parts. Flee and you keep half. Lose and the pack is gone.'},
  {v:'vault',sel:'#main .vault .grid,#main .vault .card',t:'The vault',b:'Everything you extract lands here. Sort it on the left and filter by category or rarity. Hover over an item, or long-press it on a phone, to see what it is for, with buttons to sell or use it.'},
  {v:'market',mt:'sell',sel:'#main .card',t:'Selling',b:'The black market buys anything for dollars. Sell what you do not need, but think twice about books and artifacts: they are worth more as knowledge.'},
  {v:'activities',sel:'[data-act="read"]',t:'Reading and studying',b:'Activities turn items into progress. Read books and study artifacts for knowledge, which unlocks new locations and better gear. The Burned branch library is where to find books.'},
  {v:'activities',sel:'[data-act="soup"]',t:'Soup kitchen and exhibitions',b:'A soup kitchen turns 5 food into a supporter, and you need supporters to recruit crew. A secret exhibition sells a piece of art for 1.5 times its value. Tick Repeat to keep an activity running while you play or are away.'},
  {v:'gear',sel:'.doll',t:'Gear',b:'Clothing, tools and bags make you faster, quieter and luckier, and let you carry more. Tap a slot to take something off, and tap an item below to equip it.'},
- {v:'gear',sel:'#cload',t:'Combat loadout',b:'Your primary weapon, sidearm, armor and gadget decide how fights go. You start with a cheap .22 revolver. You can also have ambushes resolve instantly here, without the battle screen.'},
- {v:'market',mt:'armory',sel:'#main .card',t:'The armory',b:'Buy guns, armor, gadgets, medkits and stims here, and upgrade weapons with parts that enemies drop. A Mosin-Nagant rifle for $60 is a good first buy.'},
+ {cb:1,v:'gear',sel:'#cload',t:'Combat loadout',b:'Your primary weapon, sidearm, armor and gadget decide how fights go. You start with a cheap .22 revolver. You can also have ambushes resolve instantly here, without the battle screen.'},
+ {cb:1,v:'market',mt:'armory',sel:'#main .card',t:'The armory',b:'Buy guns, armor, gadgets, medkits and stims here, and upgrade weapons with parts that enemies drop. A Mosin-Nagant rifle for $60 is a good first buy.'},
  {v:'crew',sel:'[data-x="hire"]',t:'Crew',b:'Recruit crew with 1 supporter and some cash. They gather on their own, even while you are away, and each eats 1 food every 90 seconds. You can also assign them to escort you in fights.'},
- {v:'market',mt:'ups',sel:'#main .card',t:'Contacts',b:'Contacts are permanent upgrades. Courier contacts auto-extracts for you, which is the key to idle play. You choose the heat it extracts at on the Locations page.'},
+ {v:'market',mt:'ups',sel:'#main .card',t:'Contacts',b:'Contacts are permanent upgrades. Courier contacts auto-extracts for you whenever your pack is full, which is the key to idle play.'},
  {sel:'#chips',t:'Your stats',b:'The bar at the top shows your resources and your stats. Hover over or long-press any of them to see what it does and which gear it comes from.'},
  {v:'codex',sel:'#main .tabs',t:'The codex',b:'Every artifact, piece of gear, enemy and place you discover is recorded here.'},
- {v:'home',sel:'.steps',t:'Your goal',b:'Gather 1,000 knowledge, keep an old radio, and recover the Founding Charter from the Central archive. Then broadcast it to the whole city. You can replay this tour from the Home page at any time.'}];
+ {v:'home',sel:'.steps',t:'Your goal',b:'Gather 1,000 knowledge, keep an old radio, and recover the Founding Charter from the Central archive. Then broadcast it to the whole city. You can replay this tour from the Home page at any time.'}].filter(x=>HEAT||!x.cb);
 let tutSel=null,tutScrolled=-1;
 function tutGo(i){if(!S.tut)S.tut={s:0,on:true};if(i>=TUT.length){S.tut={s:0,on:false,done:true};$('#coach').hidden=true;$('#spot').hidden=true;note('Tour finished. Good luck out there.');render();save();return}
  i=Math.max(0,i);S.tut.s=i;S.tut.on=true;const st=TUT[i];if(i===3)S.tut.h0=S.stats.hauls;if(st.mt)mtab=st.mt;hideTip();tutScrolled=-1;if(st.v&&st.v!==view)go(st.v);else render();save()}
@@ -1477,7 +1526,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.mod){const L=wlvl(d.mod),m=MODS[L];if(m&&S.scrip>=120*L&&Object.entries(m).every(([i,n])=>has(i)>=n)){S.scrip-=120*L;Object.entries(m).forEach(([i,n])=>add(i,-n));S.mods[d.mod]=L+1;note(`${GR[d.mod].n} upgraded to level ${L+1}`)}}
  else return;
  render();save()});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='exall'){S.exAll=t.checked;save();return}if(t.id==='gauto'){S.garden.auto=t.checked;save();return}if(t.dataset&&t.dataset.plot!==undefined){const pl=S.garden.plots[+t.dataset.plot];pl.sel=t.value||null;gstep(0);render();save();return}if(t.id==='cbauto'){S.autoAbil=t.checked;if(CB.b)CB.b.auto=t.checked;return}if(t.id==='autofight'||t.id==='autoabil'){S[t.id==='autofight'?'autoFight':'autoAbil']=t.checked;save();return}if(t.id==='axh'){S.axh=+t.value;render();save();return}if(t.id==='rep'){S.rep=t.checked;if(!S.rep)S.wait=null;save()}else if(t.dataset.cz!==undefined){const c=S.crew[+t.dataset.cz];if(!t.value&&c.z)c.lz=c.z;c.z=t.value||null;c.p=0;t.blur();render();save()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='exall'){S.exAll=t.checked;save();return}if(t.id==='gauto'){S.garden.auto=t.checked;save();return}if(t.dataset&&t.dataset.plot!==undefined){const pl=S.garden.plots[+t.dataset.plot];pl.sel=t.value||null;gstep(0);render();save();return}if(t.id==='cbauto'){S.autoAbil=t.checked;if(CB.b)CB.b.auto=t.checked;return}if(t.id==='lbxon'){S.lbx=t.checked;save();return}if(t.id==='autofight'||t.id==='autoabil'){S[t.id==='autofight'?'autoFight':'autoAbil']=t.checked;save();return}if(t.id==='axh'){S.axh=+t.value;render();save();return}if(t.id==='rep'){S.rep=t.checked;if(!S.rep)S.wait=null;save()}else if(t.dataset.cz!==undefined){const c=S.crew[+t.dataset.cz];if(!t.value&&c.z)c.lz=c.z;c.z=t.value||null;c.p=0;t.blur();render();save()}});
 
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
