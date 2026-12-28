@@ -1,35 +1,40 @@
-# Preserver 2.0, piece 1: the run
+# Preserver 2.0, step 1: the run
 
-Status: approved 2026-12-28. Nothing is built yet. Guns, gear and the Armorer are being designed next and may refine §5.
+Status: revised 2026-12-28, waiting for approval. Nothing is built.
 
-Where this document and `PLAN-2.0.md` disagree, this document wins.
+Steps: **1. The run (this document)** → [2. The chase](2026-12-28-the-chase-design.md) → [3. The map opens up](2026-12-28-the-map-opens-up-design.md)
+
+Where these documents and `PLAN-2.0.md` disagree, these documents win.
 Items marked **(call)** were filled in by the designer, not asked for. Every number is a starting point to tune.
 
 ## 1. What this is and why
 
-Preserver 2.0 is a mostly idle looter with extraction-shooter stakes. You prepare the runner, and the runner makes the decisions: where to walk, what to open, when to fight, how to treat wounds, what to swap and when to leave. You feel it because everything the runner carries and wears is on the line.
+Preserver 2.0 is a mostly idle looter with extraction-shooter stakes. You prepare the runner, and the runner makes every decision once the run starts: where to walk, what to open, how to fight, how to treat wounds, what to swap and when to leave. It matters because everything the runner carries and wears is on the line.
 
-This first piece is the run, plus just enough home screen to support it. If the run isn't fun by itself, no later system will fix it.
+Step 1 is the run, plus just enough home screen to support it. Fights and death get balanced here, because crates, blueprints and keys all depend on them.
 
 ### Goals
 - Watching a run is interesting with no input.
 - Preparing matters: gear, ammo, meds, food and water visibly change how runs go.
-- Once a run starts, every decision is the runner's. The player's choices are all made at home.
 - Losing hurts, but never leaves you stuck.
 - Levels steadily open more of the map.
 
-### Non-goals for this piece
-Each of these gets its own design later: hideout stations (including the water collector and garden), the other two maps, the Armorer, attachments, skill trees, crafting, gadgets, the codex screen, the tutorial, cloud save and any handling of 1.0 saves.
+### Not in this step
+- **Step 2:** crates, blueprints, Legendary and Mythic guns and gear, attachments.
+- **Step 3:** keys, special rooms, bosses, clashes between the two sides.
+- **Later, each with its own design:** hideout stations, the other two maps, skill trees, crafting, gadgets, the codex screen, the tutorial, cloud save, any handling of 1.0 saves.
 
 ### Removed from 2.0
-Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, offline runs, and the separate battle screen.
+Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, offline runs, manual extract, elemental guns, real-world guns, scrap guns, and the separate battle screen.
 
 ### Anti-goals
-- Runs that need constant tapping.
+- Runs that need tapping.
 - Losing gear for a reason the player can't see afterwards.
 - A dead end with no gear, money or health.
 
 ## 2. Approaches considered
+
+**How to build it**
 
 | Approach | Trade-off |
 |---|---|
@@ -37,41 +42,50 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 | Rework 1.0's `index.html` | Fastest start, but rules and screen are tangled and nearly all of it would change. |
 | Fresh build on a game engine (Phaser) | Better for flashy action, but a large download for a game that is mostly inventory and one top-down map. |
 
+**In what order**
+
+| Order | Trade-off |
+|---|---|
+| **Run, chase, map (chosen)** | Death is balanced first; crates then give a way to replace losses. |
+| Run, map, chase | More variety sooner, but special rooms are dull without Legendaries and blueprints in them. |
+| Everything at once | Longest wait, and hard to tell which part is wrong if it feels off. |
+
 ## 3. The run
 
 1. You pick a map and press **Go**.
 2. The runner walks the areas and opens containers.
 3. Guards who spot the runner start a fight on the map.
-4. Loot goes into the pack. Loot and kills give XP straight away.
+4. Loot goes into the backpack; ammo, magazines and meds go into the rig. Loot and kills give XP straight away.
 5. The runner heads for the exit when any of the reasons below applies.
 6. On the way out, they open containers near their path and swap up.
 7. At the exit, everything carried goes to storage and you see a summary.
 
 **Reasons to head out**
-- A find doesn't fit in the pack.
-- Health falls below your "head out when hurt" setting (§6).
+- A find doesn't fit in the backpack.
+- Health falls below your "head out when hurt" setting (§7).
 - Ammo runs low: less than one full reload left for every gun carried. **(call)**
 - No food or water left and either meter is below 20. **(call)**
 - Every reachable container is open. **(call)**
 
-There is no manual extract. The keep list and the "head out when hurt" setting are standing orders: you set them at home and they lock when the run starts, so neither can be used as a hidden extract button. **(call)**
+There is no manual extract. The keep list and "head out when hurt" are standing orders: you set them at home and they lock when the run starts. **(call)**
 
 ### Map: Market blocks
 The same four areas as 1.0, with about 1.5 times the walking distance and container count. The whole map stays visible. **(call)**
 
-| Area | Opens at level | Guards |
-|---|---|---|
-| ValuMart ruins | 1 | Single enforcers and drones |
-| Shuttered gallery | 2 | Pairs of enforcers and drones |
-| Ration Depot 7 | 4 | Groups of 2-3, adding hounds and riot troopers |
-| Ministry of Culture vaults | 12 | Groups of 3-4, adding marksmen and medics; sometimes a Warden mech |
+| Area | Held by | Opens at level | Guards |
+|---|---|---|---|
+| ValuMart ruins | Valu | 1 | Single contractors and drones |
+| Shuttered gallery | Valu | 2 | Pairs, adding hounds; now and then a shield contractor |
+| Ration Depot 7 | Directorate | 4 | Groups of 2-3 enforcers and riot troopers |
+| Ministry of Culture vaults | Directorate | 12 | Groups of 3-4, adding marksmen and field medics |
 
 - Locked areas are visible and labelled "Opens at level N".
 - The runner visits areas from easiest to hardest, nearest container first within an area. **(call)**
-- **The runner skips an area whose guards badly outmatch their current gear and health.** The map labels it "Too dangerous with this gear". Without this, reaching level 4 would send a runner with the free pistol into the Depot, and there are no area switches to prevent it. **(call)**
+- **The runner skips an area whose guards badly outmatch their current gear and health.** The map labels it "Too dangerous with this gear". **(call)**
 - Containers and guards are placed afresh every run.
 - The eight 1.0 container types stay, with their item biases, cash and gear odds. Their noise values go.
 - The lootbox reveal stays and never pauses the run.
+- **Ghost coins** are found in safes, on tougher guards and as streak rewards. They use no slots, are lost on death, can't be sold, and are saved up for step 2.
 
 ### Run screen
 
@@ -85,92 +99,146 @@ MARKET BLOCKS                       Level 5 ▓▓▓▓░░
 Head 35  Chest 52/85  Stomach 70
 Arms 60 | 12 🩸       Legs 65 | 0 ✖
 Food ██████░░░░   Water ███░░░░░░░
-AK-47 22/30   Mags 2 full, 1 empty   Rounds 45
-Pack 9/12   Rig 5/6   Carrying $1,840
+Assault rifle 22/30   Mags 2 full, 1 empty   Rounds 45
+Backpack 9/14   Rig 5/8   $1,840   ◈ 3
 Now: searching a locker in ValuMart
 ```
 
-The "Now" line always says what the runner is doing and why ("Heading out: pack full"), since you can't steer them. **(call)**
+The "Now" line always says what the runner is doing and why ("Heading out: backpack full"), since you can't steer them. **(call)**
 
 The look carries over from 1.0: near-black, lime, pink and cyan, angled panels, Archivo Expanded. Designed for phones first.
 
-## 4. The pack
+## 4. Rarity
 
-Pack size works as in 1.0: 6 slots plus what your bag and clothes add. Similar items now stack.
+One ladder and one set of colours for everything in the game:
+
+| Rarity | Colour | Guns and gear get |
+|---|---|---|
+| Common | Grey | The standard item |
+| Uncommon | Green | One small stat bonus |
+| Rare | Blue | Better numbers and one perk |
+| Epic | Purple | Better numbers and two perks |
+| Legendary | Gold | Step 2 |
+| Mythic | Red | Step 2 |
+
+- In step 1, guns and gear go up to Epic. Loot items such as art and books still go up to Legendary, as in 1.0.
+- Found items roll their perks at random.
+- Items are named rarity plus plain name: "Epic Railgun", "Rare Level 2 helmet". Only Legendaries and Mythics have real names.
+- Interface accents must stay clearly different from rarity colours. **(call)**
+
+## 5. What the runner carries
+
+### Backpack
+6 slots plus the backpack's size. Holds loot, food and drink.
 
 | Item | Stack limit |
 |---|---|
 | Materials, seeds | 10 |
 | Food, drinks | 5 |
-| Meds | 3 **(call)** |
-| Magazines | 3 of the same kind **(call)** |
-| Loose rounds | 60; shotgun shells 20; .50 BMG 10 **(call)** |
 | Books, tech | 3 |
 | Art, artifacts | 1 |
 | Any Epic or Legendary item | 1 |
-| Guns, gear, cash | Use no slots |
+| Guns, gear, cash, ghost coins | Use no slots |
 
-### The rig
-Ammo, magazines and meds have their own storage, completely separate from the backpack. They never take pack slots, and loot never takes rig slots. Food and drink stay in the pack.
-
-The details below are **(call)**:
-- Everyone has 6 rig slots. Better rigs from the shop or loot add more.
-- A full rig never sends the runner home. Only a full pack does.
-- If a useful find doesn't fit, it replaces something in the rig that isn't useful, such as rounds for a gun the runner isn't carrying. If everything in the rig is useful, the find is left behind.
-- "Useful" means meds, and ammo or magazines that fit a carried gun.
-- A rig is equipped gear, so dying loses it and everything in it. The basic 6 slots always remain.
+### Rig
+Completely separate from the backpack. Holds only ammo, magazines and meds, which never take backpack slots. Loot never takes rig slots. The details are **(call)**:
+- 6 slots, plus the rig's size.
+- Stacks: magazines and cells 3 of a kind, meds 3, pistol and light rounds 60, heavy rounds 30, shells 20.
+- A full rig never sends the runner home.
+- If a useful find doesn't fit, it replaces something that isn't useful, such as rounds for a gun not being carried. If everything is useful, the find is left. "Useful" means meds, and ammo or magazines that fit a carried gun.
 
 ### Swapping up
-When a find doesn't fit:
+When a find doesn't fit in the backpack:
 1. Look at every slot that isn't protected.
 2. Take the lowest rarity. If tied, take the slot with the lowest total value.
 3. If the find is rarer, drop that whole slot and take the find. Otherwise leave the find.
 4. Either way, start heading out if not already doing so.
 
-### Protected slots
-- Items on the **keep list**, by single item or whole type.
-- Items that are part of your packed loadout, so an Uncommon vase never pushes out your last water bottle. **(call)**
+**Protected slots:** items on the keep list (single items or whole types), and food and drink that are part of your packed loadout **(call)**. Protection only affects swapping. Dying still loses everything.
 
-Protection only affects swapping. Dying still loses everything. "Keep what I need for my next station" arrives with the hideout.
+### Gear slots
 
-## 5. Fights
+| Slot | 1 | 2 | 3 |
+|---|---|---|---|
+| Helmet | Level 1: some protection | Level 2: good protection, better accuracy | Level 3: best protection, slower searching |
+| Armor | Level 1: chest | Level 2: chest and stomach | Level 3: arms and legs too, much slower |
+| Rig | Small: +2 slots | Medium: +4 | Large: +6, slower reloads |
+| Backpack | Small: +4 slots | Medium: +8 | Large: +14, slower walking |
+| Boots | Light: fastest | Standard: fewer leg fractures | Heavy: cancel the slowdown from heavy gear |
+| Tool | Pry bar: faster crates, lockers | Lockpicks: faster registers, cabinets | Cutter: much faster safes, cases |
+
+| Gear perk | Fits | Effect |
+|---|---|---|
+| Padded | Helmet, armor | Fewer bleeds |
+| Braced | Armor, boots | Fewer fractures |
+| Medic | Rig | Treats injuries faster |
+| Insulated | Backpack | Food and water drain slower |
+| Lucky | Backpack, tool | Slightly rarer loot |
+| Light | Any heavy gear | Less slowdown |
+
+A slot has fewer than two perks to offer in some cases (Rig, Tool). Those Epics get one perk plus a second stat bonus. **(call)**
+
+## 6. Fights
 
 - A guard group notices the runner at close range. The runner stops and both sides shoot automatically on the map until one side is down.
-- Fights should last roughly 3-10 seconds; the Warden can take longer. **(call)**
-- 1.0's guns and enemies carry over: damage, fire rate, magazine, reload, accuracy, armor piercing, primary and sidearm.
-- When every gun is empty, the runner fights with bare hands, which is weak.
-- The runner targets medics first, then marksmen, then the weakest guard, as in 1.0.
-- Guards can drop their 1.0 items (badges, drone cores and so on).
-- Lockers and safes can hold guns with rolled rarity and manufacturer, as in 1.0. Elemental guns wait for the Armorer. **(call)**
+- Fights should last roughly 3-10 seconds. **(call)**
+- The runner carries one primary and one sidearm, and switches when one runs dry.
+- They target field medics first, then marksmen, then the weakest guard, as in 1.0.
 - Guards never chase or arrive as reinforcements. Uncleared groups near the exit route can still fight.
+- With every gun empty, the runner fights with bare hands, which is weak.
+
+### The two sides
+
+| | The Directorate (government) | Valu (corporation) |
+|---|---|---|
+| Wants | To erase the past | To own it and sell it back |
+| Guards | Enforcer, riot trooper, marksman, field medic | Scanner drone, hound, contractor, shield contractor |
+| Fights with | Numbers, bullets, shields | Fewer, tougher, machines and lasers |
+| Does to you | Bleeds and fractures | Cuts through armor, rarely causes bleeds |
+| Ammo dropped | Light, heavy, shells | Pistol, charge cells |
+| Loot around them | Banned books, papers, seized art | Tech, food, cash, private collections |
+| Look | Pink and black, heavy, stencilled | Clean white and cyan, logos |
+
+Contractor and shield contractor are new. The other six come from 1.0. 1.0's guard drops (badges, drone cores, servos, scopes) stay.
+
+### Guns
+
+| Ammo | Loads as | Feel | Sidearms | Primaries |
+|---|---|---|---|---|
+| Pistol rounds | Magazine | Cheap, weak against armor | Pistol, Machine pistol | SMG, Heavy SMG |
+| Light rounds | Magazine | Accurate all-rounder | | Assault rifle, Burst rifle, LMG |
+| Heavy rounds | Magazine | Slow, punches through armor | Hand cannon | Battle rifle, Sniper rifle |
+| Shells | One at a time | Huge up close, poor against armor | | Pump shotgun, Auto shotgun |
+| Charge cells | The cell is the magazine | Rarely misses, burns through armor, scarce | Laser pistol | Laser rifle, Beam rifle, Railgun |
+
+- **Beam rifle:** gets stronger the longer it stays on one target.
+- **Railgun:** hits everyone in a line.
+- **Sniper rifle:** one large opening shot, then slow.
+- All guns are futuristic original designs and need new silhouettes. Guns share a visual style, not a displayed maker.
+
+| Gun perk | Effect |
+|---|---|
+| Fast reload | Reloads 25% faster |
+| Armor piercing | Ignores more armor |
+| Opening shot | First shot of each fight deals double damage |
+| Finisher | More damage to badly hurt guards |
+| Steady | Pain and arm injuries don't affect aim |
+| Saver | 20% chance a shot uses no ammo |
+| Crowd control | More damage when facing three or more guards |
 
 ### Ammo and magazines
-Ammo is limited. Every shot uses a round you brought or found. The details below are **(call)**.
+Every shot uses a round you brought or found.
+- **Magazines fit every gun using that ammo.** Sizes: pistol 18, light 30, heavy 10. Extended ones hold double and are found or bought. **(call)**
+- Reloading in a fight swaps in the fullest spare. With no loaded spare, the runner switches guns.
+- Between fights, after treating injuries, the runner refills magazines from loose rounds. This takes time.
+- Empty magazines and spent cells are kept.
+- **Cells** hold 20 shots and can't be refilled on a run. They recharge at home, about 10 minutes each, including while the game is closed. **(call)**
+- Shotguns load loose shells, even mid-fight.
+- Ammo and magazines come from guards, lockers, crates and the shop.
+- A bought or looted gun that needs a magazine or cell comes with one. Looted ones are partly loaded. **(call)**
+- Refilling your loadout at home loads magazines at once from stored rounds.
 
-| Ammo | Guns from 1.0 |
-|---|---|
-| Light pistol | .22 revolver, .38 snub-nose, Block 19, C96, Micro Uzzi, MB5 |
-| Heavy pistol | M1911, Desert Hawk, Tomson |
-| 12 gauge | Sawed-off, Wellington 870, Sparta-12 |
-| Rifle | SKS, AK-47, M4, M249 |
-| Heavy rifle | Mosin, Winston 1873, Garand |
-| .50 BMG | Garrett M82 |
-
-**Magazine-fed guns:** Block 19, Micro Uzzi, MB5, M1911, Desert Hawk, Tomson, AK-47, M4, M249, Garrett M82.
-- Each uses its own magazine, holding that gun's 1.0 magazine size.
-- Reloading in a fight swaps in the fullest spare magazine. With no loaded spare, the runner switches guns.
-- Between fights, the runner refills magazines from loose rounds. This takes time and happens after treating injuries.
-- Empty magazines are kept, never thrown away.
-
-**All other guns** load loose rounds directly, even mid-fight, and need no magazine.
-
-- Guards drop ammo for the guns they carry and sometimes magazines. Lockers and crates can hold both, and the shop sells both.
-- A bought or looted magazine-fed gun comes with one magazine. Looted ones are partly loaded.
-- Found ammo and magazines always go in the rig (§4).
-- Refilling your loadout at home loads every magazine at once from stored rounds.
-- One quality of each ammo type for now. Special rounds and extended magazines wait for the Armorer.
-
-## 6. Health
+## 7. Health
 
 | Part | HP | Share of hits **(call)** | At zero |
 |---|---|---|---|
@@ -193,78 +261,76 @@ Damage to a part already at zero spreads evenly across the parts that aren't. Bl
 
 Medkits don't work on a part at zero. Each med is used up in one use. **(call)**
 
-### Who treats
-The runner does, automatically, between fights, using the meds in the rig. Each treatment takes 2-8 seconds. Order: heavy bleed, critical head or chest HP, light bleed, part at zero, fracture, other HP, pain. **(call)**
+**Treatment.** The runner treats themselves between fights with meds from the rig. Each takes 2-8 seconds. Order: heavy bleed, critical head or chest HP, light bleed, part at zero, fracture, other HP, pain. **(call)**
 
-### Head out when hurt
-A setting: off, or a percentage of head or chest HP (default 35%). When on, an untreated heavy bleed also triggers it. It is checked after treatment, so a wound the runner can fix doesn't end the run.
+**Head out when hurt.** Off, or a percentage of head or chest HP (default 35%). When on, an untreated heavy bleed also triggers it. Checked after treatment, so a wound the runner can fix doesn't end the run.
 
-### Armor
-Armor protects only what it covers. 1.0 has no helmets, so this piece adds three. Vests cover the chest; riot gear and the bomb suit also cover stomach, arms and legs. The 1.0 armor's bonus health becomes stronger protection instead. **(call)**
+**Armor** protects only the parts it covers.
 
-### Food and water
-- Both run 0-100 and drain only during runs. Water drops faster: about 8 a minute against 5 for food.
-- The runner eats or drinks from the pack below 40. **(call)**
+**Food and water**
+- Both run 0-100 and drain only during runs: about 8 a minute for water, 5 for food.
+- The runner eats or drinks from the backpack below 40. **(call)**
 - At zero, HP drains slowly from all parts.
-- New drinks: water bottle, juice carton, canteen. Tea and coffee also count as drinks. ValuMart always stocks some.
+- New drinks: water bottle, juice carton, canteen. Tea and coffee also count. ValuMart always stocks some.
 
-## 7. Death
+## 8. Death
 
-You lose the pack, the rig and its contents, cash found on the run, and **all equipped guns and gear**. You keep XP, your level, and everything stored at home.
+You lose the backpack, the rig and everything in it, cash and ghost coins found on the run, and **all equipped guns and gear**. You keep XP, your level, and everything stored at home.
 
 - The runner returns home with every part at half HP and no injuries. **(call)**
-- The death summary shows what killed you, which part failed, and any item that would have helped ("Heavy bleed, no tourniquet" or "Ran out of rifle rounds"). **(call)**
-- **Free basic kit:** .22 revolver with 30 rounds, canvas tote, worn sneakers, one bandage, one water, one stale bread. Always offered when you have no gun you can load. It can't be sold or stored. **(call)**
+- The death summary shows what killed you, which part failed, and what would have helped ("Heavy bleed, no tourniquet" or "Ran out of light rounds"). **(call)**
+- **Free basic kit:** Common Pistol with one full magazine and 36 spare rounds, Small backpack, Light boots, one bandage, one water, one stale bread. Always offered when you have no gun you can load. It can't be sold or stored. **(call)**
 
-## 8. XP and levels
+## 9. XP and levels
 
 | Source | XP |
 |---|---|
 | Container | 3; safes and caches 10 |
-| Item by rarity | 2 / 5 / 12 / 30 / 80 |
+| Loot item, Common to Legendary | 2 / 5 / 12 / 30 / 80 |
 | First time finding an item | 10 times its item XP |
-| Kills | Drone 10, enforcer 15, hound or medic 25, riot or marksman 30, Warden 200 |
+| Kills | Drone 10, contractor or enforcer 15, hound or field medic 25, riot trooper, shield contractor or marksman 30 |
 | Extracting | 20, plus 10% per streak step, up to double |
 | Reading a book at home | 3 times its item XP, uses up the book |
 | Studying an artifact at home | 4.5 times its item XP, uses it up |
 
 - XP counts immediately and is never lost.
-- Level N to N+1 costs about `100 × N^1.4`.
+- Level N to N+1 costs about `100 × N^1.4`. No level cap.
 - Pace target: level 2 within two runs, level 4 in about 30 minutes, level 12 in about 5 hours.
-- Levels open map areas and shop gear. There is no level cap.
-- One skill point is banked per level, shown as "Skills coming later", so nobody loses out when the trees arrive. **(call)**
+- Levels open map areas and shop stock.
+- One skill point is banked per level, shown as "Skills coming later". **(call)**
 
-## 9. Home screen
+## 10. Home screen
 
-- **Runner:** body diagram, food and water, equipped gear, rig and packed supplies.
+- **Runner:** body diagram, food and water, gear, rig, backpack supplies.
 - **Loadout:** save one loadout of gear, ammo, magazines and supplies, and refill it from storage in one tap.
-- **Storage:** everything you own, unlimited. Sell, eat, drink, treat, read or study.
 - **Standing orders:** keep list and "head out when hurt".
-- **Shop:** buy ammo, magazines, meds, food, water and level-gated gear. Prices start from 1.0. Everything sells, including materials.
+- **Storage:** everything you own, no limit. Sell, eat, drink, treat, read or study.
+- **Shop:** ammo, magazines, meds, food, water, and Common guns and gear. Uncommon versions open a few levels later. Rare and Epic only come from runs in this step. **(call)**
 - **Go**, and the **Run again** toggle.
 
-Gear whose only 1.0 stat was stealth is left out of this piece; mixed gear loses only its stealth. **(call)**
+**Shop levels (call):** Pistol and SMG 1; Machine pistol and Pump shotgun 2; Assault rifle 3; Burst rifle and Laser pistol 4; Hand cannon and Heavy SMG 5; Battle rifle 7; Auto shotgun 8; Laser rifle 9; LMG 10; Sniper rifle 11; Beam rifle 13; Railgun 15. Gear size 1 at level 1, size 2 at 4, size 3 at 9.
 
 ### While the game is closed
 - HP refills in about 45 minutes from empty. Bleeds stop on arrival; fractures and zeroed parts heal in about 30 minutes. The right item fixes either at once. **(call)**
-- Food and water don't drain, and slowly recover to 50 so a broke player can always go again. **(call)**
+- Food and water don't drain, and slowly recover to 50. **(call)**
 - **Runs never progress.** Closing mid-run pauses it, and it resumes exactly where it was. A tab in the background still counts as open. **(call)**
 
 ### Run again
 While the game is open, the runner treats themselves from storage, refills the loadout and goes again after each successful run.
 - They wait until overall health is at least 70%. **(call)**
-- It switches off if the loadout can't be refilled, or after a death. It never re-equips replacement gear by itself.
+- It switches off if the loadout can't be refilled, or after a death. It never puts on replacement gear by itself.
 
-## 10. How it's made
+## 11. How it's made
 
 - Plain JavaScript modules, no framework and no build step, laid out as in `PLAN-2.0.md` §2.
 - Game rules never touch the page. All tuning numbers live in one balance file.
 - Randomness is seeded and saved with the run, so reloading can't change an outcome and bugs can be replayed.
 - Only the part of the screen that changed gets redrawn.
+- Every gun and piece of gear is its own object with a rarity and perks, so you can own several of a kind. Leave room for attachments (step 2) and rules-changing behaviours.
 - Saves use the new key `preserver.v2` with a version number. 1.0 saves are never touched.
 - Work stays off `main`, so the live 1.0 site is unaffected. 1.0 is also kept on the `v1.0` branch.
 
-## 11. Done when
+## 12. Done when
 
 **Checked by simulated runs (at least 5,000 per case)**
 - Level 1, free kit: 80-90% of runs get out alive.
@@ -272,16 +338,17 @@ While the game is open, the runner treats themselves from storage, refills the l
 - The same level 4 runner with no meds: at least 15 points lower.
 - The same runner with one magazine and no spare rounds: earns clearly less per run and heads out early.
 - With a sensible loadout, ammo is the reason for heading out in 5-20% of runs.
+- Every gun is the best choice in at least one realistic situation, counting ammo cost.
 - A typical run lasts 4-10 minutes.
 - No sequence of deaths leaves a player unable to start another run.
 
 **Checked by rules tests**
 - Stacking, swapping, keep list and loadout protection.
-- Ammo, magazines and meds never enter the pack; nothing else enters the rig.
-- Every injury, its treatment and the treatment order.
+- Ammo, magazines and meds never enter the backpack; nothing else enters the rig.
 - Rounds are never created or lost through reloading, refilling magazines, or saving and reopening.
+- Every injury, its treatment and the treatment order.
 - Each reason to head out triggers, and nothing the player does mid-run changes the outcome.
-- Death removes exactly what §7 says.
+- Death removes exactly what §8 says.
 - Closing and reopening mid-run gives the same result as never closing.
 
 **Checked in a browser, phone and desktop sizes**
@@ -292,6 +359,6 @@ While the game is open, the runner treats themselves from storage, refills the l
 **Checked by you**
 - You watch a few runs and want to press Go again.
 
-## 12. Left to the builder
+## 13. Left to the builder
 
-Exact numbers within the targets above, helmet and drink details, map geometry, enemy placement, animation, wording, and the danger estimate behind "Too dangerous with this gear".
+Exact numbers within the targets above, individual gun stats, drink details, map geometry, guard placement, silhouettes, animation, wording, and the danger estimate behind "Too dangerous with this gear".

@@ -1,6 +1,8 @@
 # Preserver 2.0 — plan
 
 Status: planning only. Nothing has been built yet.
+
+**Newer designs in `docs/superpowers/specs/` replace the parts of this plan they cover: the run, the Armorer (now crates and blueprints), keys and the first build steps.**
 1.0 stays live at preservergame.com until 2.0 is ready to replace it.
 
 ---
