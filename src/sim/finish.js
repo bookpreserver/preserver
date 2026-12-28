@@ -83,9 +83,23 @@ function describeDeath(state) {
   return { cause, part, by, hint: hintFor(state, { cause, part }) };
 }
 
+/** Whether the runner opened or beat anything. An empty trip earns no extraction reward. */
+const achieved = ({ containers, groups }) => containers.some(({ open }) => open) || groups.some(({ done }) => done);
+
+/** Raises the streak and pays the XP and ghost coins for getting out. Returns what was paid. */
+function rewardExtraction(state) {
+  state.streak += 1;
+  const xp = Math.round(B.xp.extract * Math.min(B.xp.streakMax, 1 + B.xp.streak * state.streak));
+  const streakCoins = state.streak % B.streakCoins.every === 0 ? B.streakCoins.coins : 0;
+  gainXp(state, xp);
+  state.coins += streakCoins;
+  return { xp, streakCoins };
+}
+
 /**
  * Ends the run and returns its summary, also kept in state.last. `items`, `equipment`, `cash` and
  * `coins` are what the runner gained, which is lost if `out` is false. `value` covers the first two.
+ * `streakCoins` were paid on top of `coins`.
  */
 export function finishRun(state, how) {
   const { run } = state;
@@ -97,13 +111,10 @@ export function finishRun(state, how) {
     + equipment.reduce((sum, inst) => sum + sellPrice(inst), 0);
   const death = out ? null : describeDeath(state); // needs the body and equipment as they were
 
-  let { xp } = run.tally;
+  let reward = { xp: 0, streakCoins: 0 };
   if (out) {
     bank(state);
-    state.streak += 1;
-    const bonus = Math.round(B.xp.extract * Math.min(B.xp.streakMax, 1 + B.xp.streak * state.streak));
-    gainXp(state, bonus);
-    xp += bonus;
+    if (achieved(run)) reward = rewardExtraction(state);
   } else {
     loseEverything(state);
     state.streak = 0;
@@ -111,7 +122,7 @@ export function finishRun(state, how) {
 
   state.run = null;
   state.last = {
-    out, items, equipment, cash, coins, value, xp,
+    out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
     kills: run.tally.kills, seconds: run.t, leaving: run.leaving, death,
   };
   return state.last;

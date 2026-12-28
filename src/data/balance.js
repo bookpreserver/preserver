@@ -134,6 +134,7 @@ export default {
     streak: 0.1, // added share of the extraction XP per run in a row
     streakMax: 2, // most the streak can multiply it by
   },
+  streakCoins: { every: 3, coins: 1 }, // ghost coins paid each time the streak reaches a multiple of `every`
   cellCharge: 600, // seconds to charge an empty cell
   deathHp: 0.5, // share of full HP the runner comes home with
   start: { cash: 50, leaveAt: 35 },

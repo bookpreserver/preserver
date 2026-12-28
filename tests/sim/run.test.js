@@ -580,6 +580,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
     { id: 'cell', n: 3, rounds: [20, 5, 0] }, { id: 'medkit', n: 1 },
   ];
   state.equipped.primary.loaded.rounds = 13;
+  state.run.containers[0].open = true;
   const equipped = copy(state.equipped);
   const xp = state.xp;
   const summary = finishRun(state, 'out');
@@ -596,7 +597,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   assert.equal(state.last, summary);
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
-    out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3,
+    out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
     value: 2 + 20 + 60 + 3 * 60 + 120, xp: 28, kills: 0, seconds: 0, leaving: null, death: null,
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');
@@ -604,8 +605,50 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
 
 test('the extraction bonus stops at double', () => {
   const state = kitRun(1, (s) => { s.streak = 50; });
+  state.run.containers[0].open = true;
   finishRun(state, 'out');
   assert.equal(state.xp, 40);
+});
+
+test('an empty trip gives no extraction XP and leaves the streak alone, but still banks', () => {
+  const state = kitRun(1, (s) => { s.streak = 2; });
+  state.equipped.sidearm.loaded.rounds = 1;
+  state.run.rig.stacks = [];
+  state.run.pack.stacks.push({ id: 'oil', n: 1 });
+  play(state); // low on ammo, so straight back out
+  assert.equal(state.last.out, true);
+  assert.equal(state.last.leaving, 'ammo');
+  assert.deepEqual([state.xp, state.last.xp, state.streak, state.coins], [0, 0, 2, 0]);
+  assert.deepEqual(state.items, { oil: 1 });
+});
+
+test('one opened container or one beaten group is enough for the extraction reward', () => {
+  for (const change of [(run) => { run.containers[0].open = true; }, (run) => { run.groups[0].done = true; }]) {
+    const state = kitRun();
+    change(state.run);
+    finishRun(state, 'out');
+    assert.deepEqual([state.xp, state.last.xp, state.streak], [22, 22, 1]);
+  }
+});
+
+test('every third extraction in a row pays one ghost coin, kept apart from coins found', () => {
+  const state = newState(1, 0);
+  const trip = (how, opened = true) => {
+    beginRun(state, 'blocks', kitSupplies());
+    state.run.containers[0].open = opened;
+    state.run.found.coins = 2;
+    const before = state.coins;
+    const { coins, streakCoins } = finishRun(state, how);
+    assert.equal(coins, 2);
+    assert.equal(state.coins - before, how === 'out' ? 2 + streakCoins : 0);
+    return streakCoins;
+  };
+  assert.deepEqual([1, 2, 3].map(() => trip('out')), [0, 0, 1]);
+  assert.equal(trip('out', false), 0, 'an empty trip must not pay again');
+  assert.equal(state.streak, 3);
+  assert.deepEqual([4, 5, 6].map(() => trip('out')), [0, 0, 1]);
+  assert.equal(trip('dead'), 0);
+  assert.deepEqual([1, 2, 3].map(() => trip('out')), [0, 0, 1]);
 });
 
 test('unused kit supplies are not banked, but anything beyond them is', () => {
