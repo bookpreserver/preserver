@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeGear, makeGun } from '../../src/sim/equipment.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
-import { KEY, open, saved, SIZES } from './helpers.js';
+import { atBothSizes, button, eventually, KEY, open, saved, seen, SIZES, tab } from './helpers.js';
 
 const ELSEWHERE = 'Preserver is open in another tab. Tap to play here.';
 const NOT_SAVING = "This browser isn't saving your progress.";
@@ -16,35 +16,8 @@ function game(change = () => {}) {
   return state;
 }
 
-/** Runs a test at phone and desktop size, on a page that must end without any problems. */
-function atBothSizes(name, options, body) {
-  for (const size of SIZES) {
-    test(`${name} (${size.width}×${size.height})`, async () => {
-      const { page, close, problems } = await open({ ...size, ...options() });
-      try {
-        await body(page, size);
-        assert.deepEqual(problems, []);
-      } finally {
-        await close();
-      }
-    });
-  }
-}
-
-const button = (page, name) => page.getByRole('button', { name });
-const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
 const row = (page, name) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name }) });
-const seen = (locator) => locator.waitFor({ state: 'visible' });
 const cash = (page) => page.getByTestId('cash').textContent();
-
-// Polls until the check holds, for things that change a moment later.
-async function eventually(check, what) {
-  for (let i = 0; i < 50; i++) {
-    if (await check()) return;
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
-  }
-  assert.fail(`never happened: ${what}`);
-}
 
 atBothSizes('new game shows Go, the runner and the free kit', () => ({}), async (page, { height }) => {
   await seen(page.getByRole('img', { name: 'Your runner' }));

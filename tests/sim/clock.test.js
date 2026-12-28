@@ -201,6 +201,7 @@ test('closing and reopening mid-run gives the same result as never closing', () 
 
     const data = new Map();
     const store = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+    assert.ok(closed.run, 'closed in the middle of a run');
     assert.ok(save(store, closed));
     const { state: reopened } = load(store, NOW + DAY);
     advance(reopened, NOW + DAY, false);

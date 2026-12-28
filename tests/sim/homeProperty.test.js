@@ -232,3 +232,45 @@ test('random careers never create or lose magazines or rounds, go negative, or r
   assert.ok(runs > 50, `only ${runs} runs`);
   assert.ok(deaths > 5, `only ${deaths} deaths`);
 });
+
+/** A runner with a stocked storage, out on a run. */
+function outAndStocked(seed) {
+  const state = newState(seed, 0);
+  Object.assign(state, { xp: 1000, cash: 20000 });
+  for (const id of Object.keys(ITEMS)) state.items[id] = 60;
+  for (const id of ['smg', 'arifle', 'armor1', 'helmet1', 'smg', 'armor1']) assert.ok(buy(state, id, 1).ok, id);
+  for (const { uid, id } of state.equipment.slice(1, 4)) if (seed % 3 || id !== 'armor1') assert.ok(equip(state, uid).ok);
+  assert.ok(go(state, 'blocks').ok);
+  return state;
+}
+
+// Buying a gun takes a uid, so the guns found later have others. That is all that may differ.
+const withoutUids = (value) => JSON.parse(JSON.stringify(value, (key, inner) => (key === 'uid' ? undefined : inner)));
+
+test('nothing the player does during a run changes how it goes or what it brings home', () => {
+  const done = {};
+  const endings = new Set();
+  for (let seed = 1; seed <= 24; seed++) {
+    const left = outAndStocked(seed); // left alone
+    const busy = structuredClone(left);
+    const src = { rng: seed };
+    for (let tick = 0; left.run || busy.run; tick++) {
+      if (busy.run && tick % 7 === 0) {
+        const name = pick(src, Object.keys(ACTIONS));
+        const [{ ok }] = ACTIONS[name](busy, src);
+        if (ok) done[name] = (done[name] ?? 0) + 1;
+      }
+      // The finds, wounds, fights and choices are the same, tick for tick.
+      const events = stepRun(left).filter(({ type }) => type !== 'level');
+      assert.deepEqual(withoutUids(stepRun(busy).filter(({ type }) => type !== 'level')), withoutUids(events));
+      if (tick % 100 === 0) assert.deepEqual(withoutUids([busy.run, busy.body]), withoutUids([left.run, left.body]));
+    }
+    // XP from books adds to the level reached, but not to the run's own.
+    const result = ({ last: { level, ...last }, body, equipped, streak, coins }) => withoutUids({ last, body, equipped, streak, coins });
+    assert.deepEqual(result(busy), result(left), `seed ${seed}`);
+    endings.add(left.last.out);
+  }
+  // Only what Storage and Shop allow during a run was done, and all of it was.
+  assert.deepEqual(Object.keys(done).sort(), ['buy', 'sellEquipment', 'sellItem', 'setAgain', 'use']);
+  assert.equal(endings.size, 2, 'some got out and some died');
+});

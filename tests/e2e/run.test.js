@@ -2,49 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stepRun } from '../../src/sim/run.js';
 import { anyRunning, equipped, fillPack, game, levelXp, running } from './games.js';
-import { KEY, open, saved, SIZES } from './helpers.js';
+import {
+  atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab,
+} from './helpers.js';
 
 const LONG = 20000; // ms, for what takes a whole run at high speed
 const GOOD_SEED = 3; // a free kit run that gets out
 const BAD_SEED = 7; // and one that does not
 
-/** Runs a test at phone and desktop size, on a page that must end without any problems. */
-function atBothSizes(name, options, body) {
-  for (const size of SIZES) {
-    test(`${name} (${size.width}×${size.height})`, async () => {
-      const { page, close, problems } = await open({ ...size, ...options() });
-      try {
-        await body(page, size);
-        assert.deepEqual(problems, []);
-      } finally {
-        await close();
-      }
-    });
-  }
-}
-
-const button = (page, name) => page.getByRole('button', { name });
-const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
-const seen = (locator, timeout) => locator.waitFor({ state: 'visible', timeout });
-const runScreen = (page) => page.getByRole('group', { name: 'Run in progress' });
-const summary = (page) => page.getByRole('group', { name: 'Run summary' });
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
-
-/** Saves the game as it is this moment, and returns it. */
-async function snapshot(page) {
-  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
-  return saved(page);
-}
-
-// Polls until the check holds, for things that change a moment later.
-async function eventually(check, what, tries = 100) {
-  for (let i = 0; i < tries; i++) {
-    if (await check()) return;
-    await new Promise((resolve) => { setTimeout(resolve, 50); });
-  }
-  assert.fail(`never happened: ${what}`);
-}
 
 /** Collects what the map draws: each text, each camera position and where each figure stands. */
 function watchCanvas() {
@@ -92,6 +59,65 @@ atBothSizes('the run screen has no control that affects the run', () => ({
   while (start.run.t < after.run.t - 0.01) stepRun(start);
   assert.deepEqual(after.run, start.run);
   assert.equal(after.again, true);
+});
+
+atBothSizes('nothing jumps while a run updates, on any tab', () => ({
+  state: running(({ run }) => run.phase === 'open', (state) => {
+    for (const id of ['beans', 'rice', 'water', 'paper', 'oil', 'bust', 'radio', 'phone', 'scrapm', 'seeds', 'coin', 'vase']) state.items[id] = 3;
+  }, GOOD_SEED),
+  query: '?speed=15',
+}), async (page, { width }) => {
+  await page.setViewportSize({ width, height: 600 }); // short enough to scroll at both sizes
+  for (const name of ['Runner', 'Storage', 'Shop']) {
+    await tab(page, name);
+    await page.evaluate(() => {
+      scrollTo(0, 150);
+      // The panels of the run screen, and the rows of Storage and Shop.
+      const inView = [...document.querySelectorAll('.run > *, .run-side > *, .entries > li')].filter((node) => {
+        const { top, bottom, height } = node.getBoundingClientRect();
+        return height > 0 && bottom > 0 && top < innerHeight;
+      });
+      const places = () => [scrollY, ...inView.map((node) => Math.round(node.getBoundingClientRect().top))].join();
+      window.watched = { from: scrollY, count: inView.length, places: new Set() };
+      const look = () => {
+        window.watched.places.add(places());
+        window.watching = requestAnimationFrame(look);
+      };
+      look();
+    });
+    const before = await snapshot(page);
+    const opened = ({ run }) => run.containers.filter(({ open: isOpen }) => isOpen).length;
+    await eventually(async () => opened(await snapshot(page)) >= opened(before) + 2, `${name}: the run goes on`);
+    const { from, count, places } = await page.evaluate(() => {
+      cancelAnimationFrame(window.watching);
+      return { ...window.watched, places: [...window.watched.places] };
+    });
+    assert.ok(from > 0 && count > 2, `${name} scrolls`);
+    assert.equal(places.length, 1, `${name}: ${places.join(' | ')}`);
+  }
+  assert.ok(await snapshot(page).then(({ run }) => run), 'the run is still going');
+});
+
+atBothSizes('no tap is lost while a run updates', () => ({
+  state: running(({ run }) => run.phase === 'open', (state) => { state.cash = 500; }, GOOD_SEED), query: '?speed=15',
+}), async (page) => {
+  /** Presses a button, holds it until the runner has opened two more containers, and lets go. */
+  const slowTap = async (target) => {
+    await target.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await target.boundingBox();
+    const opened = async () => (await snapshot(page)).run.containers.filter(({ open: isOpen }) => isOpen).length;
+    const before = await opened();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await eventually(async () => await opened() >= before + 2, 'the run goes on');
+    await page.mouse.up();
+  };
+  await slowTap(button(page, /^Run again/));
+  assert.equal((await saved(page)).again, true);
+  await tab(page, 'Shop');
+  await slowTap(button(page, /^Buy 1 Bandage/));
+  const { items, cash } = await saved(page);
+  assert.deepEqual([items.bandage, cash], [1, 495]);
 });
 
 atBothSizes('locked and dangerous areas are labelled', () => ({
@@ -148,6 +174,19 @@ atBothSizes('the Now line changes and always says why the runner is leaving', ()
   assert.ok(lines.has('Heading out: low on ammo'));
   assert.deepEqual(unexplained, []);
   await seen(summary(page).getByText('Headed out: low on ammo'));
+});
+
+atBothSizes('a runner who finds every open area too dangerous says so, from Go to the summary', () => ({
+  state: game((state) => { // hurt, but not enough to head home for it
+    state.body.parts.chest.hp = 30;
+    state.body.parts.head.hp = 13;
+  }),
+}), async (page) => {
+  await button(page, /^Go/).click();
+  await seen(page.getByRole('status').getByText('Every open area looks too dangerous right now.'));
+  await seen(runScreen(page).getByText('Heading out: every open area left is too dangerous'));
+  await seen(page.getByRole('heading', { name: 'Back safe' }), LONG);
+  await seen(summary(page).getByText('Headed out: every open area left was too dangerous'));
 });
 
 atBothSizes('while something else happens on the way out, the reason stays on screen', () => ({

@@ -1,5 +1,7 @@
 // Serves the repo and opens the game in a browser.
 
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -68,3 +70,39 @@ export async function open({ width, height, state, query = '', init, scale = 1, 
 
 /** What is in the save right now. */
 export const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+
+/** Saves the game as it is this moment, and returns it. */
+export async function snapshot(page) {
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+  return saved(page);
+}
+
+/** Runs a test at phone and desktop size, on a page that must end without any problems. */
+export function atBothSizes(name, options, body) {
+  for (const size of SIZES) {
+    test(`${name} (${size.width}×${size.height})`, async () => {
+      const { page, close, problems } = await open({ ...size, ...options() });
+      try {
+        await body(page, size);
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
+    });
+  }
+}
+
+export const button = (page, name) => page.getByRole('button', { name });
+export const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
+export const seen = (locator, timeout) => locator.waitFor({ state: 'visible', timeout });
+export const runScreen = (page) => page.getByRole('group', { name: 'Run in progress' });
+export const summary = (page) => page.getByRole('group', { name: 'Run summary' });
+
+/** Polls until the check holds, for things that change a moment later. */
+export async function eventually(check, what, tries = 100) {
+  for (let i = 0; i < tries; i++) {
+    if (await check()) return;
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
+  assert.fail(`never happened: ${what}`);
+}
