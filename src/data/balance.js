@@ -33,6 +33,16 @@ export default {
     light: 0.5, // share of the item's penalty that remains
   },
   // Times are in seconds.
+  fight: {
+    firstShot: 0.3, // the runner's
+    guardFirst: 0.4, // a guard's first shot comes between this and its rate
+    switch: 0.35, // time to change guns
+    acc: { min: 0.15, max: 0.98 },
+    crit: 2, // damage multiplier
+    fists: { dmg: 4, rate: 0.7, acc: 0.8 },
+    minShells: 2, // loaded before firing a shotgun that ran dry, with no other gun ready
+    limit: 120, // guards still standing then withdraw
+  },
   body: {
     hp: PART_HP,
     hitShare: { head: 8, chest: 35, stomach: 15, armL: 10, armR: 10, legL: 11, legR: 11 },

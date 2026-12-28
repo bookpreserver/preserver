@@ -99,6 +99,15 @@ export function swapMag(rig, gun) {
   return true;
 }
 
+/** Whether loadShell or swapMag would leave the gun able to fire. */
+export function canReload(rig, gun) {
+  const { ammo, use } = GUNS[gun.id];
+  const loaded = gun.loaded?.rounds ?? 0;
+  if (ammo === 'shell') return loaded < gun.loaded.size && Boolean(smallestStack(rig, 'r_shell'));
+  const spare = fullestSpare(rig, ammo)?.rounds ?? 0;
+  return spare > loaded && spare >= use;
+}
+
 /** Moves one loose shell into a shotgun. */
 export function loadShell(rig, gun) {
   const shells = smallestStack(rig, 'r_shell');

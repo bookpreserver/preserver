@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addToRig, swapMag, loadShell, refillMags, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
+import { addToRig, canReload, swapMag, loadShell, refillMags, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
@@ -274,4 +274,15 @@ test('canLoad says whether home storage can arm a gun', () => {
   assert.equal(canLoad(gunOf('pump', 0, 6), { r_shell: 1 }), true);
   assert.equal(canLoad(gunOf('lrifle', 0, 20), {}), false);
   assert.equal(canLoad(gunOf('lrifle', null), { cell: 1 }), true);
+});
+
+test('canReload needs a spare that lets the gun fire, or a shell and room for it', () => {
+  assert.equal(canReload(rigOf(6, mags('m_light', 0, 3)), gunOf('arifle', 0, 30)), true);
+  assert.equal(canReload(rigOf(6, mags('m_light', 0, 3)), gunOf('arifle', null)), true);
+  assert.equal(canReload(rigOf(6, mags('m_light', 0)), gunOf('arifle', 0, 30)), false);
+  assert.equal(canReload(rigOf(6, mags('m_pistol', 9), loose('r_light', 9)), gunOf('arifle', 0, 30)), false);
+  assert.equal(canReload(rigOf(6, mags('cell', 1)), gunOf('rail', 0, 20)), false); // it uses 2 per shot
+  assert.equal(canReload(rigOf(6, loose('r_shell', 1)), gunOf('pump', 5, 6)), true);
+  assert.equal(canReload(rigOf(6, loose('r_shell', 1)), gunOf('pump', 6, 6)), false);
+  assert.equal(canReload(rigOf(6), gunOf('pump', 0, 6)), false);
 });
