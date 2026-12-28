@@ -33,6 +33,13 @@
 
   --font: Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --tabs-height: 60px;
+  --bottom-bar: calc(var(--tabs-height) + env(safe-area-inset-bottom)); /* what the tabs take off the bottom */
+
+  /* Measured in app.js. The header's includes the safe area at the top. */
+  --header-height: calc(62px + env(safe-area-inset-top));
+  --view-head-height: 0px;
+  --dock-height: 0px;
+
   --side: 16px;
   --cut: 14px; /* how much is cut off an angled corner */
 }

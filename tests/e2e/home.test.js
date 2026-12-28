@@ -129,6 +129,7 @@ atBothSizes('equip, unequip and sell a gun', () => ({
   await button(page, /^Rare SMG/).click();
   await button(page, /^Sell for \$120/).click();
   assert.equal(await cash(page), '$50');
+  await page.waitForTimeout(350); // a quicker second tap does not count
   await button(page, /^Tap again to sell/).click();
   assert.equal(await cash(page), '$170');
   assert.equal(await button(page, /^Rare SMG/).count(), 0);
@@ -263,6 +264,7 @@ atBothSizes('second tab takes over; the first says so and stops saving', () => (
   const second = await first.context().newPage();
   await second.goto(first.url());
   await seen(first.getByText(ELSEWHERE));
+  assert.equal(await first.evaluate(() => document.activeElement.textContent), ELSEWHERE);
   const before = await first.evaluate(() => window.saves);
 
   await tab(second, 'Shop');
@@ -277,6 +279,55 @@ atBothSizes('second tab takes over; the first says so and stops saving', () => (
   assert.equal(await cash(first), '$495');
   assert.equal(await first.getByText(ELSEWHERE).isVisible(), false);
   await seen(button(first, /^Go/));
+});
+
+/** Makes every later save in this page fail, as when storage is full. */
+function failSaves() {
+  Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+}
+
+/** Buys a bandage in one tab, lets a second one take over, and returns both. */
+async function buyThenLeave(first) {
+  await tab(first, 'Shop');
+  await button(first, /^Buy 1 Bandage/).click();
+  assert.equal(await cash(first), '$495');
+  const second = await first.context().newPage();
+  await second.goto(first.url());
+  await seen(first.getByText(ELSEWHERE));
+  assert.equal(await cash(second), '$500');
+  return second;
+}
+
+atBothSizes('taking back over keeps play that could not be saved', () => ({
+  state: game((state) => { state.cash = 500; }), init: failSaves,
+}), async (first) => {
+  await buyThenLeave(first);
+  await button(first, ELSEWHERE).click();
+  assert.equal(await cash(first), '$495');
+});
+
+atBothSizes('taking back over prefers a newer save to play that could not be saved', () => ({
+  state: game((state) => { state.cash = 500; }),
+}), async (first) => {
+  await seen(button(first, /^Go/));
+  await first.evaluate(failSaves);
+  const second = await buyThenLeave(first);
+  await tab(second, 'Shop');
+  await button(second, /^Buy 3 Bandage/).click();
+  await button(first, ELSEWHERE).click();
+  assert.equal(await cash(first), '$485');
+});
+
+atBothSizes('a double-click does not confirm a sale', () => ({
+  state: game((state) => { state.equipment.push(makeGun(state, state, 'smg', 3)); }),
+}), async (page) => {
+  await tab(page, 'Storage');
+  await button(page, /^Epic SMG/).click();
+  await button(page, /^Sell for/).dblclick();
+  assert.equal(await cash(page), '$50');
+  await page.waitForTimeout(350);
+  await button(page, /^Tap again to sell/).click();
+  assert.equal(await cash(page), '$290');
 });
 
 atBothSizes('without BroadcastChannel the game still works', () => ({ init: () => { delete window.BroadcastChannel; } }), async (page) => {
@@ -321,7 +372,7 @@ function crowded(state) {
   state.againOff = 'Run again is off. Short of extended light magazine ×2, light rounds ×120 and tourniquet ×1.';
 }
 
-for (const width of [320, ...SIZES.map((size) => size.width)]) {
+for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) {
   test(`no sideways scrolling and no console errors (${width} wide)`, async () => {
     const { page, close, problems } = await open({ width, height: 800, state: game(crowded) });
     const check = async (where) => {
@@ -352,3 +403,76 @@ for (const width of [320, ...SIZES.map((size) => size.width)]) {
     }
   });
 }
+
+/** A runner with three wounds to treat and a saved loadout they cannot fill. */
+function hurtAndShort(state) {
+  crowded(state);
+  state.body.parts.legL.broken = true;
+  state.loadout = { gear: {}, rig: [{ id: 'surgery', n: 3 }, { id: 'r_heavy', n: 30 }], pack: [{ id: 'canteen', n: 3 }] };
+}
+
+const NOTE_SIZES = [[375, 812], [768, 1024], [999, 1500], [1000, 700], [1024, 768], [1280, 720], [1920, 1080]];
+for (const [width, height] of NOTE_SIZES) {
+  test(`a note covers neither Go nor the tabs (${width}×${height})`, async () => {
+    const { page, close, problems } = await open({ width, height, state: game(hurtAndShort) });
+    try {
+      assert.equal(await page.locator('.wound-list > li').count(), 3);
+      await button(page, 'Refill').click();
+      const note = page.locator('#note p');
+      await seen(note);
+      for (const scroll of [0, 1e6]) {
+        await page.evaluate((y) => scrollTo(0, y), scroll);
+        const a = await note.boundingBox();
+        assert.ok(a.y >= 0 && a.x >= 0 && a.x + a.width <= width && a.y + a.height <= height, 'the note is on the screen');
+        for (const other of [button(page, /^Go/), page.getByRole('navigation')]) {
+          const b = await other.boundingBox();
+          const apart = a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+          assert.ok(apart, `note ${JSON.stringify(a)} covers ${JSON.stringify(b)}`);
+        }
+      }
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+/** What has the focus, and whether any of it can be seen. Null when nothing has. */
+const focused = (page) => page.evaluate(() => {
+  const node = document.activeElement;
+  if (node === document.body) return null;
+  const { left, top, width, height } = node.getBoundingClientRect();
+  const shares = [0.1, 0.3, 0.5, 0.7, 0.9];
+  const visible = shares.some((x) => shares.some((y) => node.contains(document.elementFromPoint(left + width * x, top + height * y))));
+  return { name: node.getAttribute('aria-label') ?? node.textContent ?? node.type, visible };
+});
+
+atBothSizes('tabbing never leaves the focus behind a bar', () => ({
+  state: game((state) => {
+    hurtAndShort(state);
+    for (const id of ['beans', 'rice', 'oil', 'bust', 'radio', 'phone', 'scrapm', 'coin', 'vase', 'cloth']) state.items[id] = 3;
+  }),
+}), async (page) => {
+  for (const name of ['Runner', 'Storage', 'Shop']) {
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await tab(page, name);
+      await page.evaluate((toEnd) => {
+        document.activeElement.blur();
+        getSelection().removeAllRanges();
+        scrollTo(0, toEnd ? 1e6 : 0);
+      }, key !== 'Tab');
+      const hidden = [];
+      const names = new Set();
+      for (let i = 0; i < 150; i++) {
+        await page.keyboard.press(key);
+        const at = await focused(page);
+        if (!at && names.size > 15) break; // past the end; before that it only wrapped round from the tabs
+        if (!at) continue;
+        names.add(at.name);
+        if (!at.visible) hidden.push(at.name);
+      }
+      assert.ok(names.size > 15, `${name} has only ${names.size} controls`);
+      assert.deepEqual(hidden, [], `${name}, ${key}`);
+    }
+  }
+});

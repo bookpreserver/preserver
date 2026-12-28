@@ -3,7 +3,7 @@
 import B, { PARTS } from '../data/balance.js';
 import { newState } from './state.js';
 
-const KEY = 'preserver.v2';
+export const KEY = 'preserver.v2';
 const BAD = `${KEY}.bad`;
 
 /** MIGRATIONS[i] takes a save from version i + 1 to i + 2. */

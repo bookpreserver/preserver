@@ -10,6 +10,8 @@
 }
 
 html {
+  /* Keeps what has the focus clear of the bars. */
+  scroll-padding: calc(var(--header-height) + var(--view-head-height) + 4px) 0 calc(var(--bottom-bar) + var(--dock-height) + 4px);
   scrollbar-color: var(--line) var(--bg);
 }
 
@@ -219,7 +221,7 @@ h1::after {
 main {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 max(var(--side), env(safe-area-inset-right)) calc(var(--tabs-height) + env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
+  padding: 0 max(var(--side), env(safe-area-inset-right)) var(--bottom-bar) max(var(--side), env(safe-area-inset-left));
 }
 
 .notice {
@@ -237,7 +239,7 @@ main {
   position: fixed;
   z-index: 4;
   right: var(--side);
-  bottom: calc(var(--tabs-height) + env(safe-area-inset-bottom) + var(--dock-height, 0px) + 10px);
+  bottom: calc(var(--bottom-bar) + var(--dock-height) + 10px);
   left: var(--side);
   display: flex;
   justify-content: center;
@@ -409,7 +411,7 @@ input:disabled {
 .view-head {
   position: sticky;
   z-index: 2;
-  top: 62px;
+  top: var(--header-height);
   margin: 0 calc(-1 * var(--side));
   padding: 12px var(--side) 8px;
   background: linear-gradient(var(--bg) 88%, transparent);
@@ -693,6 +695,7 @@ input:disabled {
 @media (min-width: 1000px) {
   :root {
     --tabs-width: 96px;
+    --bottom-bar: 0px;
     --side: 24px;
   }
 
@@ -719,7 +722,7 @@ input:disabled {
   }
 
   #tabs {
-    top: 57px;
+    top: var(--header-height);
     right: auto;
     width: var(--tabs-width);
     padding: 12px 0;
@@ -744,12 +747,14 @@ input:disabled {
   }
 
   .view-head {
-    top: 57px;
+    top: var(--header-height);
   }
 
+  /* Go is in the middle column, at any height. This is as wide as the column beside it. */
   #note {
     bottom: 24px;
     left: auto;
+    width: max(230px, (min(100vw - var(--tabs-width), 1240px) - 488px) / 2);
   }
 }
 

@@ -9,7 +9,7 @@ import { el, keyed, setAttr, setText, show } from './dom.js';
 import { equipmentRow } from './equipmentRow.js';
 import { money, number, timeLeft } from './format.js';
 import { icon } from './icons.js';
-import { button, confirmButton, entry, filters, lockedLine, SLOT_NAMES } from './parts.js';
+import { button, confirmButton, entry, filters, lockedLine, ROUNDS_STEP, SLOT_NAMES } from './parts.js';
 
 const GROUPS = [
   { id: 'gear', name: 'Guns and gear' },
@@ -25,7 +25,6 @@ const GROUPS = [
 ];
 
 const USES = { food: 'Eat', drink: 'Drink', med: 'Treat', book: 'Read', art: 'Study', relic: 'Study' };
-const AMMO_STEP = 10; // sold one at a time, rounds are worth next to nothing
 
 const SLOTS = Object.keys(SLOT_NAMES);
 const slotOrder = ({ id }) => SLOTS.indexOf(definition(id).slot);
@@ -47,7 +46,7 @@ function contents(state, { types }) {
 function itemRow(ctx, id, ontoggle) {
   const { name, type, rarity, icon: art, text } = ITEMS[id];
   const count = () => ctx.state.items[id] ?? 0;
-  const few = type === 'ammo' ? AMMO_STEP : 1;
+  const few = type === 'ammo' ? ROUNDS_STEP : 1;
 
   const more = () => {
     const useIt = button(USES[type], () => {

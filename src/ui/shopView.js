@@ -10,7 +10,7 @@ import { el, keyed, setText, show } from './dom.js';
 import { equipmentDetails } from './equipmentRow.js';
 import { money, number } from './format.js';
 import { icon } from './icons.js';
-import { button, entry, filters, SLOT_NAMES } from './parts.js';
+import { button, entry, filters, ROUNDS_STEP, SLOT_NAMES } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
 
 const ofTypes = (...types) => ({ id }) => types.includes(ITEMS[id]?.type);
@@ -22,8 +22,6 @@ const GROUPS = [
   { id: 'gun', name: 'Guns', sells: ({ id }) => id in GUNS },
   { id: 'gear', name: 'Gear', sells: ({ id }) => id in GEAR },
 ];
-
-const ROUNDS_STEP = 10; // the smaller amount to buy rounds in; the larger is a full stack
 
 const keyOf = ({ id, rarity }) => `${id} ${rarity}`;
 

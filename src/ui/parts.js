@@ -33,15 +33,22 @@ export function bar(className = '') {
   return node;
 }
 
-const CONFIRM_FOR = 4000; // ms that a second tap counts
+/** How many rounds one press buys, sells, packs or removes. */
+export const ROUNDS_STEP = 10;
+
+const CONFIRM_AFTER = 300; // ms before a second tap counts, so that a double-click does not confirm
+const CONFIRM_FOR = 4000; // ms after which it no longer does
 
 /** A button that asks for a second tap when `asks`. `update(label)` sets what it says before that. */
 export function confirmButton({ asks, question, className = '', onclick }) {
   let label = '';
   let timer = null;
+  let askedAt = 0;
   const text = el('span', { 'aria-live': 'polite' });
   const node = button(text, () => {
+    if (timer && performance.now() - askedAt < CONFIRM_AFTER) return;
     if (asks && !timer) {
+      askedAt = performance.now();
       timer = setTimeout(disarm, CONFIRM_FOR);
       draw();
       return;

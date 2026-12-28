@@ -8,10 +8,9 @@ import { RIG_TYPES } from '../sim/rig.js';
 import { LOCKED } from '../sim/storage.js';
 import { el, keyed, setText, show } from './dom.js';
 import { icon } from './icons.js';
-import { button, lockedLine, panel, warning } from './parts.js';
+import { button, lockedLine, panel, ROUNDS_STEP, warning } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
 
-const ROUNDS_STEP = 10; // how many rounds one press adds or removes
 
 /** Stacks as one { id, n } per item. */
 function merged(stacks) {

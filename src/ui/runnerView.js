@@ -68,10 +68,6 @@ export function mount(root, ctx) {
     el('div', { class: 'plans' }, loadout, orders, el('p', { class: 'skills' }, el('span', {}, 'Skills coming later'), skills)),
     controls,
   );
-  // Notes are shown above the controls, whatever their height. It is 0 while the tab is hidden.
-  new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--dock-height', `${controls.offsetHeight}px`);
-  }).observe(controls);
 
   refresh = () => {
     const check = checkGo(ctx.state, MAP.id);

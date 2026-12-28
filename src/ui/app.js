@@ -1,7 +1,7 @@
 // Starts the game and keeps it going: owns the state, passes time, saves, and switches screens.
 
 import { advance } from '../state/clock.js';
-import { load, save } from '../state/save.js';
+import { KEY, load, save } from '../state/save.js';
 import { levelOf } from '../sim/xp.js';
 import { el, setAttr, setText, show } from './dom.js';
 import { money, number } from './format.js';
@@ -67,6 +67,8 @@ function note(text) {
 let state;
 let playing = false; // false while another tab has the game
 let savedAt = 0;
+let saveFailed = false; // whether the latest save did
+let known; // the save as this tab last read or wrote it
 let current = 'runner';
 
 const ctx = {
@@ -87,9 +89,20 @@ const ctx = {
   go: openTab,
 };
 
+/** The save as it is stored, or undefined if storage cannot be read. */
+function stored() {
+  try {
+    return store.getItem(KEY);
+  } catch {
+    return undefined;
+  }
+}
+
 function saveNow() {
   savedAt = Date.now();
-  if (!save(store, state)) warn('blocked');
+  saveFailed = !save(store, state);
+  if (saveFailed) warn('blocked');
+  else known = stored();
 }
 
 function passTime(open) {
@@ -98,12 +111,16 @@ function passTime(open) {
   advance(state, to, open);
 }
 
-/** Reads the save and starts playing from it. */
+/** Reads the save, unless the game in memory is newer and could not be saved, and starts playing. */
 function start() {
-  const loaded = load(store, now());
-  // With storage blocked there is only the game in memory.
-  if (!state || loaded.note !== 'blocked') state = loaded.state;
-  if (WARNINGS[loaded.note]) warn(loaded.note);
+  const onlyInMemory = state && saveFailed && stored() === known;
+  if (!onlyInMemory) {
+    const loaded = load(store, now());
+    state = loaded.state;
+    known = stored();
+    saveFailed = loaded.note === 'blocked';
+    if (WARNINGS[loaded.note]) warn(loaded.note);
+  }
   passTime(false);
   playing = true;
   savedAt = Date.now();
@@ -143,6 +160,15 @@ function redraw() {
   VIEWS[current].view.update(ctx);
 }
 
+/** Tells the styles how much of the screen the bars take, for notes and for scrolling to the focus. Hidden bars take none. */
+function measureBars() {
+  const height = (selector) => [...document.querySelectorAll(selector)].reduce((sum, node) => sum + node.offsetHeight, 0);
+  const { style } = document.documentElement;
+  style.setProperty('--header-height', `${height('#status')}px`);
+  style.setProperty('--view-head-height', `${height('.view-head')}px`);
+  style.setProperty('--dock-height', `${height('.dock')}px`);
+}
+
 // --- Other tabs ---
 
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('preserver') : null;
@@ -150,7 +176,7 @@ const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('p
 function setPlaying(on) {
   playing = on;
   $('app').inert = !on;
-  show($('elsewhere'), !on);
+  if (show($('elsewhere'), !on)) $('elsewhere').focus();
 }
 
 /** Takes the game from any other tab, and goes on from what it saved. */
@@ -170,9 +196,15 @@ for (const [id, { name, icon: art, view }] of Object.entries(VIEWS)) {
 }
 $('coins').before(icon('ghost'));
 
+const bars = new ResizeObserver(measureBars);
+for (const node of document.querySelectorAll('#status, .view-head, .dock')) bars.observe(node);
+
 takeOver();
 if (channel) channel.onmessage = () => setPlaying(false);
-$('elsewhere').addEventListener('click', takeOver);
+$('elsewhere').addEventListener('click', () => {
+  takeOver();
+  tabs[current].focus({ preventScroll: true });
+});
 setInterval(loop, LOOP_EVERY);
 addEventListener('pagehide', () => { if (playing) saveNow(); });
 // A page the browser kept may be behind what another tab has played since.
