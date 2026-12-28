@@ -113,7 +113,8 @@ function findsOf({ type, id, inst, rarity, kept, cash, coins }) {
 function playFinds(fx, place, event) {
   const finds = findsOf(event);
   finds.forEach(({ text, rarity }, line) => pop(fx, place, text, rarity === undefined ? 'white' : `rarity-${rarity}`, line, OPENING));
-  if (!fx.reduced) add(fx, 'burst', { place, rarity: finds[0]?.rarity ?? null, empty: !finds.length }, OPENING);
+  const empty = event.stacks === 0 && !finds.length;
+  if (!fx.reduced && (finds.length || empty)) add(fx, 'burst', { place, rarity: finds[0]?.rarity ?? null, empty }, OPENING);
 }
 
 function playEvent(fx, state, event, delay) {

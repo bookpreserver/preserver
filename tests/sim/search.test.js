@@ -143,7 +143,8 @@ test('contents are rolled once, when the container opens', () => {
     const [opened] = ofType(play(state, (_, events) => ofType(events, 'opened').length), 'opened');
     assert.notEqual(state.run.rng, rng);
     assert.equal(state.run.containers[0].open, true);
-    assert.deepEqual(Object.keys(opened).sort(), ['cash', 'coins', 'container', 'kind', 'type']);
+    assert.deepEqual(Object.keys(opened).sort(), ['cash', 'coins', 'container', 'kind', 'stacks', 'type']);
+    assert.equal(opened.stacks, state.run.search.stacks.length);
     assert.deepEqual([opened.container, opened.kind], [1, 'safe']);
     assert.deepEqual(state.run.found, { cash: opened.cash, coins: opened.coins }, 'money is taken at once');
     assert.ok(opened.cash >= 200 && opened.coins >= 1);
@@ -185,7 +186,7 @@ test('items are identified row by row and moved at once', () => {
     const [before, xp] = [has(), state.xp];
     const [event, ...more] = ofType(play(state, (_, events) => ofType(events, 'identified').length), 'identified');
     const { n, fate } = run.search.stacks[i];
-    assert.deepEqual(event, { type: 'identified', id, n, rarity: ITEMS[id].rarity, kept: n, left: 0, dropped: [] });
+    assert.deepEqual(event, { type: 'identified', from: 1, id, n, rarity: ITEMS[id].rarity, kept: n, left: 0, dropped: [] });
     assert.deepEqual([more.length, fate, has() - before], [0, 'kept', n]);
     assert.deepEqual(known(state), order.map((_, at) => at <= i));
     const isForRig = ['ammo', 'mag', 'med'].includes(ITEMS[id].type);
@@ -308,26 +309,99 @@ test('hurt runners abandon a search; a full backpack does not cut one short', ()
   assert.ok(ofType(all, 'leaving').length === 1 && all.findIndex(({ type }) => type === 'leaving') < 3, 'they decide at once, but finish');
 });
 
-test('out of ammo or supplies ends a search too, and being hurt does so after the backpack filled up', () => {
-  const items = ['beans', 'spam', 'vinyl', 'coin'];
-  const dry = searching(items);
-  dry.equipped.sidearm.loaded.rounds = 3;
-  dry.run.rig.stacks = [];
-  play(dry, ({ run }) => run.search.next === null);
-  assert.deepEqual([dry.run.leaving, known(dry).filter(Boolean).length], ['ammo', 1]);
+test('a runner leaving with a full backpack or low on ammo breaks off when hurt, and opens nothing more', () => {
+  for (const reason of ['pack', 'ammo']) {
+    const state = searching(['beans', 'spam', 'vinyl', 'coin']);
+    // Another container straight ahead, which only a runner in good health stops for.
+    Object.assign(state.run, { leaving: reason, leftFrom: [15, 20] });
+    play(state, ({ run }) => run.search.next === 1);
+    hurtRunner(state);
+    const events = play(state, ({ run }) => run.search.next === null);
+    assert.deepEqual(known(state), [true, true, false, false], reason);
+    assert.deepEqual([state.run.leaving, state.run.target], [reason, 'exit']);
+    events.push(...play(state, ({ run }) => !run));
+    assert.deepEqual(ofType(events, 'opened'), []);
+    assert.deepEqual(ofType(events, 'leaving'), []);
+    assert.equal(state.last.leaving, reason);
+  }
 
-  const thirsty = searching(items);
+  const filled = searching(['beans', 'spam', 'vinyl', 'coin']);
+  filled.run.pack = bagWith([1, 1], [{ id: 'coin', n: 1 }]);
+  play(filled, ({ run }) => run.search.next === 1);
+  hurtRunner(filled);
+  play(filled, ({ run }) => run.search.next === null);
+  assert.deepEqual([filled.run.leaving, filled.run.target, known(filled).filter(Boolean).length], ['pack', 'exit', 2]);
+});
+
+test('a runner leaving for another reason who is hurt on the way to a container passes it by', () => {
+  const state = atContainer();
+  Object.assign(state.run, { leaving: 'pack', leftFrom: [15, 20], pos: [30, 20], target: 2 });
+  attack(state);
+  state.orders.leaveAt = 90;
+  state.body.parts.chest.hp = 40;
+  const events = play(state, ({ run }) => !run);
+  assert.deepEqual(ofType(events, 'opened'), []);
+});
+
+test('hurt is checked before an item is started, too', () => {
+  const opening = atContainer({ type: 'safe' });
+  play(opening, ({ run }) => run.phase === 'open');
+  hurtRunner(opening);
+  const events = play(opening, (_, all) => ofType(all, 'opened').length);
+  assert.ok(known(opening).length >= 2 && known(opening).every((is) => !is));
+  assert.equal(opening.run.search.next, null);
+  assert.deepEqual(ofType(events, 'leaving'), [{ type: 'leaving', reason: 'hurt' }]);
+
+  // The same for what guards dropped, and for the container they interrupted.
+  const state = searching(['beans', 'coin']);
+  state.run.search = { ...newSearch({ from: null, group: 90 }, found('badge'), [4, 2]), interrupted: state.run.search };
+  Object.assign(state.run, { phase: 'walk', target: null });
+  hurtRunner(state);
+  play(state, ({ run }) => run.leaving);
+  assert.deepEqual([state.run.search.next, known(state)], [null, [false]]);
+  assert.equal('interrupted' in state.run.search, false);
+  assert.notEqual(state.run.phase, 'identify');
+});
+
+/** Low on ammo, with nothing in the rig. */
+const spendRounds = (state) => {
+  state.equipped.sidearm.loaded.rounds = 3;
+  state.run.rig.stacks = [];
+};
+
+test('ammo or a drink found late in a search keeps the runner from leaving, and without it they finish first', () => {
+  const lastOf = (state) => state.run.search.stacks.at(-1).id;
+  const dry = searching(['beans', 'spam', { id: 'r_pistol', n: 40 }]);
+  spendRounds(dry);
+  assert.equal(lastOf(dry), 'r_pistol');
+  play(dry, ({ run }) => run.search.next === null);
+  play(dry, ({ run }) => run.phase === 'walk');
+  assert.deepEqual([dry.run.leaving, known(dry)], [null, [true, true, true]]);
+
+  const thirsty = searching(['beans', 'spam', 'water']);
   thirsty.body.water = 10;
   thirsty.run.pack.stacks = [];
-  play(thirsty, ({ run }) => run.search.next === null);
-  assert.deepEqual([thirsty.run.leaving, known(thirsty).filter(Boolean).length], ['supplies', 1]);
+  assert.equal(lastOf(thirsty), 'water');
+  const events = play(thirsty, ({ run }) => run.phase === 'walk');
+  assert.deepEqual([thirsty.run.leaving, known(thirsty), ofType(events, 'ate').length], [null, [true, true, true], 1]);
 
-  const full = searching(items);
-  full.run.pack = bagWith([1, 1], [{ id: 'coin', n: 1 }]);
-  play(full, ({ run }) => run.search.next === 1);
-  hurtRunner(full);
-  play(full, ({ run }) => run.search.next === null);
-  assert.deepEqual([full.run.leaving, known(full).filter(Boolean).length], ['pack', 2]);
+  for (const [reason, change] of [['ammo', spendRounds], ['supplies', (state) => { state.body.water = 10; state.run.pack.stacks = []; }]]) {
+    const state = searching(['beans', 'spam', 'coin']);
+    change(state);
+    play(state, ({ run }) => run.leaving);
+    assert.deepEqual([state.run.leaving, known(state)], [reason, [true, true, true]]);
+  }
+});
+
+test('a runner low on ammo searches guards\' drops to the end, and stays if there is ammo in them', () => {
+  for (const [last, leaving] of [[{ id: 'r_pistol', n: 40 }, null], ['coin', 'ammo']]) {
+    const state = atContainer();
+    spendRounds(state);
+    state.run.search = newSearch({ from: null, group: 90 }, found('badge', 'gel', last), [4, 2]);
+    const events = play(state, ({ run }) => run.search.next === null && run.phase === 'walk');
+    assert.equal(ofType(events, 'identified').length, 3);
+    assert.equal(state.run.leaving, leaving);
+  }
 });
 
 test('a wound the runner has the med for does not end a search, and is treated after it', () => {
@@ -354,7 +428,7 @@ test('a hurt runner on the way out still searches what is beside it to the end',
 test('guards\' drops are searched the same way', () => {
   let [searched, nothing] = [0, 0];
   for (const seed of seeds(200)) {
-    const state = atContainer({ seed });
+    const state = atContainer({ seed, change: (s) => { s.orders.leaveAt = 0; } });
     const group = { ...copy(drone), guards: ['riot', 'enforcer'].map((kind) => ({ kind, hp: 0.1 })) };
     Object.assign(state.run, { groups: [group], pos: [21, 20] });
     const events = play(state, (_, all) => ofType(all, 'looted').length);
@@ -373,7 +447,10 @@ test('guards\' drops are searched the same way', () => {
     assert.equal(searchView(state).title, 'Dropped by guards');
     assert.equal(progress(state), 0);
     const { search: slower } = penalties(state.body);
-    near(secondsUntil(state, 'identified'), TIMES[ITEMS[search.stacks[0].id].rarity] * slower);
+    const start = state.run.t;
+    const [first] = ofType(play(state, (_, all) => ofType(all, 'identified').length), 'identified');
+    near(state.run.t - start, TIMES[ITEMS[search.stacks[0].id].rarity] * slower);
+    assert.equal(first.from, null);
     searched += 1;
   }
   assert.ok(searched > 50 && nothing > 5, `${searched} with drops, ${nothing} without`);

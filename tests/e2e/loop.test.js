@@ -137,6 +137,8 @@ atBothSizes('close mid-run and reopen: same place, and it finishes', () => ({
   const [url] = page.url().split('?');
   await button(page, /^Go/).click();
   await eventually(async () => (await runScreen(page).getByRole('group', { name: 'Latest find' }).locator('.hero').count()) > 0, 'something is found', 400);
+  // The first find can be what guards dropped.
+  await eventually(async () => (await snapshot(page)).run.containers.some(({ open }) => open), 'a container is opened', 400);
   await Promise.all([page.waitForEvent('close'), page.close({ runBeforeUnload: true })]);
 
   // An hour goes by with the game closed.

@@ -39,8 +39,8 @@ test('gear stats read as plain words', () => {
   assert.deepEqual(texts(item('boots1')), { Walking: '15% faster' });
   assert.deepEqual(texts(item('boots2')), { 'Leg fractures': '50% fewer' });
   assert.deepEqual(texts(item('boots3')), { 'Heavy gear': 'No slowdown' });
-  assert.deepEqual(texts(item('tool1')), { 'Crates and lockers': 'Opens 50% faster' });
-  assert.deepEqual(texts(item('tool3')), { 'Safes and display cases': 'Opens 60% faster' });
+  assert.deepEqual(texts(item('tool1')), { 'Crates and lockers': 'Searches 50% faster' });
+  assert.deepEqual(texts(item('tool3')), { 'Safes and display cases': 'Searches 60% faster' });
 });
 
 test('every gun and piece of gear has at least one stat, and rarity shows in them', () => {

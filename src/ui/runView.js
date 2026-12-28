@@ -1,7 +1,7 @@
 // The run screen: the map in the middle and what the runner has around it. There is nothing to press
 // here but run again, since the runner decides everything.
 
-import { DROPS, MAPS } from '../data/maps.js';
+import { MAPS } from '../data/maps.js';
 import { isTooDangerous, leavingText } from '../sim/nowText.js';
 import { titleOf } from '../sim/search.js';
 import { areaStatus } from '../sim/watch.js';
@@ -56,10 +56,11 @@ function mapPanel(ctx) {
 }
 
 /** The latest event that found something, or opened something with nothing in it. */
-function latestFind(events, { search }) {
-  return events.findLast(({ type, cash, coins, container }) => type === 'identified' || cash || coins
-    || (type === 'opened' && search.from === container && !search.stacks.length));
-}
+const latestFind = (events) => events.findLast(({ type, cash, coins, stacks }) => (
+  type === 'identified' || cash || coins || stacks === 0));
+
+/** Where an event found it, in a word or two. Guards' drops have no container. */
+const sourceOf = (run, { container, from = container ?? null }) => titleOf(run, { from });
 
 export function runView(ctx) {
   const title = el('h2', { tabIndex: -1 });
@@ -99,8 +100,8 @@ export function runView(ctx) {
       loot.replaceChildren(el('p', { class: 'loot-none' }, last ? `Last run: ${summaryLine(last)}.` : 'What the runner finds shows up here.'));
     }
     const current = events.slice(events.findLastIndex(({ type }) => type === 'finished') + 1);
-    const find = latestFind(current, run);
-    if (find) showLoot(loot, find, find.type === 'looted' ? DROPS.name : titleOf(run, run.search));
+    const find = latestFind(current);
+    if (find) showLoot(loot, find, sourceOf(run, find));
   };
 
   node.update = () => {

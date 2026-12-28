@@ -370,6 +370,62 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
   assert.match(text, /Cloth scraps Common, left behind/);
 });
 
+atBothSizes('after a long batch the reveal names the container its find came from', () => ({}), async (page) => {
+  const { wrong, count } = await page.evaluate(async () => {
+    const { runView } = await import('/src/ui/runView.js');
+    const { CONTAINERS } = await import('/src/data/maps.js');
+    const { newState } = await import('/src/state/state.js');
+    const { go } = await import('/src/sim/home.js');
+    const { stepRun } = await import('/src/sim/run.js');
+    const found = { wrong: [], count: 0 };
+    for (let seed = 1; seed <= 20; seed++) {
+      const state = newState(seed, 0);
+      go(state, 'blocks');
+      const view = runView({ state, time: () => 0, speed: 1 });
+      while (state.run) {
+        const events = [];
+        let source = null; // of the container or drops at hand
+        let shown = null; // where the latest thing to show came from
+        for (let n = 0; n < 200 && state.run; n++) {
+          for (const event of stepRun(state)) {
+            const { type, kind, cash, coins } = event;
+            if (type === 'opened') source = CONTAINERS[kind].name;
+            if (type === 'looted') source = 'Dropped by guards';
+            const isEmpty = type === 'opened' && !state.run.search.stacks.length;
+            if (source && (type === 'identified' || cash || coins || isEmpty)) shown = source;
+            events.push(event);
+          }
+        }
+        if (!state.run) break;
+        view.play(events);
+        if (!shown) continue;
+        found.count += 1;
+        const { textContent } = view.querySelector('.loot-from');
+        if (!textContent.startsWith(shown)) found.wrong.push(`${textContent}, not ${shown}`);
+      }
+    }
+    return found;
+  });
+  assert.ok(count > 50, `${count} batches`);
+  assert.deepEqual(wrong, []);
+});
+
+atBothSizes('the map shows a container as empty only if it is', () => ({
+  state: running(({ run }) => run.phase === 'walk'),
+}), async (page) => {
+  const effects = await page.evaluate(async () => {
+    const { createFx, playEvents } = await import('/src/ui/mapFx.js');
+    const state = JSON.parse(localStorage.getItem('preserver.v2'));
+    const [{ id }] = state.run.containers;
+    return [[2, 0], [0, 0], [2, 90]].map(([stacks, cash]) => {
+      const fx = createFx({ reduced: false });
+      playEvents(fx, state, [{ type: 'opened', container: id, kind: 'crate', stacks, cash, coins: 0 }]);
+      return fx.list.filter(({ kind }) => kind === 'burst').map(({ empty }) => empty);
+    });
+  });
+  assert.deepEqual(effects, [[], [true], [false]]);
+});
+
 atBothSizes('names of areas are drawn over guards and containers in a zoomed fight, and under the runner', () => ({
   state: anyRunning(({ run }) => run.fight),
 }), async (page) => {
@@ -444,8 +500,8 @@ atBothSizes('reduced motion turns off shake and bursts', () => ({
     const fx = createFx({ reduced: still });
     const [{ id }] = state.run.containers;
     playEvents(fx, state, [
-      { type: 'opened', container: id, kind: 'crate', cash: 0, coins: 0 },
-      { type: 'identified', id: 'beans', n: 1, rarity: 0, kept: 1, left: 0, dropped: [] },
+      { type: 'opened', container: id, kind: 'crate', stacks: 1, cash: 0, coins: 0 },
+      { type: 'identified', from: id, id: 'beans', n: 1, rarity: 0, kept: 1, left: 0, dropped: [] },
       { type: 'fight', group: state.run.groups[0].id },
       { type: 'shot', from: 0, to: 'runner', hit: true, crit: false, dmg: 14 },
     ]);

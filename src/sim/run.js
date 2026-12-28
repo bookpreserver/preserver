@@ -207,7 +207,7 @@ function openContainer(state, events) {
   run.target = null;
   const found = rollContainer(run, state, container, areasOf(run)[area], run.stats.luck);
   run.search = newSearch({ from: id, group: null }, found, CONTAINERS[type].grid);
-  events.push({ type: 'opened', container: id, kind: type, ...takeMoney(run, found) });
+  events.push({ type: 'opened', container: id, kind: type, stacks: run.search.stacks.length, ...takeMoney(run, found) });
   award(state, XP.richContainer[type] ?? XP.container, events);
 }
 
@@ -227,10 +227,14 @@ function searchDrops(state, group, downed, events) {
   events.push({ type: 'looted', group: group.id, ...takeMoney(run, found) });
 }
 
-/** Turns to the next unknown stack, if there is one. */
+/** Turns to the next unknown stack, if there is one and the runner is not too hurt for it. */
 function startIdentifying(state) {
   const { run } = state;
   if (!isUnderWay(run.search)) return false;
+  if (breaksOff(state)) {
+    endSearch(run.search);
+    return false;
+  }
   const container = run.containers.find(({ id }) => id === run.search.from);
   startPhase(run, 'identify', container ? text.searchingText(run.map, container) : text.SEARCHING_DROPS, identifyingTime(state));
   return true;
@@ -251,7 +255,7 @@ function identify(state, events) {
   stack.known = true;
   stack.fate = !kept ? 'left' : left ? 'part' : 'kept';
   events.push({
-    type: 'identified', id, n, rarity: rarityOf(stack), ...(inst && { inst }), kept, left,
+    type: 'identified', from: search.from, id, n, rarity: rarityOf(stack), ...(inst && { inst }), kept, left,
     dropped: dropped.map((other) => ({ id: other.id, n: other.n, ...(other.inst && { inst: other.inst }) })),
   });
   if (!isForRig(stack)) {
@@ -261,25 +265,20 @@ function identify(state, events) {
   }
 
   search.next = search.next + 1 < search.stacks.length ? search.next + 1 : null;
-  if (breaksOff(state)) endSearch(search);
   if (search.next === null && search.interrupted) run.search = search.interrupted;
 }
 
 /** Leaves everything not identified yet behind, also in a container that guards interrupted. */
 function endSearch(search) {
   search.next = null;
-  if (search.interrupted) endSearch(search.interrupted);
+  delete search.interrupted;
 }
 
 /**
- * Whether the runner drops a search to get out: hurt, out of ammo or out of supplies. Who was on the way
- * out already, and stopped for this, finishes it.
+ * Whether the runner drops a search to get out, which only wounds make them do: anything else they are
+ * short of may be right there. Who is leaving because of their wounds already finishes what they stop for.
  */
-function breaksOff(state) {
-  const { leaving, leftFrom, pos } = state.run;
-  if (leaving && pathLength(leftFrom, pos) > 0) return false;
-  return Boolean(urgentReason({ ...state, body: bodyOnceTreated(state) }));
-}
+const breaksOff = (state) => state.run.leaving !== 'hurt' && shouldLeave(bodyOnceTreated(state), state.orders.leaveAt);
 
 /** The runner's body as it will be once they have used the meds they carry. */
 function bodyOnceTreated({ run, body, orders }) {
@@ -329,6 +328,8 @@ function decide(state, events) {
   if (startTreatment(state) || startRefill(state) || startMeal(state) || startIdentifying(state)) return;
   const reason = reasonToLeave(state);
   if (reason) leave(run, reason, events);
+  // Wounded on the way out for another reason: straight to the exit, with no more stops.
+  if (run.leaving && run.leaving !== 'hurt' && shouldLeave(state.body, state.orders.leaveAt)) run.target = 'exit';
   run.target ??= run.leaving ? nextOnWayOut(run) : nextContainer(state);
   if (!run.target) {
     leave(run, 'clear', events);
@@ -402,11 +403,9 @@ function finishMeal({ run, body }, events) {
 /** Whether food or water is too low, with nothing in the pack that raises it. */
 const isOut = ({ run, body }, meter) => body[meter] < RULES.leaveBelow && !refillsFor(run, meter).length;
 
-const reasonToLeave = (state) => (state.run.leaving ? null : urgentReason(state));
-
-/** What sends the runner home whatever they are doing. */
-function urgentReason(state) {
+function reasonToLeave(state) {
   const { run, body, orders } = state;
+  if (run.leaving) return null;
   if (shouldLeave(body, orders.leaveAt)) return 'hurt';
   if (lowAmmo(run.rig, carriedGuns(state))) return 'ammo';
   return isOut(state, 'food') || isOut(state, 'water') ? 'supplies' : null;

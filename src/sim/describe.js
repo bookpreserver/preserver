@@ -61,7 +61,7 @@ function searchLine(search) {
   const names = Object.keys(search).map((type) => `${lower(CONTAINERS[type].name)}s`);
   const places = listOf(names);
   const [time] = Object.values(search);
-  return line(`search ${places}`, places[0].toUpperCase() + places.slice(1), `Opens ${percent(1 - time)} faster`, 1 - time);
+  return line(`search ${places}`, places[0].toUpperCase() + places.slice(1), `Searches ${percent(1 - time)} faster`, 1 - time);
 }
 
 function blockLine(block) {
@@ -115,7 +115,7 @@ export function compare(inst, worn) {
 const BONUSES = {
   dmg: 'More damage', rate: 'Fires faster', acc: 'More accurate', ap: 'Ignores more armor', crit: 'More critical hits',
   reload: 'Reloads faster', block: 'Stops more damage', walk: 'Walks faster', searchAll: 'Searches faster',
-  search: 'Opens faster', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
+  search: 'Searches faster', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
 };
 
 const QUIRKS = {

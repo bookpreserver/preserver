@@ -546,7 +546,7 @@ test('found guns take space and come home', () => {
   );
   const { inst } = state.run.pack.stacks.find(({ id }) => id === 'arifle');
   const event = ofType(events, 'identified').find(({ id }) => id === 'arifle');
-  assert.deepEqual(event, { type: 'identified', id: 'arifle', n: 1, rarity: inst.rarity, inst, kept: 1, left: 0, dropped: event.dropped });
+  assert.deepEqual(event, { type: 'identified', from: 1, id: 'arifle', n: 1, rarity: inst.rarity, inst, kept: 1, left: 0, dropped: event.dropped });
   assert.ok(isValid(state.run.pack));
   assert.deepEqual(state.run.found.equipment, undefined);
   finishRun(state, 'out');
