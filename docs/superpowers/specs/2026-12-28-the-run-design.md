@@ -13,7 +13,8 @@ This first piece is the run, plus just enough home screen to support it. If the 
 
 ### Goals
 - Watching a run is interesting with no input.
-- Preparing matters: gear, meds, food and water visibly change how runs go.
+- Preparing matters: gear, ammo, meds, food and water visibly change how runs go.
+- Once a run starts, every decision is the runner's. The player's choices are all made at home.
 - Losing hurts, but never leaves you stuck.
 - Levels steadily open more of the map.
 
@@ -48,11 +49,12 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 
 **Reasons to head out**
 - A find doesn't fit in the pack.
-- You press **Extract**.
 - Health falls below your "head out when hurt" setting (§6).
+- Ammo runs low: less than one full reload left for every gun carried. **(call)**
+- No food or water left and either meter is below 20. **(call)**
 - Every reachable container is open. **(call)**
 
-Pressing Extract during a fight takes effect when the fight ends. **(call)**
+There is no manual extract. The keep list and the "head out when hurt" setting are standing orders: you set them at home and they lock when the run starts, so neither can be used as a hidden extract button. **(call)**
 
 ### Map: Market blocks
 The same four areas as 1.0, with about 1.5 times the walking distance and container count. The whole map stays visible. **(call)**
@@ -83,9 +85,12 @@ MARKET BLOCKS                       Level 5 ▓▓▓▓░░
 Head 35  Chest 52/85  Stomach 70
 Arms 60 | 12 🩸       Legs 65 | 0 ✖
 Food ██████░░░░   Water ███░░░░░░░
-Pack 9/12   Carrying $1,840
-[ keep list ]                     [ EXTRACT ]
+AK-47 22/30   Mags 2 full, 1 empty   Rounds 45
+Pack 9/12   Rig 4/6   Carrying $1,840
+Now: searching a locker in ValuMart
 ```
+
+The "Now" line always says what the runner is doing and why ("Heading out: pack full"), since you can't steer them. **(call)**
 
 The look carries over from 1.0: near-black, lime, pink and cyan, angled panels, Archivo Expanded. Designed for phones first.
 
@@ -98,10 +103,19 @@ Pack size works as in 1.0: 6 slots plus what your bag and clothes add. Similar i
 | Materials, seeds | 10 |
 | Food, drinks | 5 |
 | Meds | 3 **(call)** |
+| Magazines | 3 of the same kind **(call)** |
+| Loose rounds | 60; shotgun shells 20; .50 BMG 10 **(call)** |
 | Books, tech | 3 |
 | Art, artifacts | 1 |
 | Any Epic or Legendary item | 1 |
 | Guns, gear, cash | Use no slots |
+
+### The rig **(call)**
+Ammo, magazines, meds, food and water together would fill a 6-slot pack before any looting. So the runner also wears a rig:
+- It holds only ammo, magazines and meds. Food and drink stay in the pack.
+- Everyone has 4 rig slots. Better rigs from the shop or loot add more.
+- Supplies that don't fit in the rig go in the pack.
+- Rig contents are never swapped out for loot. A rig is equipped gear, so it is lost on death; the basic 4 slots always remain.
 
 ### Swapping up
 When a find doesn't fit:
@@ -121,11 +135,37 @@ Protection only affects swapping. Dying still loses everything. "Keep what I nee
 - A guard group notices the runner at close range. The runner stops and both sides shoot automatically on the map until one side is down.
 - Fights should last roughly 3-10 seconds; the Warden can take longer. **(call)**
 - 1.0's guns and enemies carry over: damage, fire rate, magazine, reload, accuracy, armor piercing, primary and sidearm.
-- Reserve ammo is unlimited. **(call)**
+- When every gun is empty, the runner fights with bare hands, which is weak.
 - The runner targets medics first, then marksmen, then the weakest guard, as in 1.0.
 - Guards can drop their 1.0 items (badges, drone cores and so on).
 - Lockers and safes can hold guns with rolled rarity and manufacturer, as in 1.0. Elemental guns wait for the Armorer. **(call)**
 - Guards never chase or arrive as reinforcements. Uncleared groups near the exit route can still fight.
+
+### Ammo and magazines
+Ammo is limited. Every shot uses a round you brought or found. The details below are **(call)**.
+
+| Ammo | Guns from 1.0 |
+|---|---|
+| Light pistol | .22 revolver, .38 snub-nose, Block 19, C96, Micro Uzzi, MB5 |
+| Heavy pistol | M1911, Desert Hawk, Tomson |
+| 12 gauge | Sawed-off, Wellington 870, Sparta-12 |
+| Rifle | SKS, AK-47, M4, M249 |
+| Heavy rifle | Mosin, Winston 1873, Garand |
+| .50 BMG | Garrett M82 |
+
+**Magazine-fed guns:** Block 19, Micro Uzzi, MB5, M1911, Desert Hawk, Tomson, AK-47, M4, M249, Garrett M82.
+- Each uses its own magazine, holding that gun's 1.0 magazine size.
+- Reloading in a fight swaps in the fullest spare magazine. With no loaded spare, the runner switches guns.
+- Between fights, the runner refills magazines from loose rounds. This takes time and happens after treating injuries.
+- Empty magazines are kept, never thrown away.
+
+**All other guns** load loose rounds directly, even mid-fight, and need no magazine.
+
+- Guards drop ammo for the guns they carry and sometimes magazines. Lockers and crates can hold both, and the shop sells both.
+- A bought or looted magazine-fed gun comes with one magazine. Looted ones are partly loaded.
+- Found ammo and magazines that fit a carried gun go to the rig first and are protected from swapping.
+- Refilling your loadout at home loads every magazine at once from stored rounds.
+- One quality of each ammo type for now. Special rounds and extended magazines wait for the Armorer.
 
 ## 6. Health
 
@@ -170,8 +210,8 @@ Armor protects only what it covers. 1.0 has no helmets, so this piece adds three
 You lose the pack, cash found on the run, and **all equipped guns and gear**. You keep XP, your level, and everything stored at home.
 
 - The runner returns home with every part at half HP and no injuries. **(call)**
-- The death summary shows what killed you, which part failed, and any item that would have helped ("Heavy bleed, no tourniquet"). **(call)**
-- **Free basic kit:** .22 revolver, canvas tote, worn sneakers, one bandage, one water, one stale bread. Always offered when you have no gun. It can't be sold or stored. **(call)**
+- The death summary shows what killed you, which part failed, and any item that would have helped ("Heavy bleed, no tourniquet" or "Ran out of rifle rounds"). **(call)**
+- **Free basic kit:** .22 revolver with 30 rounds, canvas tote, worn sneakers, one bandage, one water, one stale bread. Always offered when you have no gun you can load. It can't be sold or stored. **(call)**
 
 ## 8. XP and levels
 
@@ -193,10 +233,11 @@ You lose the pack, cash found on the run, and **all equipped guns and gear**. Yo
 
 ## 9. Home screen
 
-- **Runner:** body diagram, food and water, equipped gear, packed supplies.
-- **Loadout:** save one loadout of gear and supplies, and refill it from storage in one tap.
+- **Runner:** body diagram, food and water, equipped gear, rig and packed supplies.
+- **Loadout:** save one loadout of gear, ammo, magazines and supplies, and refill it from storage in one tap.
 - **Storage:** everything you own, unlimited. Sell, eat, drink, treat, read or study.
-- **Shop:** buy meds, food, water and level-gated gear. Prices start from 1.0. Everything sells, including materials.
+- **Standing orders:** keep list and "head out when hurt".
+- **Shop:** buy ammo, magazines, meds, food, water and level-gated gear. Prices start from 1.0. Everything sells, including materials.
 - **Go**, and the **Run again** toggle.
 
 Gear whose only 1.0 stat was stealth is left out of this piece; mixed gear loses only its stealth. **(call)**
@@ -226,17 +267,21 @@ While the game is open, the runner treats themselves from storage, refills the l
 - Level 1, free kit: 80-90% of runs get out alive.
 - Level 4, sensible shop gear and full supplies: 75-85%.
 - The same level 4 runner with no meds: at least 15 points lower.
+- The same runner with one magazine and no spare rounds: earns clearly less per run and heads out early.
+- With a sensible loadout, ammo is the reason for heading out in 5-20% of runs.
 - A typical run lasts 4-10 minutes.
 - No sequence of deaths leaves a player unable to start another run.
 
 **Checked by rules tests**
 - Stacking, swapping, keep list and loadout protection.
 - Every injury, its treatment and the treatment order.
+- Rounds are never created or lost through reloading, refilling magazines, or saving and reopening.
+- Each reason to head out triggers, and nothing the player does mid-run changes the outcome.
 - Death removes exactly what §7 says.
 - Closing and reopening mid-run gives the same result as never closing.
 
 **Checked in a browser, phone and desktop sizes**
-- Go, loot, fight, extract, sell, buy, equip and go again.
+- Go, then with no input: loot, fight, reload and extract. Then sell, buy, equip and go again.
 - Die, see why, take the free kit and go again.
 - No scroll jumps or lost taps while a run updates.
 
