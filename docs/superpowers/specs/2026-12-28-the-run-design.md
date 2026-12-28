@@ -318,7 +318,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 ### Run again
 While the game is open, the runner treats themselves from storage, refills the loadout and goes again after each successful run.
 - They wait until overall health is at least 70%. **(call)**
-- It switches off if the loadout can't be refilled, after a death, or after a run where every open area was too dangerous to enter. It never puts on replacement gear by itself.
+- It switches off if the loadout can't be refilled, after a death, or after a run that opened nothing and beat nobody, such as when every open area is too dangerous. It never puts on replacement gear by itself.
 
 ## 11. How it's made
 
