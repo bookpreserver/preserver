@@ -125,7 +125,7 @@ function act(state, src) {
   else assert.deepEqual(delta, change({}, expected), name);
 }
 
-/** What a player would do to get going again: never needs money, items or luck. */
+/** A player can always start a run: at once, with the kit, or with a gun from storage. Nothing has to come off first. */
 function assertCanStart(original) {
   const state = structuredClone(original);
   if (go(state, 'blocks').ok) return;
@@ -138,9 +138,7 @@ function assertCanStart(original) {
     const copy = structuredClone(state);
     return equip(copy, uid).ok && go(copy, 'blocks').ok;
   });
-  if (canGo) return;
-  for (const slot of ['primary', 'sidearm']) if (state.equipped[slot] && !state.equipped[slot].kit) unequip(state, slot);
-  assert.ok(go(state, 'blocks').ok, 'a dead end');
+  assert.ok(canGo, 'a dead end');
 }
 
 /** Sets off, and checks that supplies only moved from storage to the runner. */
@@ -165,7 +163,13 @@ test('random careers never create or lose magazines or rounds, go negative, or r
     for (let i = 0; i < ACTIONS_PER_CAREER; i++) {
       act(state, src);
       if (chance(src, 0.1)) recoverHome(state, int(src, 0, 2000));
-      if (chance(src, 0.05)) assertCanStart(state);
+      if (chance(src, 0.05)) {
+        assertCanStart(state);
+        // The same with every worn gun empty and nothing in storage.
+        const dry = Object.assign(structuredClone(state), { items: {}, equipment: [] });
+        for (const gun of wornGuns(dry)) if (gun.loaded) gun.loaded.rounds = 0;
+        assertCanStart(dry);
+      }
       if (chance(src, 0.08)) {
         if (!wornGuns(state).length) takeKit(state);
         const started = setOff(state, () => (chance(src, 0.5) ? tryAgain(state) : go(state, 'blocks').ok));

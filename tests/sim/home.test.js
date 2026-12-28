@@ -15,6 +15,7 @@ import { finishRun, stepRun } from '../../src/sim/run.js';
 import { levelOf, xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
 
+const KIT_SUPPLIES = { ...B.kit.rig, ...B.kit.pack };
 const LOCKED = 'You cannot change that during a run.';
 const refused = (why) => ({ ok: false, why });
 
@@ -64,7 +65,7 @@ test('new game can go straight away', () => {
   assert.ok(go(state, 'blocks').ok);
   assert.deepEqual(packed(state.run.rig), [{ id: 'r_pistol', n: 36 }, { id: 'bandage', n: 1 }]);
   assert.deepEqual(packed(state.run.pack), [{ id: 'water', n: 1 }, { id: 'bread', n: 1 }]);
-  assert.deepEqual(state.run.brought.kit, { r_pistol: 36, bandage: 1, water: 1, bread: 1 });
+  assert.deepEqual(state.run.brought.kit, KIT_SUPPLIES);
 });
 
 test('go refuses a gun with no usable ammo and says what is missing', () => {
@@ -380,15 +381,41 @@ test('takeKit fills only empty slots and stores a sidearm that cannot be loaded'
   assert.deepEqual([state.equipped.sidearm.kit, state.equipped.backpack.kit], [true, true]);
 });
 
-test('an empty gun next to an empty kit gun says how to use the kit', () => {
+const EMPTY_RIFLE = 'Your Assault rifle is empty and would be lost on death.';
+
+test('an unloadable primary next to an empty kit pistol can go, with the kit supplies', () => {
+  const state = owner(['arifle'], { m_light: 1 });
+  load(state.equipped.primary, 0);
+  state.equipped.sidearm = { ...makeGun(state, state, 'pistol', 0), kit: true };
+  load(state.equipped.sidearm, 0);
+  const { uid } = state.equipped.primary;
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [], note: EMPTY_RIFLE });
+  assert.equal(state.equipped.primary.uid, uid);
+  assert.equal(state.equipped.sidearm.loaded.rounds, 18);
+  assert.deepEqual(state.run.brought.kit, KIT_SUPPLIES);
+  assert.deepEqual(state.items, { m_light: 1 });
+});
+
+test('an unloadable primary with no kit gun is offered the kit and can go after taking it', () => {
   const state = owner(['arifle']);
   load(state.equipped.primary, 0);
+  assertRefused(state, (s) => go(s, 'blocks'), 'Your Assault rifle has no light rounds.');
+  assert.equal(kitOffered(state), true);
+  assert.ok(takeKit(state).ok);
+  assert.equal(state.equipped.primary.id, 'arifle');
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [], note: EMPTY_RIFLE });
+  assert.deepEqual(state.run.brought.kit, KIT_SUPPLIES);
+});
+
+test('an own gun cannot bring home the free kit rounds', () => {
+  const state = owner(['smg']);
+  load(state.equipped.primary, 0);
   takeKit(state);
-  load(state.equipped.sidearm, 0);
-  assertRefused(state, (s) => go(s, 'blocks'),
-    'Your Assault rifle has no light rounds. Take it off to use the free kit.');
-  unequip(state, 'primary');
-  assert.ok(go(state, 'blocks').ok);
+  go(state, 'blocks');
+  state.run.rig.stacks[0].n = 36 - 18 + 5; // 18 went into the SMG and 5 were found
+  load(state.equipped.primary, 18);
+  finishRun(state, 'out');
+  assert.equal((state.items.r_pistol ?? 0) + state.equipped.primary.loaded.rounds, 5);
 });
 
 test('no dead ends: after any death a player with nothing can take the kit and go', () => {
@@ -788,6 +815,66 @@ test('painkillers are not wasted while waiting for health', () => {
   Object.assign(state.body.parts.legL, { hp: 0, zero: true });
   assert.equal(tryAgain(state), false);
   assert.equal(state.items.painkiller, 3);
+});
+
+/** A laser user back from a successful run with this much left in the gun. */
+function laserReturned(rounds, cells = [], rig = []) {
+  const state = owner(['lrifle']);
+  saveLoadout(state, rig, []);
+  go(state, 'blocks');
+  load(state.equipped.primary, rounds);
+  finishRun(state, 'out');
+  state.cells = cells;
+  setAgain(state, true);
+  return state;
+}
+
+test('run again waits for charging cells, then starts once they are charged', () => {
+  const spare = [{ id: 'cell', n: 1 }];
+  const cases = [
+    ['a part-used cell in the gun', laserReturned(5), 450],
+    ['an empty cell in the gun', laserReturned(0), 600],
+    ['a spare on charge', laserReturned(20, [300], spare), 300],
+    ['both', laserReturned(10, [500], spare), 500],
+  ];
+  for (const [name, state, seconds] of cases) {
+    assert.equal(tryAgain(state), false, name);
+    recoverHome(state, seconds - 1);
+    assert.equal(tryAgain(state), false, name);
+    assert.deepEqual([state.again, state.againOff], [true, null], name);
+    recoverHome(state, 1);
+    assert.equal(tryAgain(state), true, name);
+    assert.equal(state.equipped.primary.loaded.rounds, 20);
+  }
+});
+
+test('run again waits for an own laser worn next to a kit gun', () => {
+  const state = laserReturned(0);
+  state.equipped.sidearm = { ...makeGun(state, state, 'pistol', 0), kit: true };
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.again, true);
+  recoverHome(state, 600);
+  assert.equal(tryAgain(state), true);
+  assert.equal(state.run.brought.kit, undefined);
+});
+
+test('run again switches off when short of a cell that is not charging, or of anything else too', () => {
+  const none = laserReturned(20, [], [{ id: 'cell', n: 1 }]);
+  assert.equal(tryAgain(none), false);
+  assert.deepEqual([none.again, none.againOff], [false, 'Run again is off. Short of charge cell ×1.']);
+
+  const tooFew = laserReturned(10, [500], [{ id: 'cell', n: 2 }]);
+  assert.equal(tryAgain(tooFew), false);
+  assert.equal(tooFew.againOff, 'Run again is off. Short of charge cell ×3.');
+
+  const noCell = laserReturned(20);
+  noCell.equipped.primary.loaded = null;
+  assert.equal(tryAgain(noCell), false);
+  assert.equal(noCell.againOff, 'Run again is off. Your Laser rifle has no charged cells.');
+
+  const other = laserReturned(5, [], [{ id: 'bandage', n: 1 }]);
+  assert.equal(tryAgain(other), false);
+  assert.equal(other.againOff, 'Run again is off. Short of charge cell ×1 and bandage ×1.');
 });
 
 test('run again keeps going with the free kit', () => {

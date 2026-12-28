@@ -6,7 +6,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { applyTreatment, consume, nextMeal, nextTreatment, recover, total, treatable } from './body.js';
 import { carriedGuns, definition } from './equipment.js';
-import { go } from './loadout.js';
+import { go, waitingForCells } from './loadout.js';
 import { add, LOCKED, refuse, stow, take } from './storage.js';
 import { gainXp } from './xp.js';
 
@@ -159,13 +159,14 @@ function eatFromStorage(state) {
 
 /**
  * Run again: gets ready and goes back to the last map. Returns whether a run started. Switches itself
- * off, with the reason in state.againOff, if the loadout is short. Dying does the same in finishRun.
+ * off, with the reason in state.againOff, if the loadout is short of anything but cells that are
+ * charging. Dying does the same in finishRun.
  */
 export function tryAgain(state) {
   if (!state.again || state.run || !state.last?.out) return false;
   treatFromStorage(state, { painkillers: false });
   eatFromStorage(state);
-  if (total(state.body) < B.againHealth - EPSILON) return false;
+  if (total(state.body) < B.againHealth - EPSILON || waitingForCells(state)) return false;
   treatFromStorage(state, { painkillers: true }); // they wear off, so not while still waiting
 
   const result = go(state, state.last.map, { complete: true });

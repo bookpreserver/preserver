@@ -4,9 +4,9 @@ import B from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { deathCause, newBody, recover } from './body.js';
-import { sellPrice } from './equipment.js';
+import { carriedGuns, sellPrice } from './equipment.js';
 import { chargeTime, countRounds } from './rig.js';
-import { add } from './storage.js';
+import { add, take } from './storage.js';
 import { gainXp } from './xp.js';
 
 /** Item counts in the pack and rig with magazines unloaded into loose rounds, and the rounds in each cell. */
@@ -28,10 +28,21 @@ function gained({ pack, rig, brought }) {
   return Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
 }
 
+/** Takes kit rounds that are no longer loose out of the player's own gun, which started the run empty. */
+function takeBack({ equipped }, id, n) {
+  let left = n;
+  for (const { id: gunId, kit, loaded } of carriedGuns({ equipped })) {
+    if (kit || !loaded || ITEMS[id].type !== 'ammo' || GUNS[gunId].ammo !== ITEMS[id].ammo) continue;
+    const taken = Math.min(left, loaded.rounds);
+    loaded.rounds -= taken;
+    left -= taken;
+  }
+}
+
 function bank(state) {
   const { pack, rig, brought, found } = state.run;
   const { items, cells } = unpack(pack.stacks, rig.stacks);
-  for (const [id, n] of Object.entries(brought.kit ?? {})) items[id] = Math.max(0, (items[id] ?? 0) - n);
+  for (const [id, n] of Object.entries(brought.kit ?? {})) takeBack(state, id, n - take(items, id, n));
 
   const { rounds: size } = ITEMS.cell;
   const used = cells.filter((rounds) => rounds < size);

@@ -18,10 +18,10 @@ const PACK_TYPES = ['food', 'drink'];
 const draftOf = ({ equipped, items, cells }) => structuredClone({ equipped, items, cells });
 const asList = (counts) => Object.entries(counts).map(([id, n]) => ({ id, n }));
 
-/** The kit gun is topped up and supplied for free, but only while it is the only gun. */
-function isKitOnly(state) {
-  const guns = carriedGuns(state);
-  return guns.length > 0 && guns.every(({ kit }) => kit);
+/** The kit gun is topped up and supplied for free, but only while no other worn gun can be loaded. */
+function isKitRun({ equipped, items }) {
+  const guns = carriedGuns({ equipped });
+  return guns.some(({ kit }) => kit) && !guns.some((gun) => !gun.kit && canLoad(gun, items));
 }
 
 // --- Saving ---
@@ -61,11 +61,13 @@ export function saveLoadout(state, rig, pack) {
 
 /**
  * Loads the equipped guns, primary first. Returns what they are short of, as item counts. A kit gun
- * is no part of the loadout, so it is never short.
+ * is no part of the loadout, so it is never short, and on a kit run it needs nothing from storage.
  */
 function loadGuns(home) {
   const missing = {};
+  const kitRun = isKitRun(home);
   for (const gun of carriedGuns(home)) {
+    if (gun.kit && kitRun) continue;
     const short = loadGun(home, gun);
     if (!gun.kit) for (const [id, n] of Object.entries(short)) add(missing, id, n);
   }
@@ -121,7 +123,7 @@ function packSupplies({ items, equipped }, { rig, pack }, missing) {
 /** What to pack with no saved loadout, as { rig, pack } lists of { id, n }. Never more than there is. */
 export function defaultLoadout(state) {
   const draft = draftOf(state);
-  if (!isKitOnly(draft)) loadGuns(draft);
+  loadGuns(draft);
   return chooseSupplies(draft);
 }
 
@@ -201,7 +203,7 @@ export function refill(state) {
     state.equipped[slot] = best;
     if (best.rarity !== rarity) notes.push(`Put on ${label(best)} instead of ${B.rarity.names[rarity]}.`);
   }
-  const missing = isKitOnly(state) ? {} : loadGuns(state);
+  const missing = loadGuns(state);
   const { notes: noRoom } = packSupplies(draftOf(state), state.loadout, missing);
   return success([...lackingGear(state), ...asList(missing)], [...notes, ...noRoom]);
 }
@@ -218,27 +220,27 @@ function whyEmpty(gun, items) {
   return lacks(lower(ITEMS[noMag ? `m_${ammo}` : `r_${ammo}`].name));
 }
 
-/** Loads and packs on a copy. Returns a refusal, or { ok, missing, note?, home, supplies }. */
+/** Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or why not with what is missing. */
 function planRun(state) {
   const home = draftOf(state);
   const guns = carriedGuns(home);
   if (!guns.length) return refuse('You have no gun equipped.');
 
-  if (isKitOnly(home)) {
-    for (const gun of guns) gun.loaded = { size: reloadSize(gun), rounds: reloadSize(gun) };
-    const notes = state.loadout ? ['The free kit brings its own supplies. Your loadout stays in storage.'] : [];
+  if (isKitRun(home)) {
+    const own = guns.filter(({ kit }) => !kit);
+    const notes = own.map(({ id }) => `Your ${GUNS[id].name} is empty and would be lost on death.`);
+    if (state.loadout) notes.push('The free kit brings its own supplies. Your loadout stays in storage.');
+    for (const gun of guns) if (gun.kit) gun.loaded = { size: reloadSize(gun), rounds: reloadSize(gun) };
     return { ...success([], notes), home, supplies: kitSupplies() };
   }
 
   const missing = loadGuns(home);
   const empty = guns.filter((gun) => !canFire(gun)).map((gun) => whyEmpty(gun, home.items));
-  if (empty.length === guns.length) {
-    const hint = guns.some(({ kit }) => kit) ? ' Take it off to use the free kit.' : '';
-    return refuse(empty[0] + hint);
-  }
   // The default is only what there is, so it cannot be short.
   const { supplies, notes } = packSupplies(home, state.loadout ?? chooseSupplies(home), state.loadout ? missing : {});
-  return { ...success([...lackingGear(state), ...asList(missing)], [...empty, ...notes]), home, supplies };
+  const short = [...lackingGear(state), ...asList(missing)];
+  if (empty.length === guns.length) return { ...refuse(empty[0]), missing: short, home };
+  return { ...success(short, [...empty, ...notes]), home, supplies };
 }
 
 /** The reason the map cannot be entered, or null. A map opens with its first area. */
@@ -258,11 +260,28 @@ export function go(state, mapId, { complete = false } = {}) {
   const closed = whyClosed(state, mapId);
   if (closed) return refuse(closed);
   const { home, supplies, ...result } = planRun(state);
-  if (!result.ok) return result;
+  if (!result.ok) return refuse(result.why);
   if (complete && result.missing.length) return refuse(`Short of ${listText(result.missing)}.`);
   Object.assign(state, home);
   beginRun(state, mapId, supplies);
   return result;
+}
+
+/**
+ * Whether charged cells are all that is missing, and enough are charging. That includes an own
+ * laser gun that a kit run would leave empty.
+ */
+export function waitingForCells(state) {
+  let { missing = [], home } = planRun(state);
+  if (isKitRun(state)) {
+    home = draftOf(state);
+    missing = asList(loadGuns(home));
+  }
+  if (missing.length !== 1 || missing[0].id !== 'cell') return false;
+  const inGuns = carriedGuns(home).filter(({ id, loaded }) => (
+    GUNS[id].ammo === 'cell' && loaded && loaded.rounds < loaded.size
+  ));
+  return home.cells.length + inGuns.length >= missing[0].n;
 }
 
 // --- The free kit ---
