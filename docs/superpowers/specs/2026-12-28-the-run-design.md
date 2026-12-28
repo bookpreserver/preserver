@@ -1,6 +1,6 @@
 # Preserver 2.0, piece 1: the run
 
-Status: draft, waiting for approval. Nothing is built.
+Status: approved 2026-12-28. Nothing is built yet. Guns, gear and the Armorer are being designed next and may refine §5.
 
 Where this document and `PLAN-2.0.md` disagree, this document wins.
 Items marked **(call)** were filled in by the designer, not asked for. Every number is a starting point to tune.
