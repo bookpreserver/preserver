@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addToRig, swapMag, loadShell, refillMags, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
+import { GUNS } from '../../src/data/guns.js';
+import { ITEMS } from '../../src/data/items.js';
 
 const rigOf = (slots, ...stacks) => ({ slots, stacks });
 const gunOf = (id, rounds, size) => ({ id, loaded: rounds === null ? null : { size, rounds } });
@@ -130,9 +132,20 @@ test('rounds are conserved', () => {
   const rig = rigOf(6,
     mags('m_light', 30, 11), mags('m_light_x', 44), mags('m_pistol', 18, 3), mags('cell', 20, 5),
     loose('r_light', 60), loose('r_light', 60), loose('r_pistol', 60), loose('r_shell', 20));
-  const magCount = () => rig.stacks.reduce((sum, s) => sum + (s.rounds?.length ?? 0), 0)
-    + guns.filter((gun) => !gun.id.startsWith('pump') && gun.loaded).length;
-  const total = magCount();
+  // How many magazines of each id there are, in the rig and in the guns.
+  const magCounts = () => {
+    const counts = {};
+    const count = (id, n) => { counts[id] = (counts[id] ?? 0) + n; };
+    for (const { id, rounds } of rig.stacks) if (rounds) count(id, rounds.length);
+    for (const gun of guns) {
+      if (gun.id === 'pump' || !gun.loaded) continue;
+      const { ammo } = GUNS[gun.id];
+      const extended = ammo !== 'cell' && gun.loaded.size !== ITEMS[`m_${ammo}`].rounds;
+      count(ammo === 'cell' ? 'cell' : `m_${ammo}${extended ? '_x' : ''}`, 1);
+    }
+    return counts;
+  };
+  const total = magCounts();
   const calls = [
     (gun) => swapMag(rig, gun),
     (gun) => loadShell(rig, gun),
@@ -148,7 +161,7 @@ test('rounds are conserved', () => {
     const which = int(src, 0, 2);
     if (calls[which](gun)) worked[which] += 1;
     assert.deepEqual(countRounds(rig, guns), before);
-    assert.equal(magCount(), total);
+    assert.deepEqual(magCounts(), total);
   }
   assert.ok(worked.every((n) => n > 5), `calls that did something: ${worked}`);
 });
@@ -242,8 +255,10 @@ test('lowAmmo is true only when every carried gun has under one full reload left
   // The size is that of the magazine in the gun, or a standard one if there is none.
   assert.equal(lowAmmo(rigOf(6, loose('r_light', 40)), [gunOf('arifle', 0, 60)]), true);
   assert.equal(lowAmmo(rigOf(6, loose('r_light', 30)), [gunOf('arifle', null)]), false);
-  // Guns sharing ammo look at the same pool.
-  assert.equal(lowAmmo(rigOf(6), [gunOf('arifle', 15, 30), gunOf('lmg', 15, 30)]), false);
+  // Rounds loaded in one gun cannot reload another.
+  assert.equal(lowAmmo(rigOf(6), [gunOf('arifle', 15, 30), gunOf('lmg', 15, 30)]), true);
+  // Spares and loose rounds count for every gun that can use them.
+  assert.equal(lowAmmo(rigOf(6, loose('r_light', 15)), [gunOf('arifle', 15, 30), gunOf('lmg', 0, 30)]), false);
   assert.equal(lowAmmo(rigOf(6, loose('r_light', 60)), []), true);
 });
 

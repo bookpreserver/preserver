@@ -168,10 +168,9 @@ function reloadSize(gun) {
   return tube ?? gun.loaded?.size ?? ITEMS[ammo === 'cell' ? 'cell' : `m_${ammo}`].rounds;
 }
 
-/** True when no carried gun has a full reload left. Also true with no guns. */
+/** True when no carried gun has a full reload left, counting only what that gun can use. Also true with no guns. */
 export function lowAmmo(rig, guns) {
-  const total = countRounds(rig, guns);
-  return guns.every((gun) => total[ammoOf(gun)] < reloadSize(gun));
+  return guns.every((gun) => countRounds(rig, [gun])[ammoOf(gun)] < reloadSize(gun));
 }
 
 /** Whether home storage (item id to count) can arm the gun, or it already has rounds. */
