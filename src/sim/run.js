@@ -94,7 +94,7 @@ function end(state, how, events) {
 
 // --- What each phase does in a tick ---
 
-const PHASES = {
+export const PHASES = {
   walk,
   open: timed(openContainer),
   fight,

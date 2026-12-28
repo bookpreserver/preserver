@@ -4,6 +4,7 @@ import { go } from '../../src/sim/home.js';
 import { stepRun } from '../../src/sim/run.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
 import { newState } from '../../src/state/state.js';
+import { prepare, SCENARIOS } from '../../tools/simulate.js';
 
 const KEY = 'preserver.v2';
 const BAD = 'preserver.v2.bad';
@@ -88,6 +89,9 @@ test('a save with a malformed run or body is bad', () => {
     {}, { map: 'nowhere' }, { rng: null }, { t: '3' }, { phase: undefined }, { pos: [1] }, { pos: null }, { target: undefined },
     { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { rig: {} }, { found: {} }, { brought: null }, { kitLoad: null },
     { stats: null }, { fight: 1 }, { fight: undefined }, { doing: 1 }, { tally: {} }, { containers: {} }, { groups: null },
+    { phase: 'dance' }, { phase: 'toString' }, { target: 9999 }, { phase: 'walk', target: -1 }, { phase: 'open', target: null },
+    { phase: 'open', target: 'exit' }, { phase: 'fight', fight: null }, { phase: 'fight', fight: { group: 9999 } },
+    { phase: 'treat', doing: null }, { phase: 'treat', doing: { id: 'beans' } }, { phase: 'eat', doing: null }, { phase: 'eat', doing: { id: 'nothing' } },
   ];
   assertBad(JSON.stringify({ ...state, run: {} }));
   for (const change of badRuns.slice(1)) assertBad(JSON.stringify({ ...state, run: { ...run, ...change } }));
@@ -98,19 +102,29 @@ test('a save with a malformed run or body is bad', () => {
   }
 });
 
-test('a run can be saved and loaded at any moment', () => {
-  for (const seed of [1, 2, 3, 7]) {
-    const state = newState(seed, NOW);
-    go(state, 'blocks');
+test('a run can be saved and loaded at any moment, whatever the runner is doing', () => {
+  const store = memory();
+  const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    // Half with the free kit, half with more to carry, hungry and with every kind of med.
+    const state = seed % 2 ? newState(seed, NOW) : prepare(SCENARIOS.mid);
+    if (!(seed % 2)) Object.assign(state, { rng: seed, body: { ...state.body, food: 35, water: 35 } });
+    assert.ok(go(state, 'blocks').ok);
+    let phase = null;
     for (let n = 0; state.run; n++) {
-      if (n % 20 === 0) {
-        const store = memory();
+      // At the start of whatever comes next, and now and then on the way.
+      if (state.run.phase !== phase || n % 50 === 0) {
+        phase = state.run.phase;
+        seen.add(phase);
         assert.ok(save(store, state));
-        assert.equal(load(store, NOW).note, null, `seed ${seed}, ${state.run.phase}, tick ${n}`);
+        const back = load(store, NOW);
+        assert.equal(back.note, null, `seed ${seed}, ${phase}, tick ${n}`);
+        assert.deepEqual(back.state, JSON.parse(JSON.stringify(state)));
       }
       stepRun(state);
     }
   }
+  assert.deepEqual([...seen].sort(), ['eat', 'fight', 'open', 'refill', 'treat', 'walk']);
 });
 
 test('a save from a newer version is kept, not overwritten', () => {

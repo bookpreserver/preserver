@@ -1,7 +1,9 @@
 // Loading and saving. `store` is the browser's storage, or anything with its getItem and setItem.
 
 import B, { PARTS } from '../data/balance.js';
+import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
+import { PHASES } from '../sim/run.js';
 import { newState } from './state.js';
 
 export const KEY = 'preserver.v2';
@@ -18,19 +20,32 @@ const isObjectOrNull = (value) => value === null || isObject(value);
 const isSpot = (value) => Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === 'number');
 const areNumbers = (object, keys) => keys.every((key) => typeof object[key] === 'number');
 
-/** Whether a run has everything it is played from. What is in its lists, stats and fight is not checked. */
+const hasId = (list, wanted) => list.some(({ id }) => id === wanted);
+const isItem = (id) => Object.hasOwn(ITEMS, id);
+
+/** Whether a run has what the runner is busy with: the container, the guards, the med or the meal. */
+function isBusyWith({ phase, target, fight, doing, containers, groups }) {
+  if (target !== null && target !== 'exit' && !hasId(containers, target)) return false;
+  if (phase === 'open') return hasId(containers, target);
+  if (phase === 'fight') return fight !== null && hasId(groups, fight.group);
+  if (phase === 'treat') return doing !== null && isItem(doing.med);
+  if (phase === 'eat') return doing !== null && isItem(doing.id);
+  return true;
+}
+
+/** Whether a run has everything it is played from. What is in its lists, stats and fight is mostly not checked. */
 function isRun(run) {
-  const { map, phase, now, pos, target, leaving, pack, rig, found, brought, tally } = run;
+  const { map, phase, now, pos, leaving, pack, rig, found, brought, tally } = run;
   return areNumbers(run, ['rng', 't', 'timer', 'startXp'])
     && Object.hasOwn(MAPS, map)
-    && typeof phase === 'string' && typeof now === 'string'
+    && Object.hasOwn(PHASES, phase) && typeof now === 'string'
     && isSpot(pos) && (run.leftFrom === null || isSpot(run.leftFrom))
-    && (target === null || target === 'exit' || typeof target === 'number')
     && (run.area === null || typeof run.area === 'number')
     && (leaving === null || typeof leaving === 'string')
     && ['skipped', 'kitLoad', 'stats'].every((key) => isObject(run[key]))
     && ['fight', 'doing'].every((key) => isObjectOrNull(run[key]))
     && ['containers', 'groups'].every((key) => Array.isArray(run[key]))
+    && isBusyWith(run)
     && [pack, rig].every((bag) => isObject(bag) && areNumbers(bag, ['slots']) && Array.isArray(bag.stacks))
     && isObject(found) && areNumbers(found, ['cash', 'coins']) && Array.isArray(found.equipment)
     && isObject(brought) && Array.isArray(brought.pack) && Array.isArray(brought.rig)
