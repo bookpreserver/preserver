@@ -244,7 +244,7 @@ function finishTreatment({ run, body }, events) {
 }
 
 /** The first carried gun with something to refill: a shotgun's tube, or any magazine. */
-function gunToRefill({ run: { rig }, equipped }) {
+export function gunToRefill({ run: { rig }, equipped }) {
   return carriedGuns({ equipped }).find((gun) => (GUNS[gun.id].tube ? canReload(rig, gun) : canRefill(rig, gun)));
 }
 

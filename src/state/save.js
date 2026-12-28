@@ -1,9 +1,11 @@
 // Loading and saving. `store` is the browser's storage, or anything with its getItem and setItem.
 
 import B, { PARTS } from '../data/balance.js';
+import { GEAR } from '../data/gear.js';
+import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
-import { PHASES } from '../sim/run.js';
+import { gunToRefill, PHASES } from '../sim/run.js';
 import { newState } from './state.js';
 
 export const KEY = 'preserver.v2';
@@ -72,6 +74,38 @@ function isState(state) {
     && Array.isArray(orders.keep?.ids) && Array.isArray(orders.keep?.types);
 }
 
+// --- What this version does not know ---
+
+const isEquipment = (id) => Object.hasOwn(GUNS, id) || Object.hasOwn(GEAR, id);
+
+function dropKeys(object, isWanted) {
+  for (const [key, value] of Object.entries(object ?? {})) if (!isWanted(key, value)) delete object[key];
+}
+
+function dropFrom(list, isWanted) {
+  for (let i = (list ?? []).length - 1; i >= 0; i--) if (!isWanted(list[i])) list.splice(i, 1);
+}
+
+/** Takes out every item, gun and piece of gear with an unknown id, which the screens cannot show. */
+function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run }) {
+  const isStack = ({ id }) => isItem(id);
+  const isInst = ({ id }) => isEquipment(id);
+  for (const counts of [items, seen, last?.items, run?.brought.kit]) dropKeys(counts, isItem);
+  const stacks = [loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.brought.pack, run?.brought.rig];
+  for (const list of stacks) dropFrom(list, isStack);
+  for (const list of [equipment, last?.equipment, last?.lost, run?.found.equipment]) dropFrom(list, isInst);
+  dropFrom(orders.keep.ids, isItem);
+  dropKeys(loadout?.gear, (slot, gear) => isInst(gear));
+  for (const [slot, inst] of Object.entries(equipped)) if (inst && !isInst(inst)) equipped[slot] = null;
+}
+
+/** Whether the run can go on with the guns and rounds that are left: the gun in hand, or something to refill. */
+function canGoOn(state) {
+  const { run, equipped } = state;
+  if (run?.phase === 'fight') return [null, 'fists'].includes(run.fight.runner.active) || Boolean(equipped[run.fight.runner.active]);
+  return run?.phase !== 'refill' || Boolean(gunToRefill(state));
+}
+
 // A number too big for a double parses as Infinity.
 function finite(key, value) {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError(`${key} is not finite`);
@@ -88,7 +122,9 @@ function read(raw, migrations) {
     for (let from = version; from < latest; from++) {
       state = { ...migrations[from - 1](state), version: from + 1 };
     }
-    return isState(state) ? state : null;
+    if (!isState(state)) return null;
+    dropUnknown(state);
+    return canGoOn(state) ? state : null;
   } catch {
     return null;
   }

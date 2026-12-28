@@ -204,9 +204,9 @@ function setOff(state, wasEmpty) {
 
 /**
  * One career up to a level. Returns the run and the open play time, in minutes, at which each level
- * came, and a log of every run with the level it started at.
+ * came, and a log of every run with the level it started at. `watch` is shown the state before every run.
  */
-export function playCareer(seed, target) {
+export function playCareer(seed, target, watch = () => {}) {
   const state = newState(seed, 0);
   const reached = {}; // level: { run, minutes }
   let seconds = 0;
@@ -216,7 +216,9 @@ export function playCareer(seed, target) {
   while (level < target && seconds < MAX_MINUTES * 60) {
     if (empty) rethink(state);
     visitHome(state);
+    watch(state);
     const waited = setOff(state, empty);
+    watch(state);
     const { out, seconds: length, areas, kills, death } = playRun(state);
     empty = out && !kills && !areas.some(Boolean);
     log.push({ level, out, minutes: length / 60, areas, empty, cause: death?.cause });

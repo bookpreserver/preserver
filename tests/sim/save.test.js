@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { go } from '../../src/sim/home.js';
+import { readFileSync } from 'node:fs';
+import { checkGo, go, tryAgain } from '../../src/sim/home.js';
 import { stepRun } from '../../src/sim/run.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
 import { newState } from '../../src/state/state.js';
+import { playCareer } from '../../tools/careers.js';
 import { prepare, SCENARIOS } from '../../tools/simulate.js';
 
 const KEY = 'preserver.v2';
@@ -125,6 +127,117 @@ test('a run can be saved and loaded at any moment, whatever the runner is doing'
     }
   }
   assert.deepEqual([...seen].sort(), ['eat', 'fight', 'open', 'refill', 'treat', 'walk']);
+});
+
+/** A state as it comes out of a save, or null if the save is bad. */
+function reloaded(state) {
+  const { state: back, note } = load(memory({ [KEY]: JSON.stringify(state) }), NOW);
+  return note === 'bad' ? null : back;
+}
+
+const UNKNOWN = 'toString'; // on every object, but no item, gun or gear
+
+test('unknown items, guns and gear are dropped wherever they are kept, and the rest of the save stays', () => {
+  const inst = { uid: 99, id: UNKNOWN, rarity: 1, perks: [], bonus: null, kit: false };
+  const clean = JSON.parse(JSON.stringify(prepare(SCENARIOS.mid)));
+  clean.equipped.tool = null;
+  clean.equipment = [{ ...clean.equipped.primary, uid: 90 }];
+  clean.orders.keep = { ids: ['oil'], types: ['book'] };
+  clean.seen = { beans: true };
+  clean.last = {
+    map: 'blocks', out: false, items: { beans: 2 }, equipment: [{ ...clean.equipped.rig, uid: 91 }], cash: 5, coins: 0, streakCoins: 0,
+    value: 9, xp: 3, kills: 0, seconds: 9, leaving: null, tooDangerous: false, death: null, level: null, streak: 0, lost: [{ id: 'smg', rarity: 0 }],
+  };
+  const dirty = structuredClone(clean);
+  dirty.items[UNKNOWN] = 3;
+  dirty.seen[UNKNOWN] = true;
+  dirty.equipped.tool = inst;
+  dirty.equipment.unshift(inst);
+  dirty.loadout.gear.tool = { id: UNKNOWN, rarity: 0 };
+  dirty.loadout.rig.unshift({ id: UNKNOWN, n: 2 });
+  dirty.loadout.pack.push({ id: UNKNOWN, n: 2 });
+  dirty.orders.keep.ids.push(UNKNOWN);
+  dirty.last.items[UNKNOWN] = 1;
+  dirty.last.equipment.push(inst);
+  dirty.last.lost.push({ id: UNKNOWN, rarity: 0 });
+  assert.deepEqual(reloaded(dirty), clean);
+  assert.ok(checkGo(reloaded(dirty), 'blocks').ok);
+
+  // An item in place of a gun is no gun, and a gun is no item.
+  assert.equal(reloaded({ ...clean, equipped: { ...clean.equipped, primary: { ...inst, id: 'beans' } } }).equipped.primary, null);
+  assert.equal(reloaded({ ...clean, items: { ...clean.items, smg: 1 } }).items.smg, undefined);
+});
+
+/** A run under way in this phase, as saved. */
+function during(phase) {
+  for (let seed = 1; seed < 50; seed++) {
+    const state = Object.assign(prepare(SCENARIOS.mid), { rng: seed });
+    assert.ok(go(state, 'blocks').ok);
+    for (let n = 0; state.run && n < 5000; n++) {
+      if (state.run.phase === phase && state.run.t > 1) return JSON.parse(JSON.stringify(state));
+      stepRun(state);
+    }
+  }
+  return assert.fail(`no run gets to ${phase}`);
+}
+
+test('unknown items on a run are dropped too, and the run goes on to its end', () => {
+  const clean = during('walk');
+  clean.run.found.equipment = [];
+  const dirty = structuredClone(clean);
+  dirty.run.pack.stacks.unshift({ id: UNKNOWN, n: 1 });
+  dirty.run.rig.stacks.push({ id: UNKNOWN, n: 1, rounds: [3] });
+  dirty.run.found.equipment.push({ uid: 99, id: UNKNOWN, rarity: 0, perks: [], bonus: null, kit: false });
+  dirty.run.brought.pack.push({ id: UNKNOWN, n: 1 });
+  dirty.run.brought.rig.push({ id: UNKNOWN, n: 1 });
+  dirty.run.brought.kit = { [UNKNOWN]: 1 };
+  clean.run.brought.kit = {};
+  const back = reloaded(dirty);
+  assert.deepEqual(back, clean);
+  while (back.run) stepRun(back);
+  assert.ok(back.last);
+});
+
+test('a run that makes no sense without what was unknown is unreadable', () => {
+  const fight = during('fight');
+  while (!fight.run.fight.runner.active) stepRun(fight);
+  const { active } = fight.run.fight.runner;
+  const other = active === 'primary' ? 'sidearm' : 'primary';
+  fight.equipped[other].id = UNKNOWN;
+  assert.equal(reloaded(fight).equipped[other], null); // not the one in hand
+  fight.equipped[active].id = UNKNOWN;
+  assert.equal(reloaded(fight), null);
+
+  const refill = during('refill');
+  assert.ok(reloaded(refill));
+  refill.run.rig.stacks = refill.run.rig.stacks.map((stack) => (stack.id.startsWith('r_') ? { ...stack, id: UNKNOWN } : stack));
+  assert.equal(reloaded(refill), null);
+
+  const treat = during('treat');
+  treat.run.doing.med = UNKNOWN;
+  assert.equal(reloaded(treat), null);
+});
+
+test('loading changes no save the game writes, over whole careers', () => {
+  let saves = 0;
+  const check = (state) => {
+    saves += 1;
+    const raw = JSON.stringify(state);
+    assert.equal(JSON.stringify(reloaded(state)), raw);
+  };
+  for (const seed of [1, 2, 3]) playCareer(seed, 9, check);
+  assert.ok(saves > 100, `${saves} saves`);
+
+  const healed = Object.assign(prepare(SCENARIOS.mid), { again: true, last: { out: true, map: 'blocks' } });
+  healed.body.parts.chest.hp = 5;
+  tryAgain(healed);
+  check(healed);
+});
+
+test('saves from before this check load unchanged', () => {
+  const saves = JSON.parse(readFileSync(new URL('./oldSaves.json', import.meta.url), 'utf8'));
+  assert.ok(saves.some(({ run }) => run) && saves.some(({ run, last }) => !run && last));
+  for (const old of saves) assert.equal(JSON.stringify(reloaded(old)), JSON.stringify(old));
 });
 
 test('a save from a newer version is kept, not overwritten', () => {
