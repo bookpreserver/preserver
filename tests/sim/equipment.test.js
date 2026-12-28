@@ -85,11 +85,11 @@ test('epic rig has one perk plus a bonus', () => {
   assert.equal(tool.bonus, 'search');
 });
 
-test('size 3 gear can also roll light, smaller gear cannot', () => {
+test('light is only offered on gear with a penalty', () => {
   assert.deepEqual(makeGear(newish(), { rng: 3 }, 'rig3', 3).perks.sort(), ['light', 'medic']);
-  const src = { rng: 3 };
-  for (const id of Object.keys(GEAR).filter(id => GEAR[id].size < 3)) {
-    for (let i = 0; i < 20; i++) assert.ok(!makeGear(newish(), src, id, 3).perks.includes('light'));
+  for (const [id, perk, bonus] of [['boots3', 'braced', 'walk'], ['tool3', 'lucky', 'search']]) {
+    const made = makeGear(newish(), { rng: 3 }, id, 3);
+    assert.deepEqual([made.perks, made.bonus], [[perk], bonus]);
   }
 });
 
@@ -102,16 +102,84 @@ test('gear perks fit their slot and Common gear is plain', () => {
   }
 });
 
-test('every gear bonus shows in runnerStats; heavy boots have no stat to improve', () => {
-  const src = { rng: 17 };
-  for (const [id, gear] of Object.entries(GEAR)) {
-    const plain = runnerStats({ [gear.slot]: item(id) });
-    for (let i = 0; i < 30; i++) {
-      const made = makeGear(newish(), src, id, 1);
-      if (id === 'boots3') assert.equal(made.bonus, null);
-      else assert.notDeepEqual(runnerStats({ [gear.slot]: made }), plain, `${id} ${made.bonus}`);
-    }
+// Every perk each piece of gear can roll.
+const ROLLABLE = {
+  helmet1: ['padded'], helmet2: ['padded'], helmet3: ['light', 'padded'],
+  armor1: ['braced', 'padded'], armor2: ['braced', 'padded'], armor3: ['braced', 'light', 'padded'],
+  rig1: ['medic'], rig2: ['medic'], rig3: ['light', 'medic'],
+  backpack1: ['insulated', 'lucky'], backpack2: ['insulated', 'lucky'], backpack3: ['insulated', 'light', 'lucky'],
+  boots1: ['braced'], boots2: ['braced'], boots3: ['braced'],
+  tool1: ['lucky'], tool2: ['lucky'], tool3: ['lucky'],
+};
+const PERKS_BY_RARITY = { 1: 0, 2: 1, 3: 2 };
+
+/** Makes many instances, checks their perk and bonus counts, and returns everything that was rolled. */
+function rollMany(make, src, id, rarity, offered) {
+  const perks = new Set(), bonuses = new Set();
+  const count = Math.min(PERKS_BY_RARITY[rarity], offered);
+  const hasBonus = rarity === 1 || count < PERKS_BY_RARITY[rarity];
+  for (let i = 0; i < 200; i++) {
+    const made = make(newish(), src, id, rarity);
+    assert.equal(new Set(made.perks).size, count, `${id} rarity ${rarity} perks`);
+    assert.equal(made.perks.length, count, `${id} rarity ${rarity} perks`);
+    assert.equal(made.bonus !== null, hasBonus, `${id} rarity ${rarity} bonus`);
+    made.perks.forEach(perk => perks.add(perk));
+    if (made.bonus) bonuses.add(made.bonus);
   }
+  return { perks: [...perks].sort(), bonuses: [...bonuses] };
+}
+
+test('every gear piece rolls only perks and bonuses that do something for it', () => {
+  const src = { rng: 17 };
+  assert.deepEqual(Object.keys(ROLLABLE).sort(), Object.keys(GEAR).sort());
+  for (const [id, gear] of Object.entries(GEAR)) {
+    const stats = (extra) => runnerStats({ [gear.slot]: item(id, extra) });
+    for (const rarity of [1, 2, 3]) {
+      const rolled = rollMany(makeGear, src, id, rarity, ROLLABLE[id].length);
+      assert.deepEqual(rolled.perks, rarity === 1 ? [] : ROLLABLE[id], id);
+      for (const perk of rolled.perks) {
+        assert.notDeepEqual(stats({ rarity, perks: [perk] }), stats({ rarity }), `${id} ${perk}`);
+      }
+      for (const bonus of rolled.bonuses) {
+        assert.notDeepEqual(stats({ rarity, bonus }), stats({ rarity }), `${id} ${bonus}`);
+      }
+    }
+    const uncommon = makeGear(newish(), src, id, 1);
+    assert.notDeepEqual(runnerStats({ [gear.slot]: uncommon }), stats(), `Uncommon ${id}`);
+  }
+});
+
+test('every gun rolls only perks and bonuses that do something for it', () => {
+  const conditional = ['opening', 'finisher', 'crowd', 'saver', 'steady'];
+  const statOf = { fast: 'reload', ap: 'ap' };
+  const src = { rng: 19 };
+  for (const id of Object.keys(GUNS)) {
+    const stats = (extra) => gunStats(item(id, extra));
+    for (const rarity of [1, 2, 3]) {
+      const rolled = rollMany(makeGun, src, id, rarity, conditional.length + Object.keys(statOf).length);
+      for (const perk of rolled.perks) {
+        const made = stats({ rarity, perks: [perk] });
+        if (conditional.includes(perk)) assert.ok(made.perks.has(perk), `${id} ${perk}`);
+        else assert.notEqual(made[statOf[perk]], stats({ rarity })[statOf[perk]], `${id} ${perk}`);
+      }
+      for (const bonus of rolled.bonuses) {
+        assert.notEqual(stats({ rarity, bonus })[bonus], stats({ rarity })[bonus], `${id} ${bonus}`);
+      }
+    }
+    assert.notDeepEqual(gunStats(makeGun(newish(), src, id, 1)), stats(), `Uncommon ${id}`);
+  }
+});
+
+test("the opening perk leaves the sniper's own opening multiplier readable", () => {
+  const sniper = gunStats(item('sniper', { rarity: 2, perks: ['opening'] }));
+  assert.equal(sniper.opening, 2);
+  assert.ok(sniper.perks.has('opening'));
+});
+
+test("Uncommon heavy boots are faster, even while cancelling other gear's penalties", () => {
+  const boots = makeGear(newish(), { rng: 3 }, 'boots3', 1);
+  near(runnerStats({ boots }).walk, 1.08);
+  near(runnerStats({ boots, armor: item('armor3'), backpack: item('backpack3') }).walk, 1.08);
 });
 
 test('gear bonuses move the helpful way, and slots gain at least 1', () => {

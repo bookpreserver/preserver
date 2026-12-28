@@ -5,6 +5,7 @@
 //   rigSlots, packSlots: extra slots
 //   fractureLeg: leg fracture chance multiplier
 //   noSlow: cancels every walk penalty from gear
+// A penalty is a walk below 1, or a reload or searchAll above 1.
 
 export const GEAR = {};
 
@@ -35,18 +36,18 @@ add('backpack', 3, 'Large backpack', 900, { packSlots: 14, walk: 0.88 });
 
 add('boots', 1, 'Light boots', 50, { walk: 1.15 });
 add('boots', 2, 'Standard boots', 220, { fractureLeg: 0.5 });
-add('boots', 3, 'Heavy boots', 700, { noSlow: true });
+add('boots', 3, 'Heavy boots', 700, { walk: 1, noSlow: true });
 
 add('tool', 1, 'Pry bar', 40, { search: { crate: 0.65, locker: 0.65 } });
 add('tool', 2, 'Lockpicks', 200, { search: { register: 0.65, cabinet: 0.65 } });
 add('tool', 3, 'Cutter', 650, { search: { safe: 0.45, case: 0.45 } });
 
-// `fits` lists gear slots; `size` limits a perk to that size.
+// `fits` lists gear slots; `size` limits a perk to that size, and `needsPenalty` to pieces that have a penalty.
 export const GEAR_PERKS = {
   padded: { name: 'Padded', text: 'Fewer bleeds', fits: ['helmet', 'armor'] },
   braced: { name: 'Braced', text: 'Fewer fractures', fits: ['armor', 'boots'] },
   medic: { name: 'Medic', text: 'Treats injuries faster', fits: ['rig'] },
   insulated: { name: 'Insulated', text: 'Food and water drain slower', fits: ['backpack'] },
   lucky: { name: 'Lucky', text: 'Slightly rarer loot', fits: ['backpack', 'tool'] },
-  light: { name: 'Light', text: 'Less slowdown', fits: ['helmet', 'armor', 'rig', 'backpack', 'boots', 'tool'], size: 3 },
+  light: { name: 'Light', text: 'Halves the slowdown from this item', fits: ['helmet', 'armor', 'rig', 'backpack', 'boots', 'tool'], size: 3, needsPenalty: true },
 };

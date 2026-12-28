@@ -149,7 +149,7 @@ test('each gear piece changes the stats its row says', () => {
     armor1: 'block', armor2: 'block', armor3: 'block walk',
     rig1: 'rigSlots', rig2: 'rigSlots', rig3: 'reload rigSlots',
     backpack1: 'packSlots', backpack2: 'packSlots', backpack3: 'packSlots walk',
-    boots1: 'walk', boots2: 'fractureLeg', boots3: 'noSlow',
+    boots1: 'walk', boots2: 'fractureLeg', boots3: 'noSlow walk',
     tool1: 'search', tool2: 'search', tool3: 'search',
   };
   for (const [id, list] of Object.entries(expected)) assert.deepEqual(stats(GEAR[id]), words(list), id);

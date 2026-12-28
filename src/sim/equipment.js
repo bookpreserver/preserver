@@ -16,6 +16,11 @@ const GEAR_BONUS = {
   rigSlots: 1, packSlots: 1, fractureLeg: -1,
 };
 
+// The stats that can slow the runner down, and when they do.
+const PENALTIES = { walk: (n) => n < 1, reload: (n) => n > 1, searchAll: (n) => n > 1 };
+
+const penalties = (stats) => Object.keys(PENALTIES).filter((key) => key in stats && PENALTIES[key](stats[key]));
+
 const definition = (id) => GUNS[id] ?? GEAR[id];
 
 function rollPerks(src, offered, count) {
@@ -54,6 +59,7 @@ export function makeGear(state, src, id, rarity) {
   const gear = GEAR[id];
   const offered = Object.keys(GEAR_PERKS).filter((key) => {
     const perk = GEAR_PERKS[key];
+    if (perk.needsPenalty && !penalties(gear).length) return false;
     return perk.fits.includes(gear.slot) && (!perk.size || perk.size === gear.size);
   });
   const stats = Object.keys(GEAR_BONUS).filter((key) => key in gear);
@@ -88,10 +94,7 @@ function gearStats(inst) {
   if (stats.block) stats.block = mapValues(stats.block, (n) => n * B.rarity.mult[inst.rarity]);
   if (inst.bonus) stats[inst.bonus] = improve(inst.bonus, stats[inst.bonus], GEAR_BONUS[inst.bonus]);
   if (inst.perks.includes('light')) {
-    const ease = (n) => 1 + (n - 1) * B.perk.light;
-    if (stats.walk < 1) stats.walk = ease(stats.walk);
-    if (stats.reload > 1) stats.reload = ease(stats.reload);
-    if (stats.searchAll > 1) stats.searchAll = ease(stats.searchAll);
+    for (const key of penalties(stats)) stats[key] = 1 + (stats[key] - 1) * B.perk.light;
   }
   return stats;
 }
