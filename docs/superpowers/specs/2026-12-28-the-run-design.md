@@ -1,6 +1,6 @@
 # Preserver 2.0, step 1: the run
 
-Status: revised 2026-12-28, waiting for approval. Nothing is built.
+Status: approved 2026-12-28. Nothing is built yet.
 
 Steps: **1. The run (this document)** → [2. The chase](2026-12-28-the-chase-design.md) → [3. The map opens up](2026-12-28-the-map-opens-up-design.md)
 
