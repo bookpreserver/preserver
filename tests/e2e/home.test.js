@@ -313,7 +313,7 @@ atBothSizes('without BroadcastChannel the game still works', () => ({ init: () =
   assert.equal((await saved(page)).cash, 45);
 });
 
-atBothSizes('?speed=N speeds up time on this machine', () => ({ query: '?speed=60' }), async (page) => {
+atBothSizes('?speed=N speeds up time on this machine', () => ({ state: game(), query: '?speed=60' }), async (page) => {
   await button(page, /^Go/).click();
   await seen(page.getByText(/^[1-9]:\d\d$/)); // a minute or more, within seconds
 });
