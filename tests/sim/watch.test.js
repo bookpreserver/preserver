@@ -41,11 +41,24 @@ test('areaStatus says Unlocked once the level is reached, though the run has not
   state.xp = xpToNext(1) - 1;
   assert.equal(areaStatus(state)[1].text, 'Opens at level 2');
   state.xp += 1;
+  state.run.tally.xp = state.xp;
   const [, gallery, depot, vaults] = areaStatus(state);
   assert.deepEqual([gallery.state, gallery.text, gallery.isOut], ['unlocked', 'Unlocked', false]);
   assert.deepEqual([depot.text, depot.isOut], ['Too dangerous with this gear', true]);
   assert.deepEqual([vaults.text, vaults.isOut], ['Opens at level 12', true]);
   assert.deepEqual(state.run.skipped, { 1: 'level', 2: 'danger', 3: 'level' }, 'the run is not touched');
+});
+
+test('areaStatus says Unlocked for the next run when the level came from XP earned at home', () => {
+  const state = kitRun();
+  state.xp = xpToNext(1); // from a book: the run itself has earned nothing
+  const [, gallery] = areaStatus(state);
+  assert.deepEqual([gallery.state, gallery.text, gallery.isOut], ['next', 'Unlocked for the next run', true]);
+  assert.equal(areaStatus(state)[2].text, 'Opens at level 4');
+
+  // Once the run has earned the level itself, the runner does go there.
+  state.run.tally.xp = xpToNext(1);
+  assert.equal(areaStatus(state)[1].text, 'Unlocked');
 });
 
 test('gunInHand is the primary, or the sidearm without one, and the active gun in a fight', () => {

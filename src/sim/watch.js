@@ -5,13 +5,14 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
-import { searchTime } from './run.js';
+import { runLevel, searchTime } from './run.js';
 import { pathLength } from './world.js';
 import { levelOf } from './xp.js';
 
 const AREA_TEXT = {
   level: ({ level }) => `Opens at level ${level}`,
   unlocked: () => 'Unlocked',
+  next: () => 'Unlocked for the next run',
   danger: () => 'Too dangerous with this gear',
   done: () => 'Everything opened',
   open: ({ opened, total }) => `${opened} of ${total} opened`,
@@ -19,18 +20,23 @@ const AREA_TEXT = {
 
 /**
  * Each area of the run's map: { name, side, rect, level, state, isOut, text, opened, total, groups }.
- * `state` is 'level' or 'danger' if the runner stays out, which `isOut` tells too. It is 'unlocked' if
- * the level was reached since they last chose an area, 'done' if nothing is left to open, else 'open'.
+ * `state` is 'level', 'danger' or 'next' if the runner stays out, which `isOut` tells too. It is 'next'
+ * if the level was reached with XP earned at home meanwhile, which counts from the next run on. It is
+ * 'unlocked' if the run reached the level since the runner last chose an area, 'done' if nothing is left
+ * to open, else 'open'.
  * `groups` is how many guard groups still stand.
  */
-export function areaStatus({ xp, run: { map, containers, groups, skipped } }) {
+export function areaStatus({ xp, run }) {
+  const { map, containers, groups, skipped } = run;
   const reached = levelOf(xp).level;
+  const reachedOnRun = runLevel(run);
   return MAPS[map].areas.map(({ name, side, rect, level }, index) => {
     const boxes = containers.filter(({ area }) => area === index);
     const opened = boxes.filter(({ open }) => open).length;
-    const skip = skipped[index] === 'level' && reached >= level ? 'unlocked' : skipped[index];
+    const unlocked = reachedOnRun >= level ? 'unlocked' : 'next';
+    const skip = skipped[index] === 'level' && reached >= level ? unlocked : skipped[index];
     const state = skip ?? (opened === boxes.length ? 'done' : 'open');
-    const isOut = state === 'level' || state === 'danger';
+    const isOut = ['level', 'danger', 'next'].includes(state);
     const status = { name, side, rect, level, state, isOut, opened, total: boxes.length };
     const standing = groups.filter(({ area, done }) => area === index && !done).length;
     return { ...status, text: AREA_TEXT[state](status), groups: standing };

@@ -310,10 +310,13 @@ function areaDanger({ run, body, equipped }, area) {
   return groups.reduce((sum, group) => sum + danger(equipped, body, run.rig, group), 0) / groups.length;
 }
 
+/** The level that opens areas on this run. XP earned at home meanwhile does not count. */
+export const runLevel = ({ startXp, tally }) => levelOf(startXp + tally.xp).level;
+
 /** Marks the areas to stay out of. One with nothing left to open is not being skipped. */
 function updateSkipped(state) {
   const { run } = state;
-  const { level } = levelOf(run.startXp + run.tally.xp); // not XP earned at home meanwhile
+  const level = runLevel(run);
   run.skipped = {};
   areasOf(run).forEach((area, index) => {
     if (area.level > level) run.skipped[index] = 'level';
