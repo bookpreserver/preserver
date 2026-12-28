@@ -1,0 +1,145 @@
+# Grid looting
+
+Status: written, waiting for approval. Changes step 1, [the run](2026-12-28-the-run-design.md). Where the two differ, this one wins. **(call)** marks a choice made for you.
+
+## 1. Why
+
+After playing step 1: "Looting is too slow, make the looting tarkov style where there's a grid box and you need to identify the items, make the backpack and rig look like that as well."
+
+In 300 simulated free-kit runs, 70% of the time went on searching. A basic container takes 22 to 30 seconds and usually holds one item.
+
+**Goals**
+- Something is revealed every second or two while the runner searches.
+- Space matters: small and valuable is exciting, big is a choice.
+- Container, backpack and rig look and work like one system.
+
+**Not goals:** dragging items by hand, or any choice during a run. The runner still decides everything.
+
+**It has failed if** searching still means watching a bar, or the squares are too small to read on a phone.
+
+## 2. Approaches
+
+| | For | Against |
+|---|---|---|
+| **A: real sizes (chosen)** | Feels like Tarkov, backpacks matter, small valuables stand out | New packing rules, balance has to be redone |
+| B: one square each | Quick, packing stays as it is | Only looks like a grid |
+
+## 3. Searching a container
+
+1. The runner opens the container. Its grid appears with every item as a dark shape of its real size, marked "?".
+2. They identify one item at a time, from the top left. Each lights up in its rarity colour with its name.
+3. As soon as an item is known, it moves to the backpack or rig, or stays behind and is dimmed.
+4. When everything is known, they move on.
+
+**Times (call)**, before tools, gear and arm injuries, which still change them:
+
+| Step | Seconds |
+|---|---|
+| Opening | 1.5 |
+| Common, Uncommon | 0.8 |
+| Rare | 1.2 |
+| Epic | 1.8 |
+| Legendary | 2.5 |
+
+- Containers hold 3 to 6 items, safes and lockers the best of them. Now and then one is nearly empty. A typical container takes 5 to 10 seconds. **(call)**
+- The longer wait for something rare is part of the fun: a dark shape that takes a while is a good sign.
+- Cash and ghost coins show up as they do now and take no squares.
+- **Guards' drops** open as a small grid too, searched the same way. **(call)**
+- If guards attack, searching stops and carries on afterwards. Items already identified stay known.
+- The contents are decided when the container is opened and kept in the save, so reloading can't change them.
+
+## 4. Sizes
+
+Width × height. Items can be turned.
+
+| Size | Items |
+|---|---|
+| 1×1 | Cans, chocolate, seeds, coins, chips, small parts, loose rounds, cells, bandages, tourniquets, painkillers |
+| 1×2 | Bottles, books, magazines, splints, small art |
+| 2×1 | Sidearms, pry bars, lockpicks |
+| 2×2 | Sacks, medkits, surgery kits, busts, larger tech, helmets, boots, small rigs and backpacks |
+| 2×3 | Paintings, armor, larger rigs and backpacks |
+| 3×2 | SMGs and other short guns |
+| 4×2 | Rifles, shotguns |
+| 5×2 | Snipers, railguns |
+
+The builder gives every item one of these sizes by what it is. **(call)**
+
+- Like items still stack to today's limits. A stack takes the space of one item.
+- **Guns and gear you find now take backpack space.** What the runner is wearing doesn't.
+
+## 5. Backpack and rig
+
+| | None | Small | Medium | Large |
+|---|---|---|---|---|
+| Backpack | 4×2 | 4×4 | 5×5 | 6×6 |
+| Rig | 4×2 | 4×3 | 4×4 | 4×5 |
+
+All sizes are **(call)** and may move while balancing.
+
+- Ammo, magazines and meds still go only in the rig. Everything else goes only in the backpack.
+- **The runner packs for you.** They turn and rearrange things to make room, which takes no time. **(call)**
+- **Swapping up:** if a find doesn't fit, the runner drops less rare things to make room: as few as possible, the least rare first, then the least valuable. Everything dropped must be less rare than the find. If that can't free enough space, the find stays behind.
+- The keep list and packed food and drink are still never dropped.
+- **Heading out:** the backpack counts as full when no 1×2 space is left, even after rearranging. A rifle that doesn't fit in a half-empty backpack no longer sends the runner home. **(call)**
+- The rig follows its current rule: a useful find replaces something that isn't useful, and a full rig never sends the runner home.
+
+## 6. Screens
+
+On a phone, container and backpack sit side by side, so you see things move across:
+
+```
+┌──────────────────────────────────┐
+│               map                │
+├──────────────────────────────────┤
+│ Identifying: 3 of 5              │
+├──────────────────────────────────┤
+│ Assault rifle            22/30   │
+├───────────────┬──────────────────┤
+│ LOCKER        │ BACKPACK  14/25  │
+│ ┌──┬──┬────┐  │ ┌──┬──┬──┬──┬──┐ │
+│ │? │▒▒│ ?  │  │ │▓▓│▓▓│▓▓▓▓▓│  │ │
+│ ├──┤▒▒│    │  │ │▓▓├──┤▓▓▓▓▓│  │ │
+│ │  │▒▒│    │  │ │▓▓│  │     │  │ │
+│ └──┴──┴────┘  │ └──┴──┴──┴──┴──┘ │
+├───────────────┴──────────────────┤
+│ Vinyl record, Epic               │
+├──────────────────────────────────┤
+│ RIG  ▓▓▓▓▓▓░░    Health          │
+└──────────────────────────────────┘
+```
+
+- Squares are at least 26 px on a 360 px wide phone and the same size in every grid.
+- Icons only inside the squares, with the count on stacks. The line under the grids names the latest find. Tapping an item names it.
+- Rarity shows as colour and also in words, never colour alone.
+- Between containers, the last one stays dimmed until the next, so nothing jumps.
+- On a wide screen the map stays on the left, with container, backpack and rig on the right.
+- Rare and better finds keep their bigger moment. Reduced motion turns the movement off.
+- **At home,** the loadout shows your backpack and rig as the same grids, and warns when something won't fit. Packing stays automatic. **Storage stays a list with no size limit. (call)**
+- Guns are drawn as their silhouettes across their squares.
+
+## 7. Balance
+
+Retuned with the simulator, so faster looting doesn't break the rest:
+- All step 1 targets still pass: survival, 4 to 10 minute runs, and every gun useful somewhere.
+- Money per run at each level stays within 15% of today. More items per container means lower prices or more low-value finds, not a flood of cash.
+- XP per hour stays within 15% of today.
+
+## 8. Saves
+
+Progress carries over. A run in progress when the update arrives ends safely: the runner is home with everything found.
+
+## 9. Later steps
+
+Blueprints (step 2) and keys (step 3) are 1×1. Attachments get their sizes when we revisit step 2.
+
+## 10. Done when
+
+- A typical container takes 5 to 10 seconds, and nothing is ever longer than 3 seconds without a reveal for a healthy runner while searching.
+- Searching is no more than 45% of a typical run.
+- Nothing ever overlaps, sticks out of a grid, or is lost or doubled when moved, in thousands of simulated runs.
+- No find is left behind if it could fit after rearranging.
+- The runner never drops anything as rare as, or rarer than, the find it makes room for.
+- Closing and reopening mid-search gives the same result.
+- Squares are readable and nothing jumps at 360 px, 375 px and 1280 px wide.
+- You say looting is no longer too slow.
