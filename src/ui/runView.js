@@ -6,7 +6,7 @@ import { isTooDangerous, leavingText } from '../sim/nowText.js';
 import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
 import { el, setText, show } from './dom.js';
-import { duration, money, number } from './format.js';
+import { duration, number, shortMoney } from './format.js';
 import { icon } from './icons.js';
 import { showLoot } from './lootbox.js';
 import { drawMap, fitCanvas } from './mapCanvas.js';
@@ -114,7 +114,7 @@ export function runView(ctx) {
     if (run !== shown) node.play([]);
     setText(title, MAPS[run.map].name);
     setText(time, duration(run.t));
-    setText(cash, money(run.found.cash));
+    setText(cash, shortMoney(run.found.cash));
     setText(coins, number(run.found.coins));
     map.update();
     setText(now, run.now);

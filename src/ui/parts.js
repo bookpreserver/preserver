@@ -112,6 +112,14 @@ export function entry({ art, title, rarity, tinted, ontoggle, more, side }) {
 /** Buttons that choose one of several groups. `options` for update are { id, name, count? }. */
 export function filters(label, onpick) {
   const list = el('div', { class: 'filters', role: 'group', 'aria-label': label });
+  // Browsers leave a chip that is cut off where it is. Only sideways, so that the page stays put.
+  list.addEventListener('focusin', ({ target }) => {
+    if (!target.matches(':focus-visible')) return;
+    const [chip, box] = [target.getBoundingClientRect(), list.getBoundingClientRect()];
+    const margin = parseFloat(getComputedStyle(list).paddingLeft);
+    if (chip.left < box.left + margin) list.scrollLeft += chip.left - box.left - margin;
+    else if (chip.right > box.right - margin) list.scrollLeft += chip.right - box.right + margin;
+  });
   const made = new Map();
   list.update = (options, chosen) => {
     for (const [id, node] of made) show(node, options.some((option) => option.id === id));

@@ -141,7 +141,7 @@ const crowd = (page) => page.evaluate(async () => {
     dropped: ['beans', 'scrapm', 'wire', 'photo'].map((id) => ({ id, n: 3, kept: 'vinyl' })),
   });
   const shows = (selector, text) => document.querySelector(selector).textContent.includes(text);
-  while (!(shows('.found', '$123,456') && shows('.now', 'riot') && shows('.why-leaving', 'Heading') && shows('.vitals', 'Not working, heavy bleed, fracture'))) {
+  while (!(shows('.found', '12') && shows('.now', 'riot') && shows('.why-leaving', 'Heading') && shows('.vitals', 'Not working, heavy bleed, fracture'))) {
     await new Promise(requestAnimationFrame);
   }
 });
@@ -717,6 +717,56 @@ for (const [width, height] of [[375, 812], [812, 375], [667, 375], [568, 320]]) 
       }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(wide <= 0, `${wide} px too wide`);
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+for (const [width, height] of [[320, 640], [360, 640], [375, 812], [1280, 800]]) {
+  test(`the map's name is shown in full at very large finds (${width}×${height})`, async () => {
+    const state = crowded();
+    Object.assign(state.run, { t: 3599 });
+    Object.assign(state.run.found, { cash: 999999, coins: 12 });
+    const { page, close, problems } = await open({ width, height, state });
+    try {
+      await seen(runScreen(page));
+      const { needs, has, found } = await page.evaluate(() => {
+        const name = document.querySelector('.run-head h2');
+        return { needs: name.scrollWidth, has: name.clientWidth, found: document.querySelector('.found').textContent };
+      });
+      assert.ok(needs <= has, `the name needs ${needs} px and has ${has}`);
+      assert.match(found, /\$999k/);
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+for (const width of [1000, 1024, 1280]) {
+  test(`run again stays at the top while its own text wraps (${width} wide)`, async () => {
+    const { page, close, problems } = await open({ width, height: 800, state: anyRunning(({ run }) => run.t > 5) });
+    try {
+      await seen(runScreen(page));
+      const again = page.locator('.run-again .again');
+      const reason = page.locator('.run-again .again-reason');
+      const place = () => again.evaluate((node) => {
+        const { x, y } = node.getBoundingClientRect();
+        return [x, y];
+      });
+      const before = await place();
+      const single = (await reason.boundingBox()).height;
+      // Read before the next update puts the real text back.
+      const [after, tall] = await page.evaluate(() => {
+        const node = document.querySelector('.run-again .again-reason');
+        node.textContent = 'Run again is off. Short of extended light magazine ×2, light rounds ×120 and tourniquet ×1.';
+        const { x, y } = document.querySelector('.run-again .again').getBoundingClientRect();
+        return [[x, y], node.getBoundingClientRect().height];
+      });
+      assert.ok(tall > Math.max(single, 60), 'the text did wrap');
+      assert.deepEqual(after, before);
       assert.deepEqual(problems, []);
     } finally {
       await close();

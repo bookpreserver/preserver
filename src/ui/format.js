@@ -3,6 +3,12 @@
 export const number = (n) => Math.floor(n).toLocaleString('en-US');
 export const money = (n) => `$${number(n)}`;
 
+/** Money where there is little room: "$99,999", then "$123k" and "$1.2M". Rounded down. */
+export function shortMoney(n) {
+  if (n >= 1e6) return `$${Math.floor(n / 1e5) / 10}M`;
+  return n >= 1e5 ? `$${Math.floor(n / 1000)}k` : money(n);
+}
+
 /** A time left: "1 h 5 min", "12 min" or "0:42". */
 export function timeLeft(seconds) {
   const s = Math.ceil(seconds);

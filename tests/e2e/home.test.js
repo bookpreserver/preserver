@@ -453,3 +453,39 @@ atBothSizes('tabbing never leaves the focus behind a bar', () => ({
     }
   }
 });
+
+atBothSizes('a filter chip scrolls into view when the keyboard gets to it', () => ({
+  state: game((state) => {
+    for (const id of ['beans', 'r_light', 'bandage', 'paper', 'oil', 'radio', 'phone', 'scrapm', 'seeds']) state.items[id] = 3;
+    state.equipment.push(makeGun(state, state, 'smg', 0));
+  }),
+}), async (page, { width }) => {
+  await tab(page, 'Storage');
+  const chips = page.locator('#storage .filter');
+  const count = await chips.count();
+  assert.ok(count >= 11);
+  const inView = (at) => chips.nth(at).evaluate((node) => {
+    const chip = node.getBoundingClientRect();
+    const list = node.parentElement.getBoundingClientRect();
+    return chip.left >= Math.max(0, list.left) && chip.right <= Math.min(innerWidth, list.right);
+  });
+  if (width < 600) assert.equal(await inView(count - 1), false);
+  await chips.first().focus();
+  for (let i = 1; i < count; i++) {
+    await page.keyboard.press('Tab');
+    assert.ok(await chips.nth(i).evaluate((node) => node === document.activeElement));
+    assert.ok(await inView(i), `chip ${i} going on`);
+  }
+  for (let i = count - 2; i >= 0; i--) {
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await inView(i), `chip ${i} going back`);
+  }
+});
+
+atBothSizes('the header leaves room for the safe area at the top', () => ({}), async (page) => {
+  const title = page.getByRole('heading', { name: 'Preserver' });
+  const before = await title.boundingBox();
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 40 } });
+  await eventually(async () => Math.abs((await title.boundingBox()).y - before.y - 40) < 1, 'the title is 40 px lower', 20);
+});

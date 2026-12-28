@@ -707,7 +707,7 @@ input:disabled {
     grid-template-columns: auto 1fr auto auto;
     gap: 24px;
     margin-left: calc(-1 * var(--tabs-width));
-    padding-block: 12px;
+    padding-block: calc(12px + env(safe-area-inset-top)) 12px;
   }
 
   h1 {
