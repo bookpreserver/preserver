@@ -1,6 +1,12 @@
 # Preserver 2.0 — plan
 
-Status: planning only. Nothing has been built yet.
+Status: **step 1, the run, is built** on this branch. What it is and how it was checked: [CHANGELOG.md](CHANGELOG.md).
+
+| Step | Design | Status |
+|---|---|---|
+| 1 | [The run](docs/superpowers/specs/2026-12-28-the-run-design.md) | Built 2026-12-28 |
+| 2 | [The chase](docs/superpowers/specs/2026-12-28-the-chase-design.md) | Designed, not built |
+| 3 | [The map opens up](docs/superpowers/specs/2026-12-28-the-map-opens-up-design.md) | Designed, not built |
 
 **Newer designs in `docs/superpowers/specs/` replace the parts of this plan they cover: the run, the Armorer (now crates and blueprints), keys and the first build steps.**
 1.0 stays live at preservergame.com until 2.0 is ready to replace it.

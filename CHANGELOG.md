@@ -1,0 +1,103 @@
+# Changelog
+
+## 2.0.0, step 1: the run (2026-12-28)
+
+Preserver starts over. 2.0 is a new game built from scratch, and this first step is the run itself, with enough of a home to keep you going. It is on a branch: the live site still runs 1.0, and 1.0 saves are not touched.
+
+### What the game is now
+
+- **You prepare, the runner does the rest.** Pick guns, gear, ammo, meds, food and water, then press Go. The runner walks, searches, fights, reloads, treats wounds, eats and decides when to leave. There is nothing to press during a run that changes it.
+- **Everything they carry is at stake.** If they get out, you keep it all. If they die, you lose the backpack, the rig and everything they wore. You keep your XP, your level and what is stored at home.
+- **You always see why.** The Now line says what the runner is doing and why. The summary says why they left, or what killed them and what would have helped.
+- **You are never stuck.** With no gun you can load, you get a free kit: a pistol, ammo, a small backpack, boots, a bandage, water and bread.
+- **One map, four areas.** ValuMart ruins from the start, the Shuttered gallery at level 2, Ration Depot 7 at level 4 and the Ministry vaults at level 12. The runner takes the hardest area they can handle first and stays out of areas that are too dangerous for them.
+- **16 guns and 18 pieces of gear,** from Common to Epic, with perks on Rare and Epic ones. Ammo is real: magazines, loose rounds, shells and charge cells all run out.
+- **Seven body parts,** with bleeds, fractures and pain, each with its own cure.
+- **At home** you can sell, buy, eat, heal, read and study. You can save a loadout, set what the runner must keep and when they head out hurt, and switch on Run again to send them out over and over while the game is open.
+- **Closing the game pauses a run** exactly where it was. At home, health and charge cells recover while you are away.
+
+Not here yet: crates, blueprints, Legendary and Mythic guns and gear, attachments, keys, bosses, the hideout and cloud saves.
+
+### Fixed in the last check
+
+- The Run again button moved up and down during a run when the runner was hurt, found something or headed out, so a tap could miss it. It now has its own place above the backpack, under panels that keep their height.
+- A runner who found every open area too dangerous came home saying "nothing left to open". The Now line and the summary now give the real reason, and Go warns when that is certain from the start.
+- Your own rounds in a free pistol that was refilled during a run disappeared with it. They now go back to storage.
+- A damaged save could load and break the game later. It is now kept aside and a new game starts, like any other save that cannot be read.
+- An area whose level you reached by reading at home during a run said "Unlocked", though the runner only goes there from the next run on. It now says so.
+- Area names on the map are drawn over guards and containers, not under them.
+
+### How it was checked
+
+These are the lines of section 12, "Done when", of [the design](docs/superpowers/specs/2026-12-28-the-run-design.md). Everything passes except the last line, which is open because it is yours.
+
+**Simulated runs**
+
+| Done when | Measured |
+|---|---|
+| Level 1, free kit: 80 to 90% get out alive | 85.8% of 5,000 runs |
+| Level 4, shop gear and full supplies: 75 to 85% | 79.5% of 5,000 runs |
+| The same runner with no meds: at least 15 points lower | 54.1%, which is 25.4 points lower |
+| One magazine and no spare rounds: earns clearly less and heads out early | $30 a run instead of $504, home after 1.0 minute instead of 6.0. 73.3% leave because of ammo. This runner has the rifle only, without the spare pistol |
+| Ammo is the reason to leave in 5 to 20% of runs | 12.9% |
+| Every gun is the best choice somewhere realistic, counting ammo cost | All 16, over 5,000 fights per gun and situation, counting only areas open at that level. Narrowest: the SMG and the assault rifle win in 1 case each, the machine pistol in 2 |
+| A typical run lasts 4 to 10 minutes | 4.8 minutes with the free kit, 6.0 at level 4, 5.4 to 7.8 on average at every level of a career |
+| No sequence of deaths leaves a player unable to start again | 200 careers with 13,997 runs, about one in eight ending in death: none got stuck. Also `random careers never create or lose magazines or rounds, go negative, or reach a dead end` and `no dead ends: after any death a player with nothing can take the kit and go` |
+
+**Rules tests** (`npm test`, in `tests/sim/`)
+
+| Done when | Test |
+|---|---|
+| Stacking, swapping, keep list and loadout protection | `pack.test.js`: `stacks up to the limit, then opens a new slot`, `rarer find replaces the whole lowest slot`, `keep list by id, by type, and loadout food are never dropped`, `the loadout protects only food and drink` |
+| Ammo, magazines and meds never enter the backpack; nothing else enters the rig | `run.test.js`: `ammo, magazines and meds never enter the pack; nothing else enters the rig`, checked at every step of 100 runs |
+| Rounds are never created or lost | `rig.test.js`: `rounds are conserved`. `homeProperty.test.js`: `random careers never create or lose magazines or rounds...`. For saving: `run.test.js`: `saving and reloading every 50 ticks gives the same result as never saving` |
+| Every injury, its treatment and the order | `body.test.js`: `each injury is fixed only by its own med`, `treatment order`, `penalties for zeroed and broken limbs, and pain` |
+| Each reason to head out triggers | `run.test.js`: `each reason to leave triggers: pack, hurt, ammo, supplies, clear` |
+| Nothing the player does mid-run changes the outcome | `homeProperty.test.js`: `nothing the player does during a run changes how it goes or what it brings home`. 24 runs are played twice, once with constant buying, selling, reading and switching of Run again, and compared at every step |
+| Death removes exactly what section 8 says | `run.test.js`: `death removes the pack, rig, found cash and coins and all equipped items, and nothing else`, `death leaves every part at half HP with no injuries and resets the streak` |
+| Closing and reopening gives the same result as never closing | `clock.test.js`: `closing and reopening mid-run gives the same result as never closing` |
+
+**Browser tests** (`npm run e2e`, in `tests/e2e/`, each at 375 and 1280 pixels wide)
+
+| Done when | Test |
+|---|---|
+| Go, then with no input loot, fight, reload and extract. Then sell, buy, equip and go again | `loop.test.js`: `go, loot, extract, sell, buy, equip, go again`, from a new game |
+| Die, see why, take the free kit and go again | `loop.test.js`: `die, read why, take the kit, go again`, from a new game |
+| No scroll jumps or lost taps while a run updates | `run.test.js`: `nothing jumps while a run updates, on any tab`, `no tap is lost while a run updates`, `wounds, finds and the reason to leave do not move the run again button` |
+
+**Checked by you**
+
+- [ ] You watch a few runs and want to press Go again. **Open.**
+
+The simulator's final figures, from `npm run simulate`. "Kit" is the free kit at level 1 and "mid" the level 4 runner:
+
+```
+5000 runs of each scenario, 200 careers, 5000 fights per gun and situation, seed 1
+
+Target                                Wanted                Measured
+kit survival                          80.0% to 90.0%        85.8%        pass
+mid survival                          75.0% to 85.0%        79.5%        pass
+mid survival lost without meds        at least 15 points    25.4 points  pass
+value with one magazine               under $378            $30          pass
+minutes with one magazine             under 6.0 min         1.0 min      pass
+mid runs ended by low ammo            5.0% to 20.0%         12.9%        pass
+kit run length                        4.0 min to 10.0 min   4.8 min      pass
+mid run length                        4.0 min to 10.0 min   6.0 min      pass
+level 2, median career                within 2 runs         1 runs       pass
+level 4, median career                20.0 min to 40.0 min  23.5 min     pass
+level 12, median career               4.00 h to 6.00 h      5.46 h       pass
+career run length, levels 1-3         4.0 min to 10.0 min   5.4 min      pass
+career run length, levels 4-6         4.0 min to 10.0 min   6.7 min      pass
+career run length, levels 7-10        4.0 min to 10.0 min   7.4 min      pass
+career run length, levels 11-12       4.0 min to 10.0 min   7.8 min      pass
+career run length, levels 13-16       4.0 min to 10.0 min   7.6 min      pass
+Depot opened, levels 7-10             at least 25%          35.4%        pass
+Ministry opened, levels 13-16         at least 25%          39.0%        pass
+guns that are the cheapest somewhere  all 16                16           pass
+
+Scenario   Survival  Mean     Median   Fight   Kills  XP   Value  Coins
+kit        85.8%     4.8 min  4.7 min  4.5 s   4.8    239  $222   0.00
+mid        79.5%     6.0 min  6.0 min  5.5 s   9.9    764  $504   0.55
+midNoMeds  54.1%     3.6 min  3.6 min  5.4 s   7.0    503  $226   0.25
+midOneMag  67.6%     1.0 min  0.9 min  17.5 s  1.8    88   $30    0.07
+```

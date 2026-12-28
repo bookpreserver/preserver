@@ -1,6 +1,6 @@
 # Preserver 2.0, step 1: the run
 
-Status: approved 2026-12-28. Nothing is built yet.
+Status: approved and built 2026-12-28. How section 12 was checked is in `CHANGELOG.md`.
 
 Steps: **1. The run (this document)** → [2. The chase](2026-12-28-the-chase-design.md) → [3. The map opens up](2026-12-28-the-map-opens-up-design.md)
 
