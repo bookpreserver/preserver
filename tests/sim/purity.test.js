@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// A dot only counts when a property follows it, so prose ending in "window." passes.
-const IMPURE = /\b(?:window|document)\??\.(?=[\w$])|\blocalStorage\b|\bDate\.now\b|\bMath\.random\b/;
+// Names that are also words only count when used as code: with a property, a bracket or a call after them.
+const IMPURE = new RegExp([
+  /\b(?:window|document|performance)(?:\??\.(?=[\w$])|(?:\?\.)?\[)/,
+  /\bglobalThis\b|\blocalStorage\b/,
+  /\bnew\s+Date\b|\bDate(?:\??\.(?=[\w$])|(?:\?\.)?[[(])/,
+  /\bMath(?:\??\.random\b|(?:\?\.)?\[)/,
+].map(({ source }) => source).join('|'));
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -16,10 +21,14 @@ function sources(dir) {
 }
 
 test('the pattern matches page code and not prose', () => {
-  for (const code of ['window.innerWidth', 'document.body', 'window?.x', 'localStorage', 'Date.now()', 'Math.random()']) {
+  for (const code of [
+    'window.innerWidth', 'document.body', 'window?.x', 'localStorage', 'Date.now()', 'Math.random()',
+    'new Date()', 'new Date', 'Date()', "Date['now']()", 'performance.now()', "performance['now']()", "Math['random']()",
+    "globalThis['Date']", 'globalThis.Date', "window['innerWidth']", "document?.['body']",
+  ]) {
     assert.match(code, IMPURE);
   }
-  for (const prose of ['Smashes a window.', 'A forged document. Sells well.', 'window seat']) {
+  for (const prose of ['Smashes a window.', 'A forged document. Sells well.', 'window seat', 'Date palm seeds', 'A fine performance. Sold out.', 'Math.floor(x)', 'const updated = 1']) {
     assert.doesNotMatch(prose, IMPURE);
   }
 });
