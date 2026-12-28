@@ -1,13 +1,11 @@
 // Gun and gear instances: rarity, perks, bonuses and the stats they add up to.
 
-import B from '../data/balance.js';
+import B, { PARTS } from '../data/balance.js';
 import { GUNS, GUN_PERKS } from '../data/guns.js';
 import { GEAR, GEAR_PERKS } from '../data/gear.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/maps.js';
 import { pick } from './rng.js';
-
-const PARTS = ['head', 'chest', 'stomach', 'armL', 'armR', 'legL', 'legR'];
 
 // Which way each stat improves: 1 means higher is better, -1 lower.
 const GUN_BONUS = { dmg: 1, rate: -1, acc: 1, ap: 1, reload: -1, crit: 1 };
