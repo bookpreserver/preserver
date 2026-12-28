@@ -105,7 +105,7 @@ export function runnerStats(equipped) {
   const pieces = worn.map(gearStats);
   const noSlow = pieces.some((piece) => piece.noSlow);
   const total = {
-    walk: 1, search: mapValues(CONTAINERS, () => 1), reload: 1, acc: 0,
+    walk: 1, search: { ...mapValues(CONTAINERS, () => 1), drops: 1 }, reload: 1, acc: 0, // drops: what guards leave
     block: Object.fromEntries(PARTS.map((part) => [part, 0])),
     packGrid: B.grid.pack, rigGrid: B.grid.rig,
     fractureLeg: 1, bleed: 1, fracture: 1, treat: 1, drain: 1, luck: 0,

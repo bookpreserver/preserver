@@ -8,20 +8,24 @@ import { MAPS } from '../data/maps.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
 import { gunToRefill, PHASES } from '../sim/run.js';
+import { isUnderWay } from '../sim/search.js';
 import { isCount } from '../sim/storage.js';
 
 export const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const isObjectOrNull = (value) => value === null || isObject(value);
 export const isSpot = (value) => Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === 'number');
 export const areNumbers = (object, keys) => keys.every((key) => typeof object[key] === 'number');
+export const isWhole = (n) => Number.isSafeInteger(n) && n >= 0;
+export const areCounts = (object, keys) => keys.every((key) => isWhole(object[key]));
 
 const hasId = (list, wanted) => list.some(({ id }) => id === wanted);
 const isItem = (id) => Object.hasOwn(ITEMS, id);
 
 /** Whether a run has what the runner is busy with: the container, the guards, the med or the meal. */
-export function isBusyWith({ phase, target, fight, doing, containers, groups }) {
+export function isBusyWith({ phase, target, search, fight, doing, containers, groups }) {
   if (target !== null && target !== 'exit' && !hasId(containers, target)) return false;
   if (phase === 'open') return hasId(containers, target);
+  if (phase === 'identify') return isUnderWay(search);
   if (phase === 'fight') return fight !== null && hasId(groups, fight.group);
   if (phase === 'treat') return doing !== null && isItem(doing.med);
   if (phase === 'eat') return doing !== null && isItem(doing.id);
@@ -30,6 +34,15 @@ export function isBusyWith({ phase, target, fight, doing, containers, groups }) 
 
 // The largest bag is far smaller. Anything huge would take forever to look through.
 const isSide = (n) => Number.isInteger(n) && n > 0 && n <= 16;
+
+/** Whether a search is of something on the map, and the next stack in it is there and not known yet. */
+function isSearch({ from, group, w, h, stacks, next, interrupted }, run) {
+  return (from === null ? hasId(run.groups, group) : hasId(run.containers, from))
+    && [w, h].every(isSide)
+    && Array.isArray(stacks) && stacks.every(({ known }) => typeof known === 'boolean')
+    && (next === null || (Number.isInteger(next) && stacks[next]?.known === false))
+    && (interrupted === undefined || isSearch(interrupted, run));
+}
 
 /** Whether a run has everything it is played from. What is in its lists, stats and fight is mostly not checked. */
 function isRun(run) {
@@ -41,12 +54,13 @@ function isRun(run) {
     && (run.area === null || typeof run.area === 'number')
     && (leaving === null || typeof leaving === 'string')
     && ['skipped', 'kitLoad', 'stats'].every((key) => isObject(run[key]))
-    && ['fight', 'doing'].every((key) => isObjectOrNull(run[key]))
+    && ['fight', 'doing', 'search'].every((key) => isObjectOrNull(run[key]))
     && ['containers', 'groups'].every((key) => Array.isArray(run[key]))
     && isBusyWith(run)
+    && (run.search === null || isSearch(run.search, run))
     && [pack, rig].every((bag) => isObject(bag) && [bag.w, bag.h].every(isSide) && Array.isArray(bag.stacks))
     && Array.isArray(rig.held)
-    && isObject(found) && areNumbers(found, ['cash', 'coins'])
+    && isObject(found) && areCounts(found, ['cash', 'coins'])
     && isObject(brought) && Array.isArray(brought.pack) && Array.isArray(brought.rig)
     && isObject(tally) && areNumbers(tally, ['kills', 'xp']);
 }
@@ -83,6 +97,18 @@ function dropFrom(list, isWanted) {
   for (let i = (list ?? []).length - 1; i >= 0; i--) if (!isWanted(list[i])) list.splice(i, 1);
 }
 
+/** The container or drops of a run, and what was interrupted for them. Version 1 has none. */
+function searchesOf(run) {
+  const searches = [];
+  for (let search = run?.search; search; search = search.interrupted) searches.push(search);
+  return searches;
+}
+
+function firstUnknown({ stacks }) {
+  const index = stacks.findIndex(({ known }) => !known);
+  return index === -1 ? null : index;
+}
+
 /** Takes out every item, gun and piece of gear with an unknown id, which the screens cannot show. */
 export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run }) {
   const isInst = ({ id }) => isEquipment(id);
@@ -91,20 +117,30 @@ export function dropUnknown({ items, seen, equipped, equipment, loadout, orders,
   const stacks = [loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig];
   for (const list of stacks) dropFrom(list, isStack);
   for (const list of [equipment, last?.equipment, last?.lost]) dropFrom(list, isInst);
+  for (const search of searchesOf(run)) {
+    dropFrom(search.stacks, isStack);
+    if (search.next !== null) search.next = firstUnknown(search);
+  }
   dropFrom(orders.keep.ids, isItem);
   dropKeys(loadout?.gear, (slot, gear) => isInst(gear));
   for (const [slot, inst] of Object.entries(equipped)) if (inst && !isInst(inst)) equipped[slot] = null;
 }
 
-/** Whether every stack of a run says how many it holds, and each magazine and cell how many rounds are in it. */
-export function hasSoundStacks({ pack, rig }) {
-  return [...pack.stacks, ...rigStacks(rig)].every(({ id, n, inst, rounds }) => (
-    isCount(n) && (inst || ITEMS[id].type !== 'mag' || (rounds.length === n && rounds.every((count) => typeof count === 'number')))
-  ));
+/** Whether a stack says how many it holds and, for magazines and cells, how many rounds are in each. */
+function isSoundStack({ id, n, inst, rounds }) {
+  if (!isCount(n)) return false;
+  if (inst || ITEMS[id].type !== 'mag') return true;
+  return rounds.length === n && rounds.every((count) => isWhole(count) && count <= ITEMS[id].rounds);
 }
 
-/** Whether what is carried on a run, if there is one, is sound and lies in its bags without overlapping. */
-export const hasSoundBags = ({ run }) => !run || (hasSoundStacks(run) && isValid(run.pack) && isValid(run.rig));
+/** Whether every stack of a run is one that can be counted, also those still lying in a container. */
+export const hasSoundStacks = (run) => (
+  [...run.pack.stacks, ...rigStacks(run.rig), ...searchesOf(run).flatMap(({ stacks }) => stacks)].every(isSoundStack)
+);
+
+/** Whether the bags of a run, and what is being searched, hold what is in them, and there is still something to identify. */
+export const isPacked = (run) => [run.pack, run.rig, ...searchesOf(run)].every(isValid)
+  && (run.phase !== 'identify' || isUnderWay(run.search));
 
 /** Whether the run can go on with the guns and rounds that are left: the gun in hand, or something to refill. */
 export function canGoOn(state) {

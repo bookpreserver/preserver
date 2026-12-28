@@ -93,16 +93,23 @@ test('spareAmmo counts full, part-full and empty magazines and loose rounds for 
 test('progress runs from 0 to 1 over a search, and is null while walking', () => {
   const state = kitRun();
   assert.equal(progress(state), null);
-  while (state.run.phase !== 'open') stepRun(state);
-  assert.equal(progress(state), 0);
-  let last = 0;
-  for (;;) {
-    stepRun(state);
-    if (state.run.phase !== 'open') break;
-    assert.ok(progress(state) > last && progress(state) <= 1);
-    last = progress(state);
+  let filled = 0;
+  for (let opened = 0; opened < 5; opened++) {
+    while (state.run.phase !== 'open') stepRun(state);
+    assert.equal(progress(state), 0);
+    let last = 0;
+    for (;;) {
+      stepRun(state);
+      if (!['open', 'identify'].includes(state.run.phase)) break;
+      assert.ok(progress(state) > last && progress(state) <= 1, `${progress(state)} after ${last}`);
+      last = progress(state);
+    }
+    // One tick before the end, which is an eighth of the last stack's share.
+    const { length } = state.run.search.stacks;
+    if (length) assert.ok(last > 1 - 0.13 / length, `${last} with ${length} stacks`);
+    filled += length;
   }
-  assert.ok(last > 0.98, `${last}`);
+  assert.ok(filled > 0);
 });
 
 test('progress covers treating, refilling, eating and waiting at the exit', () => {

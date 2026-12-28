@@ -406,6 +406,10 @@
   border: 1px dashed #333b3d;
 }
 
+.tile.taken {
+  visibility: hidden;
+}
+
 .tile .gun-art {
   width: 40px;
 }

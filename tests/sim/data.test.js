@@ -4,7 +4,7 @@ import { ITEMS } from '../../src/data/items.js';
 import { GUNS, GUN_PERKS } from '../../src/data/guns.js';
 import { GEAR, GEAR_PERKS } from '../../src/data/gear.js';
 import { GUARDS } from '../../src/data/guards.js';
-import { MAPS, CONTAINERS } from '../../src/data/maps.js';
+import { MAPS, CONTAINERS, DROPS } from '../../src/data/maps.js';
 import { SHAPES, shapeOf } from '../../src/data/shapes.js';
 import B from '../../src/data/balance.js';
 
@@ -312,15 +312,26 @@ test('areas hold 15, 12, 15 and 14 containers', () => {
   assert.deepEqual(totals, [15, 12, 15, 14]);
 });
 
-test('the eight container types have search time, bias, item count and odds, and no noise', () => {
+test('the eight container types have bias, item count and odds, and no noise or time of their own', () => {
   assert.deepEqual(ids(CONTAINERS), words('shelf crate register locker cabinet case safe cache'));
   for (const [type, c] of Object.entries(CONTAINERS)) {
-    assert.ok(c.name && c.search > 0 && c.items >= 1 && c.gear > 0 && c.gun >= 0, type);
+    assert.ok(c.name && c.items >= 1 && c.gear > 0 && c.gun >= 0, type);
     assert.ok(Object.keys(c.bias).every((t) => Object.values(ITEMS).some((i) => i.type === t)), type);
-    assert.ok(!('h' in c) && !('noise' in c), type);
+    assert.ok(!('h' in c) && !('noise' in c) && !('search' in c), type);
   }
   assert.deepEqual(Object.keys(CONTAINERS).filter((t) => CONTAINERS[t].cash), ['register', 'safe']);
   assert.deepEqual(Object.keys(CONTAINERS).filter((t) => CONTAINERS[t].gun > 0), ['locker', 'safe']);
+});
+
+test('container grids are at most 5 by 4, and every single thing that can be inside fits', () => {
+  const fits = ([w, h], id) => [shapeOf(id), [...shapeOf(id)].reverse()].some(([iw, ih]) => iw <= w && ih <= Math.max(h, B.search.maxHeight));
+  for (const [type, { grid: [w, h], gun }] of Object.entries(CONTAINERS)) {
+    assert.ok(w >= 3 && w <= 5 && h >= 2 && h <= 4, type);
+    for (const id of [...ids(ITEMS), ...ids(GEAR), ...(gun ? ids(GUNS) : [])]) assert.ok(fits([w, h], id), `${id} in a ${type}`);
+  }
+  const squares = (type) => CONTAINERS[type].grid[0] * CONTAINERS[type].grid[1];
+  assert.ok(squares('register') < squares('shelf') && squares('shelf') < squares('crate') && squares('crate') === squares('locker'));
+  assert.ok(squares('crate') === 20 && DROPS.grid[0] * DROPS.grid[1] < squares('shelf'));
 });
 
 test('no 1.0 leftovers', () => {

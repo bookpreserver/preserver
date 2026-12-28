@@ -21,6 +21,9 @@ const AREAS_IN_ORDER = [0, 1, 2, 3]; // easiest first, as the map lists them
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const ofType = (events, type) => events.filter((event) => event.type === type);
+/** Everything dropped for a find, with the id it was dropped for. */
+const allDropped = (events) => ofType(events, 'identified').flatMap(({ id: kept, dropped }) => dropped.map((stack) => ({ ...stack, kept })));
+const searched = ({ run }) => run.search?.next === null;
 
 /** A state with the free kit out on a run. */
 function kitRun(seed = 1, change = () => {}) {
@@ -249,14 +252,13 @@ test('a group notices within 9 units unless its area is skipped', () => {
   assert.equal(fights(group(1, 20)), 0);
 });
 
-test('walking and searching take the time the brief gives', () => {
+test('walking and opening take the time the brief gives', () => {
   const state = crafted({ containers: [{ x: 26.9, y: 20, type: 'safe' }] });
   const walk = 6.9 / (B.run.walk * GEAR.boots1.walk);
-  const search = B.run.search * CONTAINERS.safe.search;
   play(state, () => state.run.phase === 'open');
   assert.ok(Math.abs(state.run.t - walk) < 0.15, `${state.run.t}`);
   play(state, (events) => ofType(events, 'opened').length);
-  assert.ok(Math.abs(state.run.t - walk - search) < 0.15, `${state.run.t}`);
+  assert.ok(Math.abs(state.run.t - walk - B.search.open) < 0.15, `${state.run.t}`);
 });
 
 // --- Leaving ---
@@ -326,8 +328,9 @@ test('on the way out it opens containers within 12 units of the path and swaps u
     strong.run.pack = bag(3, 3, ...withoutPlaces(strong.run.pack.stacks)); // fills up in the gallery, where rarer loot starts
     play(strong, () => {
       const before = strong.run.leaving ? copy(strong.run.pack.stacks) : null;
-      const dropped = before ? ofType(stepRun(strong), 'dropped') : [];
+      const dropped = before ? allDropped(stepRun(strong)) : [];
       for (const { id, n, kept } of dropped) {
+        if (RIG_TYPES.includes(ITEMS[id].type)) continue; // the rig goes by use, not by rarity
         swaps += 1;
         assert.ok(ITEMS[kept].rarity > ITEMS[id].rarity);
         assert.ok(n > 0);
@@ -468,11 +471,11 @@ test('a find that does not fit the rig is left behind and does not send the runn
     const state = crafted({ containers: [{ x: 21, y: 20, type: 'locker' }, { x: 40, y: 20 }] });
     state.run.rng = seed;
     state.run.rig = { ...bag(1, 1, { id: 'r_pistol', n: 58 }), held: [] };
-    const [opened] = ofType(play(state, (events) => ofType(events, 'opened').length), 'opened');
-    const rounds = opened.items.find(({ id }) => id === 'r_pistol');
+    const events = play(state, () => searched(state));
+    const rounds = ofType(events, 'identified').find(({ id }) => id === 'r_pistol');
     if (!rounds) continue;
     assert.equal(rounds.kept, 2);
-    assert.ok(rounds.n > 2);
+    assert.ok(rounds.n > 2 && rounds.left === rounds.n - 2);
     assert.deepEqual(withoutPlaces(state.run.rig.stacks), [{ id: 'r_pistol', n: 60 }]);
     assert.equal(state.run.leaving, null);
     return;
@@ -487,13 +490,11 @@ test('XP counts at once and survives death', () => {
   const worth = [2, 5, 12, 30, 80];
   const seen = new Set();
   let expected = LEVEL_12;
-  for (const { type, kind, items } of events) {
+  for (const { type, kind, id, kept } of events) {
     if (type === 'opened') expected += kind === 'safe' ? 10 : 3;
-    for (const { id, kept } of items ?? []) {
-      if (!kept || RIG_TYPES.includes(ITEMS[id].type)) continue;
-      expected += worth[ITEMS[id].rarity] * (kept + (seen.has(id) ? 0 : 10));
-      seen.add(id);
-    }
+    if (type !== 'identified' || !kept || !ITEMS[id] || RIG_TYPES.includes(ITEMS[id].type)) continue;
+    expected += worth[ITEMS[id].rarity] * (kept + (seen.has(id) ? 0 : 10));
+    seen.add(id);
   }
   const kills = state.run.groups.flatMap(({ guards }) => guards).filter(({ hp }) => hp <= 0);
   for (const { kind } of kills) expected += { drone: 10, contractor: 15, enforcer: 15, hound: 25, medic: 25 }[kind] ?? 30;
@@ -513,16 +514,17 @@ test('a find that is not kept gives no XP and is not marked as seen', () => {
   const state = crafted({ containers: [{ x: 21, y: 20, type: 'shelf', stocks: 'drink' }] });
   state.run.pack = bag(1, 1, { id: 'coin', n: 1 });
   state.orders.keep.types = ['book', 'art', 'relic', 'tech', 'mat', 'seed'];
-  play(state, (events) => ofType(events, 'opened').length);
+  const events = play(state, () => searched(state));
+  assert.ok(ofType(events, 'identified').some(({ id, left }) => ITEMS[id].type === 'drink' && left === 1));
   assert.equal(state.xp, 3);
   assert.deepEqual(state.seen, {});
 });
 
-/** Opens a container at once, without the search, with this seed. */
+/** Opens a container at once, with this seed, and searches it to the end. */
 function openNow(seed, { type = 'crate', area = 0, stocks, pack, change = () => {} }) {
   const state = crafted({ containers: [{ x: 20, y: 20, type, area, ...(stocks && { stocks }) }, { x: 40, y: 20 }], change });
   Object.assign(state.run, { rng: seed, phase: 'open', target: 1, timer: 0, ...(pack && { pack }) });
-  return { state, events: stepRun(state) };
+  return { state, events: play(state, () => searched(state)) };
 }
 
 /** The first seed for which opening the container goes as `wanted(events, state)` says. */
@@ -540,11 +542,11 @@ const atLevel12 = (s) => { s.xp = LEVEL_12; };
 test('found guns take space and come home', () => {
   const { state, events } = openUntil(
     () => ({ type: 'safe', area: 3, change: atLevel12 }),
-    ([{ equipment }]) => equipment?.some(({ id, kept }) => id === 'arifle' && kept),
+    (all, { run }) => run.pack.stacks.some(({ id }) => id === 'arifle'),
   );
   const { inst } = state.run.pack.stacks.find(({ id }) => id === 'arifle');
-  const [{ equipment }] = ofType(events, 'opened');
-  assert.deepEqual(equipment, [{ uid: inst.uid, id: 'arifle', rarity: inst.rarity, kept: 1 }]);
+  const event = ofType(events, 'identified').find(({ id }) => id === 'arifle');
+  assert.deepEqual(event, { type: 'identified', id: 'arifle', n: 1, rarity: inst.rarity, inst, kept: 1, left: 0, dropped: event.dropped });
   assert.ok(isValid(state.run.pack));
   assert.deepEqual(state.run.found.equipment, undefined);
   finishRun(state, 'out');
@@ -555,9 +557,9 @@ test('found guns take space and come home', () => {
 test('a gun dropped for something rarer is in the event, and in neither the summary nor storage', () => {
   const { state, events } = openUntil(
     () => ({ type: 'cabinet', area: 3, change: atLevel12, pack: bag(3, 2, gunStack('smg', 0)) }),
-    (all) => ofType(all, 'dropped').length,
+    (all) => allDropped(all).length,
   );
-  const [{ inst, ...dropped }] = ofType(events, 'dropped');
+  const [{ inst, ...dropped }] = allDropped(events);
   assert.deepEqual([dropped.id, dropped.n, inst.id, inst.uid], ['smg', 1, 'smg', 1000]);
   assert.ok(ITEMS[dropped.kept].rarity > 0);
   finishRun(state, 'out');
@@ -576,18 +578,20 @@ test('a found gun counts at its sell price, and is lost on death', () => {
 test('a rifle that does not fit a half-empty backpack does not send the runner home', () => {
   const { state, events } = openUntil(
     () => ({ type: 'safe', area: 3, change: atLevel12, pack: bag(4, 4, { id: 'bust', n: 1 }) }),
-    (all, { run }) => all[0].equipment?.some(({ id }) => id === 'sniper') && run.pack.stacks.length === 2 && !ofType(all, 'dropped').length,
+    (all, { run }) => ofType(all, 'identified').some(({ id }) => id === 'sniper') && run.pack.stacks.length === 2 && !allDropped(all).length,
   );
-  assert.equal(ofType(events, 'opened')[0].equipment[0].kept, 0);
+  assert.equal(ofType(events, 'identified').find(({ id }) => id === 'sniper').kept, 0);
   assert.equal(isFull(state.run.pack), false);
   assert.equal(state.run.leaving, null);
   assert.deepEqual(ofType(events, 'leaving'), []);
 });
 
+const onlyBeans = (events) => ofType(events, 'identified').map(({ id }) => id).join() === 'beans';
+
 test('the runner heads out when no 1x2 is left', () => {
   const opened = (pack) => openUntil(
     () => ({ type: 'shelf', pack: pack() }),
-    ([{ items }], { run }) => items?.length === 1 && items[0].id === 'beans' && items[0].kept && run.pack.stacks.length > 1,
+    (all, { run }) => onlyBeans(all) && ofType(all, 'identified')[0].kept && run.pack.stacks.length > 1,
   ).state.run;
   // One square is left either way, but only next to another is it of use.
   assert.equal(opened(() => bag(3, 1, { id: 'bread', n: 5 })).leaving, 'pack');
@@ -597,7 +601,7 @@ test('the runner heads out when no 1x2 is left', () => {
 test('a find that merges leaves a full pack no fuller, but the runner heads out all the same', () => {
   const { state, events } = openUntil(
     () => ({ type: 'shelf', pack: bag(1, 1, { id: 'beans', n: 1 }) }),
-    ([{ items }]) => items?.length === 1 && items[0].id === 'beans',
+    onlyBeans,
   );
   assert.deepEqual([state.run.pack.stacks[0].n, state.run.leaving], [2, 'pack']);
   assert.equal(ofType(events, 'leaving').length, 1);
@@ -626,6 +630,7 @@ test('100 whole runs: bags are valid at every step and rounds, items and equipme
     return { items: clean(items), equipment: pack.stacks.flatMap(({ inst }) => inst?.uid ?? []).sort((a, b) => a - b), supplies: clean(supplies) };
   };
 
+  const isForRig = (id) => RIG_TYPES.includes(ITEMS[id].type);
   const seen = { held: 0, guns: 0, dropped: 0, left: 0 };
   for (const seed of seeds(100)) {
     const state = seed % 2 ? strongRun(seed) : kitRun(seed, atLevel12);
@@ -643,34 +648,32 @@ test('100 whole runs: bags are valid at every step and rounds, items and equipme
       if (run.rig.held.length) seen.held += 1;
       const after = carried(state);
 
-      const finds = events.filter(({ type }) => type === 'opened' || type === 'looted');
+      const finds = ofType(events, 'identified');
       const items = { ...before.items };
       const supplies = { ...before.supplies };
       let equipment = [...before.equipment];
-      for (const { id, kept, n } of finds.flatMap((find) => find.items)) {
-        add(RIG_TYPES.includes(ITEMS[id].type) ? supplies : items, id, kept);
-        if (kept < n) seen.left += 1;
+      for (const { id, inst, kept, n, left } of finds) {
+        assert.equal(kept + left, n);
+        if (left) seen.left += 1;
+        if (inst) {
+          if (kept) equipment.push(inst.uid);
+          seen.guns += kept;
+        } else add(isForRig(id) ? supplies : items, id, kept);
       }
-      for (const { uid, kept } of finds.flatMap((find) => find.equipment)) {
-        if (kept) equipment.push(uid);
-        seen.guns += kept;
-      }
-      for (const { id, n, inst } of ofType(events, 'dropped')) {
+      for (const { id, n, inst } of allDropped(events)) {
         seen.dropped += 1;
         if (inst) equipment = equipment.filter((uid) => uid !== inst.uid);
-        else add(items, id, -n);
+        else add(isForRig(id) ? supplies : items, id, -n);
       }
       for (const { id } of ofType(events, 'ate')) add(items, id, -1);
       for (const { med } of ofType(events, 'treated')) add(supplies, med, -1);
       assert.deepEqual(after.items, clean(items), `seed ${seed}`);
       assert.deepEqual(after.equipment, equipment.sort((a, b) => a - b), `seed ${seed}`);
 
-      const useful = guns(state).map(({ id }) => GUNS[id].ammo);
       for (const id of new Set([...Object.keys(supplies), ...Object.keys(after.supplies)])) {
         const [was, is] = [supplies[id] ?? 0, after.supplies[id] ?? 0];
-        const { type, ammo } = ITEMS[id] ?? {};
-        if (type === 'med' || (type === 'mag' && useful.includes(ammo))) assert.equal(is, was, `seed ${seed}: ${id}`);
-        else if (type === 'mag') assert.ok(is <= was, `seed ${seed}: ${id}`); // useless ones can make room
+        const { type } = ITEMS[id] ?? {};
+        if (type === 'med' || type === 'mag') assert.equal(is, was, `seed ${seed}: ${id}`);
         else if (!type && !finds.length) assert.ok(run.fight || events.some(({ from }) => from === 'runner') ? is <= was : is === was, `seed ${seed}: ${id}`);
       }
       before = after;

@@ -5,8 +5,10 @@ import { ITEMS } from '../data/items.js';
 import { sellPrice } from './equipment.js';
 import { leastToDrop, place } from './grid.js';
 
-const rarityOf = ({ id, inst }) => (inst ?? ITEMS[id]).rarity;
-const valueOf = ({ id, n, inst }) => (inst ? sellPrice(inst) : ITEMS[id].value * n);
+export const rarityOf = ({ id, inst }) => (inst ?? ITEMS[id]).rarity;
+
+/** What a whole stack is worth. A gun or piece of gear counts at what it sells for. */
+export const valueOf = ({ id, n, inst }) => (inst ? sellPrice(inst) : ITEMS[id].value * n);
 
 // The keep list, plus food and drink packed in the loadout. Only swapping respects this.
 function isProtected({ id, inst }, { keep, loadoutIds }) {

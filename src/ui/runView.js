@@ -1,8 +1,9 @@
 // The run screen: the map in the middle and what the runner has around it. There is nothing to press
 // here but run again, since the runner decides everything.
 
-import { MAPS } from '../data/maps.js';
+import { DROPS, MAPS } from '../data/maps.js';
 import { isTooDangerous, leavingText } from '../sim/nowText.js';
+import { titleOf } from '../sim/search.js';
 import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
 import { el, setText, show } from './dom.js';
@@ -54,16 +55,10 @@ function mapPanel(ctx) {
   return node;
 }
 
-/** The latest event that found something or opened something, with the swaps it led to. */
-function latestFind(events) {
-  const isFind = ({ type, items, equipment, cash, coins }) => (
-    type === 'opened' || (type === 'looted' && Boolean(items.length || equipment.length || cash || coins))
-  );
-  const at = events.findLastIndex(isFind);
-  if (at === -1) return null;
-  const after = events.slice(at + 1);
-  const end = after.findIndex(({ type }) => type === 'opened' || type === 'looted');
-  return { ...events[at], dropped: after.slice(0, end === -1 ? undefined : end).filter(({ type }) => type === 'dropped') };
+/** The latest event that found something, or opened something with nothing in it. */
+function latestFind(events, { search }) {
+  return events.findLast(({ type, cash, coins, container }) => type === 'identified' || cash || coins
+    || (type === 'opened' && search.from === container && !search.stacks.length));
 }
 
 export function runView(ctx) {
@@ -104,8 +99,8 @@ export function runView(ctx) {
       loot.replaceChildren(el('p', { class: 'loot-none' }, last ? `Last run: ${summaryLine(last)}.` : 'What the runner finds shows up here.'));
     }
     const current = events.slice(events.findLastIndex(({ type }) => type === 'finished') + 1);
-    const find = latestFind(current);
-    if (find) showLoot(loot, find);
+    const find = latestFind(current, run);
+    if (find) showLoot(loot, find, find.type === 'looted' ? DROPS.name : titleOf(run, run.search));
   };
 
   node.update = () => {

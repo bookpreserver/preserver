@@ -4,10 +4,12 @@ import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { MAPS } from '../data/maps.js';
-import { freeSquares } from './grid.js';
+import { CONTAINERS, MAPS } from '../data/maps.js';
+import { freeSquares, placedShape } from './grid.js';
+import { rarityOf } from './pack.js';
 import { rigStacks } from './rig.js';
-import { runLevel, searchTime } from './run.js';
+import { runLevel } from './run.js';
+import { identifyingTime, openingTime, titleOf } from './search.js';
 import { pathLength } from './world.js';
 import { levelOf } from './xp.js';
 
@@ -73,7 +75,8 @@ export function squares(bag) {
 /** How long what the runner is doing takes in all, or null if it is not something with a set time. */
 function phaseTime(state) {
   const { run } = state;
-  if (run.phase === 'open') return searchTime(state);
+  if (run.phase === 'open') return openingTime(state);
+  if (run.phase === 'identify') return identifyingTime(state);
   if (run.phase === 'treat') return B.body.treatTime[run.doing.med] * run.stats.treat;
   if (run.phase === 'refill') return B.run.refill;
   if (run.phase === 'eat') return B.run.eat;
@@ -81,10 +84,53 @@ function phaseTime(state) {
   return isAtExit ? B.run.exfil : null;
 }
 
-/** How far along the runner is with a search, a treatment, a refill, a meal or getting out, from 0 to 1, or null. */
-export function progress(state) {
+/** How far along the runner is with what they are doing, from 0 to 1, or null if it has no set time. */
+function phaseShare(state) {
   const time = phaseTime(state);
   return time === null ? null : Math.min(1, Math.max(0, 1 - state.run.timer / time));
+}
+
+/**
+ * How far along the runner is with a whole search, a treatment, a refill, a meal or getting out, from 0 to 1,
+ * or null. Every stack is an equal part of a search, since its real share would tell how rare it is.
+ */
+export function progress(state) {
+  const { phase, search } = state.run;
+  const share = phaseShare(state);
+  if (phase === 'open') return share * B.search.openShare;
+  if (phase !== 'identify') return share;
+  const before = search.from === null ? 0 : B.search.openShare;
+  return before + (1 - before) * ((search.next + share) / search.stacks.length);
+}
+
+/** A stack as it may be shown: of an unknown one only where it is and how big. */
+function stackView(stack, active) {
+  const [w, h] = placedShape(stack);
+  const { x, y, known, fate, id, n } = stack;
+  return { x, y, w, h, known, fate, active, ...(known && { id, n, rarity: rarityOf(stack) }) };
+}
+
+/**
+ * The container or drops being searched, or searched last, or null: { title, w, h, stacks, known, total,
+ * progress }. One stack is `active` while it is being identified, and `progress` is how far along that is,
+ * or opening. An unknown stack gives away nothing but its place and size.
+ */
+export function searchView(state) {
+  const { run } = state;
+  if (run?.phase === 'open') {
+    const { name, grid: [w, h] } = CONTAINERS[run.containers.find(({ id }) => id === run.target).type];
+    return { title: name, w, h, stacks: [], known: 0, total: 0, progress: phaseShare(state) };
+  }
+  if (!run?.search) return null;
+  const { w, h, stacks, next } = run.search;
+  const isIdentifying = run.phase === 'identify';
+  return {
+    title: titleOf(run, run.search), w, h,
+    stacks: stacks.map((stack, i) => stackView(stack, isIdentifying && i === next)),
+    known: stacks.filter(({ known }) => known).length,
+    total: stacks.length,
+    progress: isIdentifying ? phaseShare(state) : Number(next === null),
+  };
 }
 
 /** The kind of ammo a guard fires, or null for one that bites. */

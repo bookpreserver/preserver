@@ -53,7 +53,8 @@ atBothSizes('the run screen has no control that affects the run', () => ({
   // Tapping everything there leaves the run exactly as if nobody had.
   const start = await saved(page);
   await page.getByRole('img', { name: /^Map/ }).click();
-  for (const tile of await page.locator('.tile').all()) await tile.click();
+  // All at once, since the tiles change with every find.
+  await page.locator('.tile').evaluateAll((tiles) => tiles.forEach((tile) => tile.click()));
   await button(page, /^Run again/).click();
   const after = await snapshot(page);
   while (start.run.t < after.run.t - 0.01) stepRun(start);
@@ -136,10 +137,9 @@ const crowd = (page) => page.evaluate(async () => {
   run.now = 'Fighting two shield contractors, a riot trooper, a scanner drone and an enforcer';
   run.leaving = 'supplies';
   showLoot(document.querySelector('.loot'), {
-    type: 'opened', kind: 'crate', equipment: [], cash: 1234, coins: 3,
-    items: ['vinyl', 'badge', 'cloth', 'photo'].map((id) => ({ id, n: 5, kept: 2 })),
-    dropped: ['beans', 'scrapm', 'wire', 'photo'].map((id) => ({ id, n: 3, kept: 'vinyl' })),
-  });
+    type: 'identified', id: 'vinyl', n: 5, rarity: 1, kept: 2, left: 3,
+    dropped: ['beans', 'scrapm', 'wire', 'photo'].map((id) => ({ id, n: 3 })),
+  }, 'Crate');
   const shows = (selector, text) => document.querySelector(selector).textContent.includes(text);
   while (!(shows('.found', '12') && shows('.now', 'riot') && shows('.why-leaving', 'Heading') && shows('.vitals', 'Not working, heavy bleed, fracture'))) {
     await new Promise(requestAnimationFrame);
@@ -279,7 +279,7 @@ atBothSizes('while something else happens on the way out, the reason stays on sc
 });
 
 atBothSizes('death summary shows cause, part and hint, then offers the kit', () => ({
-  state: running(({ run }) => run.t > 110, () => {}, BAD_SEED), query: '?speed=10',
+  state: running(({ run }) => run.t > 50, () => {}, BAD_SEED), query: '?speed=10',
 }), async (page) => {
   await seen(page.getByRole('heading', { name: 'Your runner died' }), LONG);
   const { last } = await saved(page);
@@ -312,15 +312,11 @@ atBothSizes('a death with no hint leaves it out, and offers Refill when a loadou
   await seen(button(page, /Primary.*Rare Assault rifle/));
 });
 
-/** About to finish a search. */
-const searching = (state) => state.run.phase === 'open' && state.run.timer < 1.5;
+/** About to identify the last thing in a container. */
+const searching = ({ run }) => run.phase === 'identify' && run.search.next === run.search.stacks.length - 1;
 
 atBothSizes('loot reveal never delays the run', () => ({
-  state: running((state, events) => {
-    if (!searching(state)) return false;
-    const [opened] = play(structuredClone(state), 20).filter(({ type }) => type === 'opened');
-    return opened?.items.length > 0;
-  }, () => {}, 2),
+  state: running(searching, () => {}, 2),
 }), async (page) => {
   const before = await snapshot(page);
   await seen(reveal(page).locator('.hero'));
@@ -348,7 +344,7 @@ atBothSizes('a swap names what was dropped and what was kept', () => {
   const state = anyRunning((at) => {
     if (!searching(at)) return false;
     fillPack(at);
-    return play(structuredClone(at), 20).some(({ type }) => type === 'dropped');
+    return play(structuredClone(at), 30).some(({ dropped }) => dropped?.length);
   });
   return { state };
 }, async (page) => {
@@ -359,12 +355,15 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
   const text = await page.evaluate(async () => {
     const { showLoot } = await import('/src/ui/lootbox.js');
     const node = document.createElement('div');
-    showLoot(node, {
-      type: 'opened', kind: 'crate', equipment: [], cash: 0, coins: 0,
-      items: [{ id: 'vinyl', n: 2, kept: 2 }, { id: 'badge', n: 5, kept: 2 }, { id: 'cloth', n: 1, kept: 0 }],
-      dropped: [{ id: 'beans', n: 1, kept: 'vinyl' }, { id: 'scrapm', n: 3, kept: 'vinyl' }],
+    const texts = [
+      { id: 'vinyl', n: 2, rarity: 1, kept: 2, left: 0, dropped: [{ id: 'beans', n: 1 }, { id: 'scrapm', n: 3 }] },
+      { id: 'badge', n: 5, rarity: 0, kept: 2, left: 3, dropped: [] },
+      { id: 'cloth', n: 1, rarity: 0, kept: 0, left: 1, dropped: [] },
+    ].map((find) => {
+      showLoot(node, { type: 'identified', ...find }, 'Crate');
+      return node.textContent;
     });
-    return node.textContent;
+    return texts.join(' | ');
   });
   assert.match(text, /Swapped Canned beans and Scrap metal ×3 for Vinyl record/);
   assert.match(text, /Enforcer badge ×2 Common, 3 left behind/);
@@ -445,7 +444,8 @@ atBothSizes('reduced motion turns off shake and bursts', () => ({
     const fx = createFx({ reduced: still });
     const [{ id }] = state.run.containers;
     playEvents(fx, state, [
-      { type: 'opened', container: id, kind: 'crate', items: [{ id: 'beans', n: 1, kept: 1 }], equipment: [], cash: 0, coins: 0 },
+      { type: 'opened', container: id, kind: 'crate', cash: 0, coins: 0 },
+      { type: 'identified', id: 'beans', n: 1, rarity: 0, kept: 1, left: 0, dropped: [] },
       { type: 'fight', group: state.run.groups[0].id },
       { type: 'shot', from: 0, to: 'runner', hit: true, crit: false, dmg: 14 },
     ]);
@@ -508,7 +508,7 @@ atBothSizes('a summary that came up while another tab was open starts at its top
 });
 
 atBothSizes('the offer after a death follows what was bought since', () => ({
-  state: running(({ run }) => run.t > 110, (state) => {
+  state: running(({ run }) => run.t > 50, (state) => {
     state.cash = 9000;
     state.items.r_pistol = 60;
   }, BAD_SEED),

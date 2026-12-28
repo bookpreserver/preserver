@@ -191,6 +191,7 @@ test('gear bonuses move the helpful way, and rigs and backpacks gain a row', () 
   near(stats('rig', 'rig3', 'reload').reload, 1.2 * 0.92);
   near(stats('helmet', 'helmet3', 'searchAll').search.safe, 1.15 * 0.92);
   near(stats('helmet', 'helmet2', 'acc').acc, 0.03 * 1.08);
+  near(stats('helmet', 'helmet3', 'searchAll').search.drops, 1.15 * 0.92);
   near(stats('tool', 'tool3', 'search').search.safe, GEAR.tool3.search.safe * 0.92);
   near(stats('boots', 'boots2', 'fractureLeg').fractureLeg, 0.5 * 0.92);
 });
@@ -207,7 +208,7 @@ test('no gear is neutral', () => {
   assert.equal(r.acc, 0);
   assert.equal(r.luck, 0);
   assert.deepEqual(r.block, { head: 0, chest: 0, stomach: 0, armL: 0, armR: 0, legL: 0, legR: 0 });
-  assert.deepEqual(r.search, { shelf: 1, crate: 1, register: 1, locker: 1, cabinet: 1, case: 1, safe: 1, cache: 1 });
+  assert.deepEqual(r.search, { shelf: 1, crate: 1, register: 1, locker: 1, cabinet: 1, case: 1, safe: 1, cache: 1, drops: 1 });
 });
 
 test('a large backpack slows walking', () => {

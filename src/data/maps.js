@@ -61,16 +61,19 @@ export const MAPS = {
   },
 };
 
-// search: time multiplier. bias: loot weight multiplier by item type. items: finds per search.
+// grid: [width, height] in squares, which can get more rows. bias: loot weight multiplier by item type. items: finds per search.
 // luck: added loot luck. gear: gear chance multiplier. gun: gun chance. cash, coins: [min, max].
 export const CONTAINERS = {
-  shelf: { name: 'Shelf', search: 0.8, bias: { food: 1.6, book: 1.6, seed: 1.3 }, items: 1, gear: 1, gun: 0 },
-  crate: { name: 'Crate', search: 1, bias: { food: 1.5, mat: 2, seed: 1.5 }, items: 1, gear: 1, gun: 0 },
-  register: { name: 'Register', search: 0.8, bias: { relic: 1.5, tech: 1.3 }, items: 1, gear: 1, gun: 0, cash: [90, 200] },
-  locker: { name: 'Locker', search: 1.1, bias: { tech: 1.6, mat: 1.6 }, items: 1, gear: 3, gun: 0.06 },
-  cabinet: { name: 'File cabinet', search: 1, bias: { book: 2, tech: 1.3 }, items: 1, gear: 1, gun: 0 },
-  case: { name: 'Display case', search: 0.9, bias: { art: 2, relic: 2 }, items: 1, luck: 0.3, gear: 1, gun: 0 },
-  safe: { name: 'Safe', search: 1.8, bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [200, 500], coins: [1, 3] },
+  shelf: { name: 'Shelf', grid: [5, 2], bias: { food: 1.6, book: 1.6, seed: 1.3 }, items: 1, gear: 1, gun: 0 },
+  crate: { name: 'Crate', grid: [5, 4], bias: { food: 1.5, mat: 2, seed: 1.5 }, items: 1, gear: 1, gun: 0 },
+  register: { name: 'Register', grid: [3, 2], bias: { relic: 1.5, tech: 1.3 }, items: 1, gear: 1, gun: 0, cash: [90, 200] },
+  locker: { name: 'Locker', grid: [5, 4], bias: { tech: 1.6, mat: 1.6 }, items: 1, gear: 3, gun: 0.06 },
+  cabinet: { name: 'File cabinet', grid: [4, 3], bias: { book: 2, tech: 1.3 }, items: 1, gear: 1, gun: 0 },
+  case: { name: 'Display case', grid: [5, 3], bias: { art: 2, relic: 2 }, items: 1, luck: 0.3, gear: 1, gun: 0 },
+  safe: { name: 'Safe', grid: [5, 3], bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [200, 500], coins: [1, 3] },
   // For a later step: no area has one yet.
-  cache: { name: 'Hidden cache', search: 1.4, bias: {}, items: 2, luck: 0.5, gear: 2, gun: 0 },
+  cache: { name: 'Hidden cache', grid: [5, 3], bias: {}, items: 2, luck: 0.5, gear: 2, gun: 0 },
 };
+
+// What guards drop is searched like a container.
+export const DROPS = { name: 'Dropped by guards', grid: [4, 2] };

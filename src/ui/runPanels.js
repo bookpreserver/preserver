@@ -85,8 +85,8 @@ export function gunPanel() {
 
 // --- What is carried ---
 
-function tile({ id, inst, rarity }) {
-  if (!id) return el('li', { class: 'tile vacant', 'aria-hidden': 'true' });
+function tile({ id, inst, rarity, isTaken }) {
+  if (!id) return el('li', { class: `tile vacant ${isTaken ? 'taken' : ''}`, 'aria-hidden': 'true' });
   const n = el('span', { class: 'tile-n' });
   const name = inst ? label(inst) : ITEMS[id].name;
   const node = el('li', { class: `tile edge-${rarity} ${inst ? 'worn-find' : ''}`, title: name },
@@ -95,7 +95,10 @@ function tile({ id, inst, rarity }) {
   return node;
 }
 
-/** Everything in the backpack, guns and gear first, then every free square. */
+/**
+ * Everything in the backpack, guns and gear first, then every free square. The squares that larger things
+ * take besides their own tile come last, unseen, so that the list stays as long as it is.
+ */
 function tilesOf(pack) {
   const seen = {};
   const tiles = pack.stacks.map(({ id, n, inst }) => {
@@ -103,7 +106,9 @@ function tilesOf(pack) {
     seen[id] = (seen[id] ?? 0) + 1;
     return { key: `${id} ${seen[id]}`, id, n, rarity: ITEMS[id].rarity };
   });
-  const empty = Array.from({ length: freeSquares(pack) }, (_, i) => ({ key: `empty ${i}` }));
+  const free = freeSquares(pack);
+  const empty = Array.from({ length: pack.w * pack.h - tiles.length }, (_, i) => (
+    i < free ? { key: `empty ${i}` } : { key: `taken ${i}`, isTaken: true }));
   return [...tiles.sort((a, b) => Boolean(b.inst) - Boolean(a.inst)), ...empty];
 }
 

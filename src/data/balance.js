@@ -21,7 +21,7 @@ export default {
   confirmSale: 2, // items this rare or rarer ask before they are sold
   // Squares without a backpack or rig, as [width, height]. GEAR has the rest.
   grid: { pack: [4, 2], rig: [4, 2] },
-  packSteps: 10000, // the most squares tried when rearranging a bag; up to 6x6 never needs 700
+  packSteps: 10000, // the most squares tried when rearranging a bag; 6x7, the largest, needs up to about 882
   perk: {
     fast: 0.75, // reload time multiplier
     ap: 0.2, // added armor piercing
@@ -118,7 +118,6 @@ export default {
   run: {
     walk: 3.2, // units per second
     notice: 9, // how close a guard group notices the runner
-    search: 27, // before the container's multiplier
     refill: 2, // per magazine
     eat: 1, // per item
     exfil: 5,
@@ -128,6 +127,13 @@ export default {
     leaveBelow: 20, // food or water, with nothing left that refills it
     dangerLimit: 1, // areas above this are skipped
     straightBack: 5, // turning back within this much walking is straight back: nothing can be reached sooner
+  },
+  // Searching: seconds before tools, gear and arm injuries.
+  search: {
+    open: 1.5,
+    identify: [0.8, 0.8, 1.2, 1.8, 2.5], // by rarity
+    maxHeight: 4, // rows a container's grid may grow to
+    openShare: 0.2, // how much of the ring on the map opening fills
   },
   xp: {
     level: { base: 100, power: 1.4 }, // level N costs base x N^power

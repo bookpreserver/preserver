@@ -36,6 +36,7 @@ function placeOf(mapId, { type, area }) {
 
 export const walkingText = (mapId, container) => `Walking to ${placeOf(mapId, container)}`;
 export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, container)}`;
+export const SEARCHING_DROPS = 'Searching what guards dropped';
 
 /** Whether the runner leaves with something still to open, but only in open areas that are too dangerous. */
 export const isTooDangerous = ({ leaving, containers, skipped }) => (

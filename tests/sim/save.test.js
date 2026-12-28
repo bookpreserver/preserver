@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkGo, go, tryAgain } from '../../src/sim/home.js';
-import { stepRun } from '../../src/sim/run.js';
+import { finishRun, stepRun } from '../../src/sim/run.js';
 import { advance } from '../../src/state/clock.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
 import { newState } from '../../src/state/state.js';
@@ -88,14 +88,19 @@ test('a save of the wrong shape is bad', () => {
 test('a save with a malformed run or body is bad', () => {
   const state = JSON.parse(JSON.stringify(midRun()));
   const { run, body } = state;
+  const SEARCH = { from: run.containers[0].id, group: null, w: 5, h: 4, stacks: [{ id: 'beans', n: 1, x: 0, y: 0, known: false, fate: null }], next: 0 };
+  assert.ok(reloaded({ ...state, run: { ...run, search: SEARCH } }), 'this one is fine');
   const badRuns = [
     {}, { map: 'nowhere' }, { rng: null }, { t: '3' }, { phase: undefined }, { pos: [1] }, { pos: null }, { target: undefined },
     { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { pack: { ...run.pack, w: 0 } }, { pack: { ...run.pack, h: 1e9 } }, { rig: {} }, { rig: { ...run.rig, held: undefined } }, { found: {} }, { brought: null }, { kitLoad: null },
     { stats: null }, { fight: 1 }, { fight: undefined }, { doing: 1 }, { tally: {} }, { containers: {} }, { groups: null },
     { phase: 'dance' }, { phase: 'toString' }, { target: 9999 }, { phase: 'walk', target: -1 }, { phase: 'open', target: null },
     { phase: 'open', target: 'exit' }, { phase: 'fight', fight: null }, { phase: 'fight', fight: { group: 9999 } },
-    { pack: { ...run.pack, stacks: [{ id: 'beans', n: 1, x: 0, y: 0 }, { id: 'bread', n: 1, x: 0, y: 0 }] } }, // on top of each other
-    { pack: { ...run.pack, stacks: [{ id: 'beans', n: 1, x: 9, y: 0 }] } }, { pack: { ...run.pack, stacks: [{ id: 'beans', n: 1 }] } },
+    { found: { cash: -5, coins: 0 } }, { found: { cash: 5, coins: 0.5 } }, { rig: { ...run.rig, held: [{ id: 'm_light', n: 1, rounds: [31] }] } },
+    { search: undefined }, { search: {} }, { search: { ...SEARCH, w: 0 } }, { search: { ...SEARCH, stacks: null } }, { search: { ...SEARCH, from: 9999 } },
+    { search: { ...SEARCH, from: null, group: 9999 } }, { search: { ...SEARCH, next: 2 } }, { search: { ...SEARCH, next: '0' } },
+    { search: { ...SEARCH, stacks: [{ ...SEARCH.stacks[0], known: 1 }] } }, { search: { ...SEARCH, stacks: [{ ...SEARCH.stacks[0], n: 0 }] } },
+    { search: { ...SEARCH, interrupted: {} } }, { phase: 'identify', search: null }, { phase: 'identify', search: { ...SEARCH, next: null } },
     { pack: { ...run.pack, stacks: [{ id: 'beans', n: '1', x: 0, y: 0 }] } }, { rig: { ...run.rig, held: [{ id: 'm_light', n: 2, rounds: [3] }] } },
     { phase: 'treat', doing: null }, { phase: 'treat', doing: { id: 'beans' } }, { phase: 'eat', doing: null }, { phase: 'eat', doing: { id: 'nothing' } },
   ];
@@ -130,7 +135,7 @@ test('a run can be saved and loaded at any moment, whatever the runner is doing'
       stepRun(state);
     }
   }
-  assert.deepEqual([...seen].sort(), ['eat', 'fight', 'open', 'refill', 'treat', 'walk']);
+  assert.deepEqual([...seen].sort(), ['eat', 'fight', 'identify', 'open', 'refill', 'treat', 'walk']);
 });
 
 /** A state as it comes out of a save, or null if the save is bad. */
@@ -220,6 +225,66 @@ test('a run that makes no sense without what was unknown is unreadable', () => {
   const treat = during('treat');
   treat.run.doing.med = UNKNOWN;
   assert.equal(reloaded(treat), null);
+});
+
+test('an unknown item in a container is dropped, and the search goes on with the rest', () => {
+  const clean = during('identify');
+  const { search } = clean.run;
+  search.stacks = [
+    { id: 'beans', n: 1, x: 0, y: 0, known: true, fate: 'kept' }, { id: 'coin', n: 1, x: 2, y: 0, known: false, fate: null },
+  ];
+  search.next = 1;
+  const dirty = structuredClone(clean);
+  dirty.run.search.stacks.splice(1, 0, { id: UNKNOWN, n: 1, x: 1, y: 0, known: false, fate: null });
+  dirty.run.search.stacks.unshift({ id: UNKNOWN, n: 1, x: 9, y: 0, known: true, fate: 'left' });
+  dirty.run.search.next = 2;
+  assert.deepEqual(reloaded(dirty), clean);
+
+  // With nothing else in there, the runner has nothing to go on with and comes home.
+  const alone = structuredClone(clean);
+  alone.run.search.stacks = [{ id: UNKNOWN, n: 1, x: 0, y: 0, known: false, fate: null }];
+  alone.run.search.next = 0;
+  assert.deepEqual([reloaded(alone).run, reloaded(alone).last], [null, clean.last]);
+});
+
+test('a run whose bags or container do not pack any more comes home with everything found', () => {
+  const overlap = [{ id: 'beans', n: 1, x: 0, y: 0 }, { id: 'bread', n: 2, x: 0, y: 0 }];
+  const unknown = { known: false, fate: null };
+  const cases = {
+    'a bigger item in the backpack': (run) => { run.pack.stacks = [...overlap, { id: 'oil', n: 1, x: 3, y: 3 }]; },
+    'one with no place': (run) => { run.pack.stacks = [{ id: 'beans', n: 1 }]; },
+    'one outside the rig': (run) => { run.rig.stacks.push({ id: 'medkit', n: 1, x: 9, y: 0 }); },
+    'things on top of each other in the container': (run) => {
+      Object.assign(run.search, { stacks: overlap.map((stack) => ({ ...stack, ...unknown })), next: 0 });
+    },
+  };
+  for (const phase of ['identify', 'fight']) {
+    for (const [name, change] of Object.entries(cases)) {
+      const old = during(phase);
+      if (phase === 'fight') old.run.search ??= { from: old.run.containers[0].id, group: null, w: 5, h: 4, stacks: [], next: null };
+      Object.assign(old, { again: true, cash: 40 });
+      Object.assign(old.run.found, { cash: 30, coins: 2 });
+      change(old.run);
+      const { state, note } = load(memory({ [KEY]: JSON.stringify(old) }), LATER);
+      assert.equal(note, null, name);
+      assert.deepEqual([state.run, state.cash, state.coins, state.at], [null, 70, old.coins + 2, LATER], name);
+      assert.deepEqual([state.again, state.againOff], [false, 'The game was updated, so your runner came home.'], name);
+      const extracted = structuredClone(old);
+      finishRun(extracted, 'out');
+      for (const key of ['items', 'equipment', 'cells', 'equipped']) assert.deepEqual(state[key], extracted[key], `${name}: ${key}`);
+      for (const key of ['xp', 'streak', 'last', 'seen', 'loadout', 'orders']) assert.deepEqual(state[key], old[key], `${name}: ${key}`);
+      assert.deepEqual(reloaded(state), state, name);
+    }
+  }
+});
+
+test('a run that does not pack and cannot be counted either is bad', () => {
+  const old = during('walk');
+  old.run.pack.stacks = [{ id: 'beans', n: 1, x: 99, y: 0 }];
+  assert.equal(reloaded(old).run, null);
+  for (const change of [{ found: { cash: 1.5, coins: 0 } }, { pack: { ...old.run.pack, stacks: [{ id: 'beans', n: 0.5, x: 99, y: 0 }] } }]) {
+    assert.equal(reloaded({ ...old, run: { ...old.run, ...change } }), null);
+  }
 });
 
 test('loading changes no save the game writes, over whole careers', () => {
@@ -324,13 +389,19 @@ test('a malformed version 1 run is bad, and is not half banked', () => {
     { found: { cash: 1, coins: 0 } }, { found: { cash: '1', coins: 0, equipment: [] } }, { found: { cash: 1, coins: 0, equipment: [null] } },
     { brought: { pack: [], rig: [], kit: { water: '1' } } }, { kitLoad: {} }, { kitLoad: { size: 18, rounds: null } }, { tally: {} },
     withRig({ id: 'bandage' }), withRig({ id: 'bandage', n: '3' }), withRig({ id: 'bandage', n: -3 }), withRig(null),
+    { found: { cash: 1, coins: 0, equipment: [{ ...equipped.sidearm, kit: false, loaded: { size: 18, rounds: -500 } }] } },
+    { found: { cash: -1, coins: 0, equipment: [] } }, { found: { cash: 0.5, coins: 0, equipment: [] } }, { found: { cash: 1, coins: -2, equipment: [] } },
+    { brought: { pack: [], rig: [], kit: { water: -1 } } }, { kitLoad: { size: 18, rounds: -4 } }, { kitLoad: { size: 18, rounds: 18, fired: 0.5 } },
+    { kitLoad: { size: 18, rounds: 19 } }, { fight: { ...run.fight, kitFired: -3 } },
+    withRig({ id: 'bandage', n: 1.5 }), withRig({ id: 'm_pistol', n: 1, rounds: [-500] }), withRig({ id: 'm_pistol', n: 1, rounds: [2.5] }),
+    withRig({ id: 'm_pistol', n: 1, rounds: [19] }), withRig({ id: 'cell', n: 1, rounds: [21] }),
     withRig({ id: 'm_pistol', n: 1 }), withRig({ id: 'm_pistol', n: 2, rounds: [3] }), withRig({ id: 'cell', n: 1, rounds: [null] }),
   ]) {
     const next = Object.keys(change).length ? { ...run, ...change } : {};
     assert.equal(loadOld({ ...old, run: next }).note, 'bad', JSON.stringify(change));
   }
   const withGun = (loaded) => ({ ...old, equipped: { ...equipped, sidearm: { ...equipped.sidearm, loaded } } });
-  for (const loaded of [null, {}, { size: 18, rounds: '4' }]) assert.equal(loadOld(withGun(loaded)).note, 'bad');
+  for (const loaded of [null, {}, { size: 18, rounds: '4' }, { size: 18, rounds: -1 }, { size: 18, rounds: 3.5 }, { size: 18, rounds: 19 }, { size: 17, rounds: 4 }]) assert.equal(loadOld(withGun(loaded)).note, 'bad');
   assert.equal(loadOld({ ...old, cash: '5' }).note, 'bad');
 });
 

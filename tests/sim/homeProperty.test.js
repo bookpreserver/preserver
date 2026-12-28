@@ -103,7 +103,7 @@ function playRun(state, src) {
       return;
     }
     assert.ok(isValid(state.run.pack) && isValid(state.run.rig));
-    const found = events.some(({ type }) => type === 'opened' || type === 'looted');
+    const found = events.some(({ type }) => type === 'identified');
     if (!found) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0, `${id} appeared: ${n}`);
     // Meddling mid-run
     if (chance(src, 0.001)) act(state, src);

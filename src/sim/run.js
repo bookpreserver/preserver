@@ -5,16 +5,17 @@ import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { CONTAINERS, MAPS } from '../data/maps.js';
+import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
 import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun } from './finish.js';
 import { areaOf, bagWith, isFull } from './grid.js';
 import * as text from './nowText.js';
-import { addToPack, packItems, takeFromPack } from './pack.js';
+import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
 import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
+import { identifyingTime, isUnderWay, newSearch, openingTime } from './search.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { gainXp, levelOf } from './xp.js';
 
@@ -47,10 +48,11 @@ function setOut(state, mapId, supplies, build) {
     map: mapId,
     rng: Math.floor(next(state) * 2 ** 32),
     t: 0,
-    phase: 'walk', // walk open fight treat refill eat
+    phase: 'walk', // walk open identify fight treat refill eat
     pos: [...MAPS[mapId].exit],
     target: null, // a container's id or 'exit'
     area: null, // the area being searched, as an index
+    search: null, // the latest container or drops opened, from newSearch; kept until the next
     skipped: {}, // area index: 'level' or 'danger'
     leaving: null, // the reason to head out
     leftFrom: null, // where the way out starts
@@ -130,7 +132,8 @@ function end(state, how, events) {
 
 export const PHASES = {
   walk,
-  open: timed(openContainer),
+  open: timed(openContainer, searchOn),
+  identify: timed(identify, searchOn),
   fight,
   treat: timed(finishTreatment),
   refill: timed(finishRefill),
@@ -147,12 +150,12 @@ function timeUp(run) {
   return run.timer <= EPSILON;
 }
 
-/** A phase that takes a while, does something and moves on. */
-function timed(finish) {
+/** A phase that takes a while, does something and moves on to what `then` says. */
+function timed(finish, then = decide) {
   return (state, events) => {
     if (!timeUp(state.run)) return;
     finish(state, events);
-    decide(state, events);
+    then(state, events);
   };
 }
 
@@ -179,7 +182,7 @@ function walk(state, events) {
   const step = RULES.walk * run.stats.walk * penalties(body).walk * B.tick;
   const arrived = pathLength(run.pos, goal) <= step;
   run.pos = arrived ? [...goal] : pathPoint(run.pos, goal, step);
-  if (arrived && run.target !== 'exit') startSearch(state);
+  if (arrived && run.target !== 'exit') startOpening(state);
 }
 
 function noticedBy({ groups, pos: [x, y], skipped }) {
@@ -188,17 +191,14 @@ function noticedBy({ groups, pos: [x, y], skipped }) {
   ));
 }
 
-/** Seconds it takes to search the container the runner is at, from start to finish. */
-export function searchTime({ run, body }) {
-  const { type } = targetContainer(run);
-  return RULES.search * CONTAINERS[type].search * run.stats.search[type] * penalties(body).search;
-}
+// --- Searching ---
 
-function startSearch(state) {
+function startOpening(state) {
   const { run } = state;
-  startPhase(run, 'open', text.searchingText(run.map, targetContainer(run)), searchTime(state));
+  startPhase(run, 'open', text.searchingText(run.map, targetContainer(run)), openingTime(state));
 }
 
+/** Settles what is in the container. Money is taken at once, and the rest has to be identified. */
 function openContainer(state, events) {
   const { run } = state;
   const container = targetContainer(run);
@@ -206,11 +206,93 @@ function openContainer(state, events) {
   container.open = true;
   run.target = null;
   const found = rollContainer(run, state, container, areasOf(run)[area], run.stats.luck);
-  const opened = { type: 'opened', container: id, kind: type };
-  events.push(opened);
+  run.search = newSearch({ from: id, group: null }, found, CONTAINERS[type].grid);
+  events.push({ type: 'opened', container: id, kind: type, ...takeMoney(run, found) });
   award(state, XP.richContainer[type] ?? XP.container, events);
-  Object.assign(opened, collect(state, found, events));
 }
+
+function takeMoney(run, { cash, coins }) {
+  run.found.cash += cash;
+  run.found.coins += coins;
+  return { cash, coins };
+}
+
+/** Lays out what the guards dropped. If their attack interrupted a search, that one carries on afterwards. */
+function searchDrops(state, group, downed, events) {
+  const { run } = state;
+  const found = rollDrops(run, state, downed);
+  const search = newSearch({ from: null, group: group.id }, found, DROPS.grid);
+  if (isUnderWay(run.search)) search.interrupted = run.search;
+  if (search.stacks.length) run.search = search;
+  events.push({ type: 'looted', group: group.id, ...takeMoney(run, found) });
+}
+
+/** Turns to the next unknown stack, if there is one. */
+function startIdentifying(state) {
+  const { run } = state;
+  if (!isUnderWay(run.search)) return false;
+  const container = run.containers.find(({ id }) => id === run.search.from);
+  startPhase(run, 'identify', container ? text.searchingText(run.map, container) : text.SEARCHING_DROPS, identifyingTime(state));
+  return true;
+}
+
+/** Straight on to the next stack: nothing else is done halfway through a container. */
+function searchOn(state, events) {
+  if (!startIdentifying(state)) decide(state, events);
+}
+
+/** The next stack is known, and moved or left at once. */
+function identify(state, events) {
+  const { run } = state;
+  const { search } = run;
+  const stack = search.stacks[search.next];
+  const { id, n, inst } = stack;
+  const { kept, left, dropped } = isForRig(stack) ? putInRig(state, stack) : putInPack(state, stack);
+  stack.known = true;
+  stack.fate = !kept ? 'left' : left ? 'part' : 'kept';
+  events.push({
+    type: 'identified', id, n, rarity: rarityOf(stack), ...(inst && { inst }), kept, left,
+    dropped: dropped.map((other) => ({ id: other.id, n: other.n, ...(other.inst && { inst: other.inst }) })),
+  });
+  if (!isForRig(stack)) {
+    if (!inst) awardFinds(state, id, kept, events);
+    // Large things can fail to fit a pack with plenty of room for others.
+    if (isFull(run.pack) || (areaOf(id) <= 2 && (left || dropped.length))) leave(run, 'pack', events);
+  }
+
+  search.next = search.next + 1 < search.stacks.length ? search.next + 1 : null;
+  if (breaksOff(state)) endSearch(search);
+  if (search.next === null && search.interrupted) run.search = search.interrupted;
+}
+
+/** Leaves everything not identified yet behind, also in a container that guards interrupted. */
+function endSearch(search) {
+  search.next = null;
+  if (search.interrupted) endSearch(search.interrupted);
+}
+
+/**
+ * Whether the runner drops a search to get out: hurt, out of ammo or out of supplies. Who was on the way
+ * out already, and stopped for this, finishes it.
+ */
+function breaksOff(state) {
+  const { leaving, leftFrom, pos } = state.run;
+  if (leaving && pathLength(leftFrom, pos) > 0) return false;
+  return Boolean(urgentReason({ ...state, body: bodyOnceTreated(state) }));
+}
+
+/** The runner's body as it will be once they have used the meds they carry. */
+function bodyOnceTreated({ run, body, orders }) {
+  if (!shouldLeave(body, orders.leaveAt)) return body;
+  const trial = { run: { rig: structuredClone(run.rig) }, body: structuredClone(body) };
+  for (let treatment; (treatment = dueTreatment(trial));) {
+    useMed(trial.run.rig, treatment.med);
+    applyTreatment(trial.body, treatment.med, treatment.part);
+  }
+  return trial.body;
+}
+
+// --- Fighting ---
 
 function fight(state, events) {
   const { run, body, equipped: { primary, sidearm } } = state;
@@ -229,9 +311,7 @@ function fight(state, events) {
   countKitRounds(run);
   group.done = true;
   run.fight = null;
-  const looted = { type: 'looted', group: group.id };
-  events.push(looted);
-  Object.assign(looted, collect(state, rollDrops(run, state, downed), events));
+  searchDrops(state, group, downed, events);
   decide(state, events);
 }
 
@@ -243,10 +323,10 @@ function guardDown(state, group, kind, events) {
 
 // --- Deciding what is next ---
 
-/** In order: treat, refill magazines, eat or drink, check reasons to leave, then walk on. */
+/** In order: treat, refill magazines, eat or drink, search what is open, check reasons to leave, then walk on. */
 function decide(state, events) {
   const { run } = state;
-  if (startTreatment(state) || startRefill(state) || startMeal(state)) return;
+  if (startTreatment(state) || startRefill(state) || startMeal(state) || startIdentifying(state)) return;
   const reason = reasonToLeave(state);
   if (reason) leave(run, reason, events);
   run.target ??= run.leaving ? nextOnWayOut(run) : nextContainer(state);
@@ -260,10 +340,16 @@ function decide(state, events) {
   startPhase(run, 'walk', now, run.target === 'exit' ? RULES.exfil : 0);
 }
 
-function startTreatment({ run, body }) {
+/** The most urgent treatment the runner has a med for, or null. */
+function dueTreatment({ run, body }) {
   const meds = {};
   for (const { id, n } of rigStacks(run.rig)) if (ITEMS[id].type === 'med') meds[id] = (meds[id] ?? 0) + n;
-  const treatment = nextTreatment(body, meds);
+  return nextTreatment(body, meds);
+}
+
+function startTreatment(state) {
+  const { run } = state;
+  const treatment = dueTreatment(state);
   if (!treatment) return false;
   const { med, part, time } = treatment;
   startPhase(run, 'treat', text.treatingText(med, part), time * run.stats.treat, { med, part });
@@ -316,9 +402,11 @@ function finishMeal({ run, body }, events) {
 /** Whether food or water is too low, with nothing in the pack that raises it. */
 const isOut = ({ run, body }, meter) => body[meter] < RULES.leaveBelow && !refillsFor(run, meter).length;
 
-function reasonToLeave(state) {
+const reasonToLeave = (state) => (state.run.leaving ? null : urgentReason(state));
+
+/** What sends the runner home whatever they are doing. */
+function urgentReason(state) {
   const { run, body, orders } = state;
-  if (run.leaving) return null;
   if (shouldLeave(body, orders.leaveAt)) return 'hurt';
   if (lowAmmo(run.rig, carriedGuns(state))) return 'ammo';
   return isOut(state, 'food') || isOut(state, 'water') ? 'supplies' : null;
@@ -400,45 +488,25 @@ function award(state, n, events) {
   if (level) events.push({ type: 'level', level });
 }
 
-/** Takes what was found. Returns it for the screen, with how many of each were `kept`. */
-function collect(state, found, events) {
-  const { run } = state;
-  const items = found.items.map(({ id, n, rounds }) => {
-    const kept = RIG_TYPES.includes(ITEMS[id].type)
-      ? addToRig(run.rig, id, n, carriedGuns(state), rounds)
-      : packLoot(state, { id, n }, events);
-    return { id, n, kept };
-  });
-  run.found.cash += found.cash;
-  run.found.coins += found.coins;
-  const equipment = found.equipment.map((inst) => {
-    const { uid, id, rarity } = inst;
-    return { uid, id, rarity, kept: packFind(state, { id, n: 1, inst }, events) };
-  });
-  return { items, equipment, cash: found.cash, coins: found.coins };
+const isForRig = ({ id, inst }) => !inst && RIG_TYPES.includes(ITEMS[id].type);
+
+/** Puts a stack in the rig. Returns how many were `kept` and `left`, and what was `dropped` for them. */
+function putInRig(state, { id, n, rounds }) {
+  const { rig } = state.run;
+  const before = [...rig.stacks];
+  const kept = addToRig(rig, id, n, carriedGuns(state), rounds);
+  return { kept, left: n - kept, dropped: before.filter((stack) => !rig.stacks.includes(stack)) };
 }
 
-/**
- * Puts a stack in the pack, dropping less rare things for it if need be, and heads out once the pack is
- * full. Returns how many were kept.
- */
-function packFind({ run, orders }, find, events) {
-  const guard = { keep: orders.keep, loadoutIds: run.brought.pack.map(({ id }) => id) };
-  const { kept, left, dropped } = addToPack(run.pack, find, guard);
-  for (const { id, n, inst } of dropped) events.push({ type: 'dropped', id, n, ...(inst && { inst }), kept: find.id });
-  const isSmall = areaOf(find.id) <= 2;
-  // Large things can fail to fit a pack with plenty of room for others.
-  if (isFull(run.pack) || (isSmall && (left || dropped.length))) leave(run, 'pack', events);
-  return kept;
+/** The same for the pack, where less rare things are dropped if need be. */
+function putInPack({ run, orders }, { id, n, inst }) {
+  return addToPack(run.pack, { id, n, inst }, { keep: orders.keep, loadoutIds: run.brought.pack.map((stack) => stack.id) });
 }
 
-/** Packs loot, which gives XP. Returns how many were kept. */
-function packLoot(state, find, events) {
-  const { id } = find;
-  const kept = packFind(state, find, events);
+/** The XP for keeping this many of an item. */
+function awardFinds(state, id, kept, events) {
   for (let i = 0; i < kept; i++) {
     award(state, XP.item[ITEMS[id].rarity] * (state.seen[id] ? 1 : 1 + XP.firstFind), events);
     state.seen[id] = true;
   }
-  return kept;
 }

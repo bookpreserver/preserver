@@ -11,7 +11,9 @@ export function areaOf(id) {
 }
 
 const turnedShape = ([w, h]) => [h, w];
-const placedShape = ({ id, turned }) => (turned ? turnedShape(shapeOf(id)) : shapeOf(id));
+
+/** The [width, height] a stack takes as it lies. */
+export const placedShape = ({ id, turned }) => (turned ? turnedShape(shapeOf(id)) : shapeOf(id));
 
 /** How many squares of the bag are not taken. */
 export const freeSquares = ({ w, h, stacks }) => stacks.reduce((free, { id }) => free - areaOf(id), w * h);

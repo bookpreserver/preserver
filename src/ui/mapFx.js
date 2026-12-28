@@ -101,19 +101,18 @@ function playShot(fx, state, group, { from, to, hit, crit, dmg }, delay) {
   }
 }
 
-/** Every find of an event as { text, rarity }, best first. Cash and coins have no rarity. */
-function findsOf({ items, equipment, cash, coins }) {
-  const kept = items.filter((item) => item.kept).map(({ id, kept: n }) => (
-    { text: n > 1 ? `${ITEMS[id].name} ×${n}` : ITEMS[id].name, rarity: ITEMS[id].rarity }
-  ));
-  const gear = equipment.filter((inst) => inst.kept).map((inst) => ({ text: label(inst), rarity: inst.rarity }));
-  const funds = [cash && { text: `+${money(cash)}` }, coins && { text: `+${coins} ghost coin${coins > 1 ? 's' : ''}` }].filter(Boolean);
-  return [...[...gear, ...kept].sort((a, b) => b.rarity - a.rarity), ...funds];
+/** What an event found and the runner has, as { text, rarity }. Cash and coins have no rarity. */
+function findsOf({ type, id, inst, rarity, kept, cash, coins }) {
+  if (type === 'identified') {
+    const name = inst ? label(inst) : ITEMS[id].name;
+    return kept ? [{ text: kept > 1 ? `${name} ×${kept}` : name, rarity }] : [];
+  }
+  return [cash && { text: `+${money(cash)}` }, coins && { text: `+${coins} ghost coin${coins > 1 ? 's' : ''}` }].filter(Boolean);
 }
 
 function playFinds(fx, place, event) {
   const finds = findsOf(event);
-  finds.slice(0, 3).forEach(({ text, rarity }, line) => pop(fx, place, text, rarity === undefined ? 'white' : `rarity-${rarity}`, line, OPENING));
+  finds.forEach(({ text, rarity }, line) => pop(fx, place, text, rarity === undefined ? 'white' : `rarity-${rarity}`, line, OPENING));
   if (!fx.reduced) add(fx, 'burst', { place, rarity: finds[0]?.rarity ?? null, empty: !finds.length }, OPENING);
 }
 
@@ -130,6 +129,7 @@ function playEvent(fx, state, event, delay) {
     playFinds(fx, [x, y], event);
   }
   if (event.type === 'looted' && group && findsOf(event).length) playFinds(fx, [group.x, group.y], event);
+  if (event.type === 'identified' && event.kept) playFinds(fx, 'runner', event);
   if (event.type === 'treated') pop(fx, 'runner', ITEMS[event.med].name, 'cyan');
   if (event.type === 'ate') pop(fx, 'runner', ITEMS[event.id].name, 'cyan');
   if (event.type === 'level') pop(fx, 'runner', `Level ${event.level}`, 'lime', 1);

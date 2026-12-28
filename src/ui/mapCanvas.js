@@ -224,7 +224,8 @@ function drawTheRunner(x, fx, state, now) {
   const done = progress(state);
   if (run.fight) drawHealth(x, px, py - 0.2, total(body), colour('lime'));
   if (done === null) return;
-  const box = run.phase === 'open' && run.containers.find(({ id }) => id === run.target);
+  const searched = { open: run.target, identify: run.search?.from }[run.phase];
+  const box = run.containers.find(({ id }) => id === searched);
   const [cx, cy] = box ? [box.x, box.y] : [px, py];
   x.globalAlpha = 0.9;
   ring(x, cx, cy, 2.75, 1, '#2b3335', 0.5);
