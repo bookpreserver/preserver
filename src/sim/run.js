@@ -51,6 +51,7 @@ export function beginRun(state, mapId, supplies) {
     found: { cash: 0, coins: 0, equipment: [] },
     brought,
     startXp: state.xp,
+    kitLoad: { ...carriedGuns(state).find(({ kit }) => kit)?.loaded }, // what the kit gun set off with
     stats,
     fight: null,
     timer: 0, // seconds left of what the runner is doing

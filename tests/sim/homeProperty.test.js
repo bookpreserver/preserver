@@ -20,13 +20,13 @@ const MEALS = Object.keys(ITEMS).filter((id) => ['food', 'drink'].includes(ITEMS
 
 const wornGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
 
-/** Every magazine, cell and round there is, except what is in kit guns. Cells count whatever their charge. */
-function census(state) {
+/** Every magazine, cell and round there is. Cells count whatever their charge. Kit guns count only if asked. */
+function census(state, { kitGuns = false } = {}) {
   const count = {};
   const add = (id, n) => { if (n) count[id] = (count[id] ?? 0) + n; };
   for (const [id, n] of Object.entries(state.items)) if (['ammo', 'mag'].includes(ITEMS[id].type)) add(id, n);
   add('cell', state.cells.length);
-  for (const gun of [...wornGuns(state), ...state.equipment].filter(({ id, kit }) => GUNS[id] && !kit)) addLoaded(gun, add);
+  for (const gun of [...wornGuns(state), ...state.equipment].filter(({ id, kit }) => GUNS[id] && (kitGuns || !kit))) addLoaded(gun, add);
   for (const { id, n, rounds } of state.run?.rig.stacks ?? []) {
     if (!['ammo', 'mag'].includes(ITEMS[id].type)) continue;
     add(id, n);
@@ -43,8 +43,6 @@ function addLoaded({ id, loaded }, add) {
   if (ammo !== 'shell') add(loaded.size === ITEMS[`m_${ammo}`].rounds ? `m_${ammo}` : `m_${ammo}_x`, 1);
   add(`r_${ammo}`, loaded.rounds);
 }
-
-const kitGun = (state) => wornGuns(state).find(({ kit }) => kit);
 
 /** What an action added to the census, without zeros. */
 function change(before, after) {
@@ -94,16 +92,16 @@ const ACTIONS = {
 function playRun(state, src) {
   while (state.run) {
     const kit = state.run.brought.kit ?? {};
-    const before = census(state);
+    const before = census(state, { kitGuns: true });
     const events = stepRun(state);
-    const delta = change(before, census(state));
+    const delta = change(before, census(state, { kitGuns: true }));
     if (!state.run) {
-      // Getting out keeps everything but the unused kit. The kit gun may have swapped magazines.
+      // Getting out keeps everything but the unused kit.
       if (state.last.out) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0 && -n <= (kit[id] ?? 0), `${id} ${n}`);
       return;
     }
     const found = events.some(({ type }) => type === 'opened' || type === 'looted');
-    if (!found && !kitGun(state)) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0, `${id} appeared: ${n}`);
+    if (!found) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0, `${id} appeared: ${n}`);
     // Meddling mid-run
     if (chance(src, 0.001)) act(state, src);
   }
@@ -119,10 +117,48 @@ function act(state, src) {
     assert.deepEqual(state, before, `${name} was refused but changed something`);
     return;
   }
-  // A kit gun may be filled from storage while another gun is worn.
-  const delta = change(census(before), census(state));
-  if (name === 'refill' && kitGun(before)) for (const n of Object.values(delta)) assert.ok(n < 0);
-  else assert.deepEqual(delta, change({}, expected), name);
+  assert.deepEqual(change(census(before), census(state)), change({}, expected), name);
+  if (name === 'refill') assertRefilled(before, state, result);
+}
+
+/** Every piece of loadout gear is worn, reported as not owned, or a gun left out so that the kit gun stays. */
+function assertRefilled(before, state, { missing, note = '' }) {
+  for (const [slot, { id, rarity }] of Object.entries(state.loadout.gear)) {
+    const was = before.equipped[slot];
+    const worn = state.equipped[slot];
+    const reported = missing.some((entry) => entry.slot === slot && entry.id === id && entry.rarity === rarity);
+    const owned = before.equipment.filter((inst) => inst.id === id);
+    if (was && !was.kit) assert.equal(worn.uid, was.uid, `${slot} was replaced`);
+    else if (!owned.length) assert.ok(reported && worn?.uid === was?.uid, `${slot} is not reported`);
+    else if (worn?.kit) assert.ok(GUNS[worn.id] && !reported && /Kept the free kit gun/.test(note), `${slot} still has the kit`);
+    else {
+      assert.ok(worn?.id === id && !reported, `${slot} was not restored`);
+      const lowest = Math.min(...owned.map((inst) => inst.rarity));
+      assert.equal(worn.rarity, owned.some((inst) => inst.rarity === rarity) ? rarity : lowest);
+    }
+  }
+  const starts = (home) => go(structuredClone(home), 'blocks').ok;
+  if (starts(before)) assert.ok(starts(state), 'refill took away the last usable gun');
+}
+
+/** Refills after losing everything worn and taking the kit, with spares of some of it. */
+function tryRefillAfterDeath(original, src) {
+  if (!original.loadout) return;
+  const state = structuredClone(original);
+  const lost = Object.values(state.equipped).filter((inst) => inst && !inst.kit);
+  const { items } = state;
+  Object.assign(state, { items: {}, equipment: [] });
+  for (const slot of Object.keys(state.equipped)) state.equipped[slot] = null;
+  assert.ok(takeKit(state).ok);
+  if (chance(src, 0.5)) state.items = items;
+  for (const inst of lost.filter(() => chance(src, 0.7))) {
+    if (inst.loaded && chance(src, 0.5)) inst.loaded.rounds = 0;
+    state.equipment.push(inst);
+  }
+  const before = structuredClone(state);
+  const result = refill(state);
+  assert.deepEqual(change(census(before), census(state)), {});
+  assertRefilled(before, state, result);
 }
 
 /** A player can always start a run: at once, with the kit, or with a gun from storage. Nothing has to come off first. */
@@ -144,12 +180,10 @@ function assertCanStart(original) {
 /** Sets off, and checks that supplies only moved from storage to the runner. */
 function setOff(state, start) {
   const before = census(state);
-  const kit = kitGun(state);
   if (!start()) return false;
   const delta = change(before, census(state));
   if (state.run.brought.kit) assert.deepEqual(delta, { r_pistol: 36 });
-  else if (!kit) assert.deepEqual(delta, {});
-  else for (const n of Object.values(delta)) assert.ok(n < 0);
+  else assert.deepEqual(delta, {});
   return true;
 }
 
@@ -169,6 +203,7 @@ test('random careers never create or lose magazines or rounds, go negative, or r
         const dry = Object.assign(structuredClone(state), { items: {}, equipment: [] });
         for (const gun of wornGuns(dry)) if (gun.loaded) gun.loaded.rounds = 0;
         assertCanStart(dry);
+        tryRefillAfterDeath(state, src);
       }
       if (chance(src, 0.08)) {
         if (!wornGuns(state).length) takeKit(state);

@@ -225,6 +225,59 @@ test('refill replaces lost gear with the same item: same rarity first, then the 
   assert.deepEqual(result, { ok: true, missing: [], note: 'Put on Uncommon Light boots instead of Rare.' });
 });
 
+/** A runner who lost a full loadout, took the kit and has a spare of everything named in storage. */
+function kitted(spares, items) {
+  const state = owner(['arifle', 'hcannon', 'backpack2', 'boots2']);
+  saveLoadout(state, [], []);
+  for (const slot of Object.keys(state.equipped)) state.equipped[slot] = null;
+  assert.ok(takeKit(state).ok);
+  for (const id of spares) {
+    const spare = store(state, id);
+    if (spare.loaded) load(spare, 0);
+  }
+  Object.assign(state.items, items);
+  return state;
+}
+
+const wornIds = ({ equipped }) => Object.fromEntries(
+  Object.entries(equipped).filter(([, inst]) => inst).map(([slot, { id, kit }]) => [slot, kit ? `kit ${id}` : id]),
+);
+
+test('refill replaces kit items with the real ones', () => {
+  const state = kitted(['arifle', 'hcannon', 'backpack2', 'boots2'], { r_light: 30, r_heavy: 10 });
+  assert.deepEqual(refill(state), { ok: true, missing: [] });
+  assert.deepEqual(wornIds(state), { primary: 'arifle', sidearm: 'hcannon', backpack: 'backpack2', boots: 'boots2' });
+  assert.deepEqual([state.equipment, state.items], [[], {}]);
+});
+
+test('refill lists loadout gear the player does not own, and keeps the kit item there', () => {
+  const state = kitted(['arifle', 'boots2'], { r_light: 30 });
+  assert.deepEqual(refill(state).missing, [
+    { slot: 'sidearm', id: 'hcannon', rarity: 0 }, { slot: 'backpack', id: 'backpack2', rarity: 0 },
+  ]);
+  assert.deepEqual(wornIds(state), { primary: 'arifle', sidearm: 'kit pistol', backpack: 'kit backpack1', boots: 'boots2' });
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] }); // kit gear is no shortage by itself
+});
+
+test('refill keeps the kit gun if no usable gun would be left', () => {
+  const state = kitted(['arifle', 'hcannon'], {});
+  const result = refill(state);
+  assert.deepEqual(wornIds(state), { primary: 'arifle', sidearm: 'kit pistol', backpack: 'kit backpack1', boots: 'kit boots1' });
+  assert.deepEqual(state.equipment.map(({ id }) => id), ['hcannon']);
+  assert.deepEqual(result.missing, [
+    { slot: 'backpack', id: 'backpack2', rarity: 0 }, { slot: 'boots', id: 'boots2', rarity: 0 },
+    { id: 'r_light', n: 30 }, { id: 'r_heavy', n: 10 },
+  ]);
+  assert.match(result.note, /^Kept the free kit gun\. Your Hand cannon has no heavy rounds\./);
+  assert.ok(go(state, 'blocks').ok);
+
+  // Another usable gun is enough to give it up.
+  const armed = kitted(['arifle', 'hcannon'], { r_light: 30 });
+  refill(armed);
+  assert.equal(armed.equipped.sidearm.id, 'hcannon');
+  assert.ok(go(armed, 'blocks').ok);
+});
+
 test('refill never replaces gear already worn, and needs a saved loadout', () => {
   assertRefused(owner(['arifle']), refill, 'Save a loadout first.');
   const state = owner(['arifle']);
@@ -352,7 +405,7 @@ test('kit is offered only with no loadable gun; it cannot be sold, stored or far
   }
 });
 
-test('a kit gun is topped up for free only while it is the only gun', () => {
+test('a kit gun is topped up for free only while no other gun can be loaded', () => {
   const state = newState(1, 0);
   state.items = { r_pistol: 5, bandage: 4 };
   saveLoadout(state, [{ id: 'bandage', n: 4 }], []);
@@ -364,11 +417,28 @@ test('a kit gun is topped up for free only while it is the only gun', () => {
 
   const both = newState(1, 0);
   wear(both, 'arifle');
-  both.items = { r_pistol: 5 };
+  both.items = { r_pistol: 5, r_shell: 1 };
   load(both.equipped.sidearm, 2);
   assert.deepEqual(go(both, 'blocks'), { ok: true, missing: [] }); // a kit gun is no part of the loadout
-  assert.equal(both.equipped.sidearm.loaded.rounds, 7);
-  assert.deepEqual([both.run.brought.kit, both.items], [undefined, {}]);
+  assert.equal(both.equipped.sidearm.loaded.rounds, 2); // storage never fills a kit gun
+  assert.deepEqual([both.run.brought.kit, both.items], [undefined, { r_shell: 1 }]);
+});
+
+test("a kit gun comes home with no more than it left with, so the player's own ammo never vanishes in it", () => {
+  const state = newState(1, 0);
+  wear(state, 'smg');
+  load(state.equipped.sidearm, 4);
+  Object.assign(state.items, { r_pistol: 60, m_pistol_x: 1 });
+  saveLoadout(state, [{ id: 'm_pistol_x', n: 1 }, { id: 'r_pistol', n: 24 }], []);
+  go(state, 'blocks');
+  // On the run, the kit pistol took the extended magazine and its own went into the rig.
+  load(state.equipped.sidearm, 36, 36);
+  state.run.rig.stacks = [{ id: 'm_pistol', n: 1, rounds: [4] }, { id: 'r_pistol', n: 24 }];
+  finishRun(state, 'out');
+  assert.deepEqual(state.equipped.sidearm.loaded, { size: 18, rounds: 4 });
+  assert.deepEqual(state.items, { r_pistol: 60, m_pistol_x: 1 });
+  unequip(state, 'sidearm');
+  assert.deepEqual(state.items, { r_pistol: 60, m_pistol_x: 1 });
 });
 
 test('takeKit fills only empty slots and stores a sidearm that cannot be loaded', () => {
@@ -856,6 +926,25 @@ test('run again waits for an own laser worn next to a kit gun', () => {
   recoverHome(state, 600);
   assert.equal(tryAgain(state), true);
   assert.equal(state.run.brought.kit, undefined);
+});
+
+test('run again never takes an own gun that cannot be loaded on a kit run', () => {
+  const state = newState(1, 0);
+  wear(state, 'arifle');
+  saveLoadout(state, [{ id: 'r_light', n: 30 }, { id: 'bandage', n: 1 }], []);
+  go(state, 'blocks');
+  load(state.equipped.primary, 0);
+  finishRun(state, 'out');
+  setAgain(state, true);
+  assert.equal(tryAgain(state), false);
+  assert.deepEqual([state.run, state.again], [null, false]);
+  assert.equal(state.againOff, 'Run again is off. Your Assault rifle has no light rounds.');
+  assert.ok(go(state, 'blocks').ok); // the player may still choose to
+
+  finishRun(state, 'out');
+  unequip(state, 'primary');
+  setAgain(state, true);
+  assert.equal(tryAgain(state), true); // only the kit gun is worn, with a loadout saved
 });
 
 test('run again switches off when short of a cell that is not charging, or of anything else too', () => {

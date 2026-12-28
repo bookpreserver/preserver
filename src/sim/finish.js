@@ -5,8 +5,8 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { deathCause, newBody, recover } from './body.js';
 import { carriedGuns, sellPrice } from './equipment.js';
-import { chargeTime, countRounds } from './rig.js';
-import { add, take } from './storage.js';
+import { chargeTime, countRounds, magId } from './rig.js';
+import { add, take, unloadGun } from './storage.js';
 import { gainXp } from './xp.js';
 
 /** Item counts in the pack and rig with magazines unloaded into loose rounds, and the rounds in each cell. */
@@ -39,9 +39,26 @@ function takeBack({ equipped }, id, n) {
   }
 }
 
+/**
+ * Gives the kit gun back its own magazine, with no more rounds than it set off with. Anything else
+ * in it is the player's and goes in `items`, since it would disappear with the gun.
+ */
+function restoreKitGun({ run, equipped, cells }, items) {
+  const gun = carriedGuns({ equipped }).find(({ kit }) => kit);
+  if (!gun) return;
+  const { size, rounds } = run.kitLoad;
+  const { ammo } = GUNS[gun.id];
+  const kept = Math.min(rounds, gun.loaded.rounds);
+  unloadGun({ items, cells }, gun);
+  take(items, magId(ammo, size), 1);
+  take(items, `r_${ammo}`, kept);
+  gun.loaded = { size, rounds: kept };
+}
+
 function bank(state) {
   const { pack, rig, brought, found } = state.run;
   const { items, cells } = unpack(pack.stacks, rig.stacks);
+  restoreKitGun(state, items);
   for (const [id, n] of Object.entries(brought.kit ?? {})) takeBack(state, id, n - take(items, id, n));
 
   const { rounds: size } = ITEMS.cell;

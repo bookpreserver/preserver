@@ -61,15 +61,12 @@ export function saveLoadout(state, rig, pack) {
 
 /**
  * Loads the equipped guns, primary first. Returns what they are short of, as item counts. A kit gun
- * is no part of the loadout, so it is never short, and on a kit run it needs nothing from storage.
+ * is never loaded from storage, since what is in it disappears with it.
  */
 function loadGuns(home) {
   const missing = {};
-  const kitRun = isKitRun(home);
-  for (const gun of carriedGuns(home)) {
-    if (gun.kit && kitRun) continue;
-    const short = loadGun(home, gun);
-    if (!gun.kit) for (const [id, n] of Object.entries(short)) add(missing, id, n);
+  for (const gun of carriedGuns(home).filter(({ kit }) => !kit)) {
+    for (const [id, n] of Object.entries(loadGun(home, gun))) add(missing, id, n);
   }
   return missing;
 }
@@ -169,10 +166,10 @@ function trim(list, slots) {
 
 // --- What is short ---
 
-/** Loadout gear whose slot is empty. */
-function lackingGear({ loadout, equipped }) {
+/** Loadout gear whose slot is empty or, with `kitToo`, holds a kit item. */
+function lackingGear({ loadout, equipped }, { kitToo = false } = {}) {
   return Object.entries(loadout?.gear ?? {})
-    .filter(([slot]) => !equipped[slot])
+    .filter(([slot]) => !equipped[slot] || (kitToo && equipped[slot].kit))
     .map(([slot, { id, rarity }]) => ({ slot, id, rarity }));
 }
 
@@ -190,22 +187,52 @@ function success(missing, notes) {
   return all.length ? { ok: true, missing, note: all.join(' ') } : { ok: true, missing };
 }
 
+/** The stored item to put on for a piece of loadout gear: the same rarity, else the lowest. */
+function bestSpare({ equipment, items }, { id, rarity }) {
+  const loadable = (inst) => Boolean(GUNS[id]) && canLoad(inst, items);
+  const [best] = equipment.filter((inst) => inst.id === id).sort((a, b) => (
+    (b.rarity === rarity) - (a.rarity === rarity) || a.rarity - b.rarity || loadable(b) - loadable(a)
+  ));
+  return best;
+}
+
+/**
+ * Puts loadout gear on in empty slots and in place of kit items, and returns notes on it. The kit
+ * gun stays if nothing usable would be left without it; `missing` then gets what its replacement lacks.
+ */
+function putOnGear(state, missing) {
+  const notes = [];
+  const isKitGun = ({ slot }) => Boolean(state.equipped[slot] && GUNS[state.equipped[slot].id]);
+  // The kit gun goes last, when the other gun is known.
+  const wanted = lackingGear(state, { kitToo: true }).sort((a, b) => isKitGun(a) - isKitGun(b));
+  for (const gear of wanted) {
+    const best = bestSpare(state, gear);
+    if (!best) continue;
+    const others = carriedGuns(state).filter(({ kit }) => !kit);
+    if (isKitGun(gear) && ![...others, best].some((gun) => canLoad(gun, state.items))) {
+      notes.push(`Kept the free kit gun. ${whyEmpty(best, state.items)}`);
+      for (const [id, n] of Object.entries(loadGun(draftOf(state), structuredClone(best)))) add(missing, id, n);
+      continue;
+    }
+    state.equipment.splice(state.equipment.indexOf(best), 1);
+    stow(state, gear.slot);
+    state.equipped[gear.slot] = best;
+    if (best.rarity !== gear.rarity) notes.push(`Put on ${label(best)} instead of ${B.rarity.names[gear.rarity]}.`);
+  }
+  return notes;
+}
+
 /** Puts on lost loadout gear, loads the guns, and says what the loadout is short of. */
 export function refill(state) {
   if (state.run) return refuse(LOCKED);
   if (!state.loadout) return refuse('Save a loadout first.');
-  const notes = [];
-  for (const { slot, id, rarity } of lackingGear(state)) {
-    const [best] = state.equipment.filter((inst) => inst.id === id)
-      .sort((a, b) => (b.rarity === rarity) - (a.rarity === rarity) || a.rarity - b.rarity);
-    if (!best) continue;
-    state.equipment.splice(state.equipment.indexOf(best), 1);
-    state.equipped[slot] = best;
-    if (best.rarity !== rarity) notes.push(`Put on ${label(best)} instead of ${B.rarity.names[rarity]}.`);
-  }
+  const unused = {}; // what a gun left in storage lacks
+  const notes = putOnGear(state, unused);
+  const notOwned = lackingGear(state, { kitToo: true }).filter((gear) => !bestSpare(state, gear));
   const missing = loadGuns(state);
+  for (const [id, n] of Object.entries(unused)) add(missing, id, n);
   const { notes: noRoom } = packSupplies(draftOf(state), state.loadout, missing);
-  return success([...lackingGear(state), ...asList(missing)], [...notes, ...noRoom]);
+  return success([...notOwned, ...asList(missing)], [...notes, ...noRoom]);
 }
 
 // --- Setting off ---
@@ -220,26 +247,33 @@ function whyEmpty(gun, items) {
   return lacks(lower(ITEMS[noMag ? `m_${ammo}` : `r_${ammo}`].name));
 }
 
-/** Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or why not with what is missing. */
-function planRun(state) {
+/**
+ * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or why not with what is
+ * missing. `complete` is for run again: it refuses to leave with anything missing, or to take an own
+ * gun that cannot be loaded on a kit run.
+ */
+function planRun(state, complete) {
   const home = draftOf(state);
   const guns = carriedGuns(home);
   if (!guns.length) return refuse('You have no gun equipped.');
+  const own = guns.filter(({ kit }) => !kit);
+  const kitRun = isKitRun(home);
+  const missing = loadGuns(home);
 
-  if (isKitRun(home)) {
-    const own = guns.filter(({ kit }) => !kit);
+  if (kitRun) {
+    if (complete && own.length) return { ...refuse(whyEmpty(own[0], home.items)), missing: asList(missing), home };
     const notes = own.map(({ id }) => `Your ${GUNS[id].name} is empty and would be lost on death.`);
     if (state.loadout) notes.push('The free kit brings its own supplies. Your loadout stays in storage.');
     for (const gun of guns) if (gun.kit) gun.loaded = { size: reloadSize(gun), rounds: reloadSize(gun) };
     return { ...success([], notes), home, supplies: kitSupplies() };
   }
 
-  const missing = loadGuns(home);
-  const empty = guns.filter((gun) => !canFire(gun)).map((gun) => whyEmpty(gun, home.items));
+  const empty = own.filter((gun) => !canFire(gun)).map((gun) => whyEmpty(gun, home.items));
   // The default is only what there is, so it cannot be short.
   const { supplies, notes } = packSupplies(home, state.loadout ?? chooseSupplies(home), state.loadout ? missing : {});
   const short = [...lackingGear(state), ...asList(missing)];
-  if (empty.length === guns.length) return { ...refuse(empty[0]), missing: short, home };
+  if (empty.length === own.length) return { ...refuse(empty[0]), missing: short, home };
+  if (complete && short.length) return { ...refuse(`Short of ${listText(short)}.`), missing: short, home };
   return { ...success(short, [...empty, ...notes]), home, supplies };
 }
 
@@ -251,32 +285,21 @@ function whyClosed(state, mapId) {
   return levelOf(state.xp).level < opens ? `${name} opens at level ${opens}.` : null;
 }
 
-/**
- * Loads the guns, packs and starts a run. `complete` refuses to leave with anything missing.
- * Never puts on gear.
- */
+/** Loads the guns, packs and starts a run. Never puts on gear. For `complete`, see planRun. */
 export function go(state, mapId, { complete = false } = {}) {
   if (state.run) return refuse('Already on a run.');
   const closed = whyClosed(state, mapId);
   if (closed) return refuse(closed);
-  const { home, supplies, ...result } = planRun(state);
+  const { home, supplies, ...result } = planRun(state, complete);
   if (!result.ok) return refuse(result.why);
-  if (complete && result.missing.length) return refuse(`Short of ${listText(result.missing)}.`);
   Object.assign(state, home);
   beginRun(state, mapId, supplies);
   return result;
 }
 
-/**
- * Whether charged cells are all that is missing, and enough are charging. That includes an own
- * laser gun that a kit run would leave empty.
- */
+/** Whether charged cells are all that run again is short of, and enough are charging. */
 export function waitingForCells(state) {
-  let { missing = [], home } = planRun(state);
-  if (isKitRun(state)) {
-    home = draftOf(state);
-    missing = asList(loadGuns(home));
-  }
+  const { missing = [], home } = planRun(state, true);
   if (missing.length !== 1 || missing[0].id !== 'cell') return false;
   const inGuns = carriedGuns(home).filter(({ id, loaded }) => (
     GUNS[id].ammo === 'cell' && loaded && loaded.rounds < loaded.size
