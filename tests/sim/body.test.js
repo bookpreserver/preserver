@@ -381,3 +381,35 @@ test('surgery never lowers the HP a part recovered at home', () => {
     assert.equal(body.parts.legL.max, 65);
   }
 });
+
+/** An arm broken, then all but 100 s of the mending done at home. */
+function nearlyMended() {
+  const body = newBody();
+  body.parts.armL.broken = true;
+  recover(body, 1700);
+  return body;
+}
+
+function assertLegNeedsFullMend(body) {
+  recover(body, 100);
+  assert.equal(body.parts.legL.broken, true);
+  recover(body, 1699);
+  assert.equal(body.parts.legL.broken, true);
+  recover(body, 1);
+  assert.equal(body.parts.legL.broken, false);
+}
+
+test('time on a run interrupts mending', () => {
+  const body = nearlyMended();
+  tickBody(body, 1, stats);
+  body.parts.legL.broken = true;
+  applyTreatment(body, 'splint', 'armL'); // the leg is still broken, so only the run resets the timer
+  assertLegNeedsFullMend(body);
+});
+
+test('treating the last injury at home does not speed up a later one', () => {
+  const body = nearlyMended();
+  applyTreatment(body, 'splint', 'armL');
+  body.parts.legL.broken = true;
+  assertLegNeedsFullMend(body);
+});

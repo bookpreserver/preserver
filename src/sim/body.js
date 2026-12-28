@@ -70,6 +70,7 @@ export function hit(body, src, dmg, { ap, bleed, fracture }, stats) {
 
 /** Passes time during a run: bleeding, food and water, starvation and the painkiller. */
 export function tickBody(body, dt, stats) {
+  body.mend = 0; // a run interrupts mending at home
   for (const name of PARTS) {
     const rate = RULES.bleedRate[body.parts[name].bleed];
     if (rate) damage(body, name, rate * dt, 'bleed');
@@ -202,9 +203,14 @@ const EFFECTS = {
   },
 };
 
+/** The parts with a fracture or at zero, which rest at home mends. */
+const unmended = (body) => Object.values(body.parts).filter((part) => part.broken || part.zero);
+
 /** Applies one med to the body. The caller takes it from wherever it was. */
 export function applyTreatment(body, med, part) {
   EFFECTS[med](body, part);
+  // With nothing left to mend, the time already rested must not count towards a later injury.
+  if (!unmended(body).length) body.mend = 0;
 }
 
 /** Whether "head out when hurt" says to go. leaveAt is a percentage; 0 turns it off. */
@@ -229,7 +235,7 @@ export function recover(body, seconds) {
   }
   body.painkiller = Math.max(0, body.painkiller - seconds);
 
-  const injured = Object.values(body.parts).filter((part) => part.broken || part.zero);
+  const injured = unmended(body);
   body.mend = injured.length ? body.mend + seconds : 0;
   if (body.mend >= mend - EPSILON) {
     for (const part of injured) Object.assign(part, { broken: false, zero: false });
