@@ -86,7 +86,7 @@ Head 35  Chest 52/85  Stomach 70
 Arms 60 | 12 🩸       Legs 65 | 0 ✖
 Food ██████░░░░   Water ███░░░░░░░
 AK-47 22/30   Mags 2 full, 1 empty   Rounds 45
-Pack 9/12   Rig 4/6   Carrying $1,840
+Pack 9/12   Rig 5/6   Carrying $1,840
 Now: searching a locker in ValuMart
 ```
 
@@ -110,12 +110,15 @@ Pack size works as in 1.0: 6 slots plus what your bag and clothes add. Similar i
 | Any Epic or Legendary item | 1 |
 | Guns, gear, cash | Use no slots |
 
-### The rig **(call)**
-Ammo, magazines, meds, food and water together would fill a 6-slot pack before any looting. So the runner also wears a rig:
-- It holds only ammo, magazines and meds. Food and drink stay in the pack.
-- Everyone has 4 rig slots. Better rigs from the shop or loot add more.
-- Supplies that don't fit in the rig go in the pack.
-- Rig contents are never swapped out for loot. A rig is equipped gear, so it is lost on death; the basic 4 slots always remain.
+### The rig
+Ammo, magazines and meds have their own storage, completely separate from the backpack. They never take pack slots, and loot never takes rig slots. Food and drink stay in the pack.
+
+The details below are **(call)**:
+- Everyone has 6 rig slots. Better rigs from the shop or loot add more.
+- A full rig never sends the runner home. Only a full pack does.
+- If a useful find doesn't fit, it replaces something in the rig that isn't useful, such as rounds for a gun the runner isn't carrying. If everything in the rig is useful, the find is left behind.
+- "Useful" means meds, and ammo or magazines that fit a carried gun.
+- A rig is equipped gear, so dying loses it and everything in it. The basic 6 slots always remain.
 
 ### Swapping up
 When a find doesn't fit:
@@ -126,7 +129,7 @@ When a find doesn't fit:
 
 ### Protected slots
 - Items on the **keep list**, by single item or whole type.
-- Items that are part of your packed loadout, so an Uncommon vase never pushes out your last bandage. **(call)**
+- Items that are part of your packed loadout, so an Uncommon vase never pushes out your last water bottle. **(call)**
 
 Protection only affects swapping. Dying still loses everything. "Keep what I need for my next station" arrives with the hideout.
 
@@ -163,7 +166,7 @@ Ammo is limited. Every shot uses a round you brought or found. The details below
 
 - Guards drop ammo for the guns they carry and sometimes magazines. Lockers and crates can hold both, and the shop sells both.
 - A bought or looted magazine-fed gun comes with one magazine. Looted ones are partly loaded.
-- Found ammo and magazines that fit a carried gun go to the rig first and are protected from swapping.
+- Found ammo and magazines always go in the rig (§4).
 - Refilling your loadout at home loads every magazine at once from stored rounds.
 - One quality of each ammo type for now. Special rounds and extended magazines wait for the Armorer.
 
@@ -191,7 +194,7 @@ Damage to a part already at zero spreads evenly across the parts that aren't. Bl
 Medkits don't work on a part at zero. Each med is used up in one use. **(call)**
 
 ### Who treats
-The runner does, automatically, between fights, using what is in the pack. Each treatment takes 2-8 seconds. Order: heavy bleed, critical head or chest HP, light bleed, part at zero, fracture, other HP, pain. **(call)**
+The runner does, automatically, between fights, using the meds in the rig. Each treatment takes 2-8 seconds. Order: heavy bleed, critical head or chest HP, light bleed, part at zero, fracture, other HP, pain. **(call)**
 
 ### Head out when hurt
 A setting: off, or a percentage of head or chest HP (default 35%). When on, an untreated heavy bleed also triggers it. It is checked after treatment, so a wound the runner can fix doesn't end the run.
@@ -207,7 +210,7 @@ Armor protects only what it covers. 1.0 has no helmets, so this piece adds three
 
 ## 7. Death
 
-You lose the pack, cash found on the run, and **all equipped guns and gear**. You keep XP, your level, and everything stored at home.
+You lose the pack, the rig and its contents, cash found on the run, and **all equipped guns and gear**. You keep XP, your level, and everything stored at home.
 
 - The runner returns home with every part at half HP and no injuries. **(call)**
 - The death summary shows what killed you, which part failed, and any item that would have helped ("Heavy bleed, no tourniquet" or "Ran out of rifle rounds"). **(call)**
@@ -274,6 +277,7 @@ While the game is open, the runner treats themselves from storage, refills the l
 
 **Checked by rules tests**
 - Stacking, swapping, keep list and loadout protection.
+- Ammo, magazines and meds never enter the pack; nothing else enters the rig.
 - Every injury, its treatment and the treatment order.
 - Rounds are never created or lost through reloading, refilling magazines, or saving and reopening.
 - Each reason to head out triggers, and nothing the player does mid-run changes the outcome.
