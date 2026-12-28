@@ -258,10 +258,15 @@ export function pathPoint([ax, ay], [bx, by], dist) {
   return [bx, ay + Math.sign(by - ay) * (gone - across)];
 }
 
-/** Whether the point is within `radius` of the path. */
-export function nearPath([x, y], [ax, ay], [bx, by], radius) {
-  const toLeg = (left, right, top, bottom) => Math.hypot(x - clamp(x, left, right), y - clamp(y, top, bottom));
-  const flat = toLeg(Math.min(ax, bx), Math.max(ax, bx), ay, ay);
-  const upright = toLeg(bx, bx, Math.min(ay, by), Math.max(ay, by));
-  return Math.min(flat, upright) <= radius;
+/** The point's nearest spot on the path: how far `along` it that is, and how far `off` it the point is. */
+export function pathOffset([x, y], [ax, ay], [bx, by]) {
+  const across = Math.abs(bx - ax);
+  const nearX = clamp(x, Math.min(ax, bx), Math.max(ax, bx));
+  const nearY = clamp(y, Math.min(ay, by), Math.max(ay, by));
+  const flat = { along: Math.abs(nearX - ax), off: Math.hypot(x - nearX, y - ay) };
+  const upright = { along: across + Math.abs(nearY - ay), off: Math.hypot(x - bx, y - nearY) };
+  return upright.off < flat.off ? upright : flat;
 }
+
+/** Whether the point is within `radius` of the path. */
+export const nearPath = (point, from, to, radius) => pathOffset(point, from, to).off <= radius;

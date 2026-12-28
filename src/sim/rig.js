@@ -132,11 +132,19 @@ function refillable(rig, gun) {
   return [loaded, ...spares];
 }
 
-/** Tops up the fullest magazine that is not full from loose rounds. Returns the rounds moved. */
-export function refillMags(rig, gun) {
-  const mag = refillable(rig, gun)
+/** The fullest magazine that is not full and has loose rounds to fill it. */
+function nextRefill(rig, gun) {
+  return refillable(rig, gun)
     .filter(({ ammo, size, rounds }) => rounds < size && smallestStack(rig, `r_${ammo}`))
     .sort((a, b) => b.rounds - a.rounds)[0];
+}
+
+/** Whether refillMags would move any rounds. */
+export const canRefill = (rig, gun) => Boolean(nextRefill(rig, gun));
+
+/** Tops up the fullest magazine that is not full from loose rounds. Returns the rounds moved. */
+export function refillMags(rig, gun) {
+  const mag = nextRefill(rig, gun);
   if (!mag) return 0;
   let moved = 0;
   while (mag.rounds + moved < mag.size) {

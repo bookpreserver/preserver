@@ -90,6 +90,12 @@ export function tickBody(body, dt, stats) {
   body.painkiller = Math.max(0, body.painkiller - dt);
 }
 
+/** Eats or drinks one item. */
+export function consume(body, { food = 0, water = 0 }) {
+  body.food = Math.min(RULES.meter, body.food + food);
+  body.water = Math.min(RULES.meter, body.water + water);
+}
+
 /** Null while alive, otherwise the fatal part and what last damaged it. */
 export function deathCause(body) {
   const part = VITAL.find((name) => body.parts[name].hp <= 0);

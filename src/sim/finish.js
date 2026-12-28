@@ -1,0 +1,118 @@
+// The end of a run: banking what was carried or losing it, and the summary.
+
+import B from '../data/balance.js';
+import { GUNS } from '../data/guns.js';
+import { ITEMS } from '../data/items.js';
+import { deathCause, newBody } from './body.js';
+import { sellPrice } from './equipment.js';
+import { countRounds } from './rig.js';
+import { gainXp } from './xp.js';
+
+const add = (counts, id, n) => { counts[id] = (counts[id] ?? 0) + n; };
+
+/** Item counts in the pack and rig with magazines unloaded into loose rounds, and the rounds in each cell. */
+function unpack(packStacks, rigStacks) {
+  const items = {};
+  const cells = [];
+  for (const { id, n, rounds } of [...packStacks, ...rigStacks]) {
+    add(items, id, n);
+    if (id === 'cell') cells.push(...rounds);
+    else for (const count of rounds ?? []) add(items, `r_${ITEMS[id].ammo}`, count);
+  }
+  return { items, cells };
+}
+
+/** What the runner carries beyond what they set out with. */
+function gained({ pack, rig, brought }) {
+  const before = unpack(brought.pack, brought.rig).items;
+  const after = Object.entries(unpack(pack.stacks, rig.stacks).items);
+  return Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
+}
+
+function bank(state) {
+  const { pack, rig, brought, found } = state.run;
+  const { items, cells } = unpack(pack.stacks, rig.stacks);
+  for (const [id, n] of Object.entries(brought.kit ?? {})) items[id] = Math.max(0, (items[id] ?? 0) - n);
+
+  const { rounds: size } = ITEMS.cell;
+  const used = cells.filter((rounds) => rounds < size);
+  state.cells.push(...used.map((rounds) => B.cellCharge * (1 - rounds / size)));
+  if (used.length) items.cell -= used.length;
+
+  for (const [id, n] of Object.entries(items)) if (n) add(state.items, id, n);
+  state.equipment.push(...found.equipment);
+  state.cash += found.cash;
+  state.coins += found.coins;
+}
+
+function loseEverything(state) {
+  for (const slot of Object.keys(state.equipped)) state.equipped[slot] = null;
+  const { food, water } = state.body;
+  const { supplies } = B.body.home;
+  state.body = { ...newBody(), food: Math.max(supplies, food), water: Math.max(supplies, water) };
+  for (const part of Object.values(state.body.parts)) part.hp = part.max * B.deathHp;
+}
+
+const AMMO_NAMES = {
+  pistol: 'pistol rounds', light: 'light rounds', heavy: 'heavy rounds', shell: 'shells', cell: 'charge cells',
+};
+
+/** The one thing that would have helped most, or null. */
+function hintFor({ body, run, equipped }, { cause, part }) {
+  if (cause === 'starved') return body.water <= 0 ? 'No water left' : 'No food left';
+
+  if (cause === 'bleed') {
+    const worst = Math.max(...Object.values(body.parts).map(({ bleed }) => bleed));
+    const has = (med) => run.rig.stacks.some(({ id }) => id === med);
+    if (worst === 2 && !has('tourniquet')) return 'Heavy bleed, no tourniquet';
+    if (worst === 1 && !has('bandage')) return 'Bleeding, no bandage';
+  }
+
+  const guns = [equipped.primary, equipped.sidearm].filter(Boolean);
+  const isDry = (gun) => countRounds(run.rig, [gun])[GUNS[gun.id].ammo] < GUNS[gun.id].use;
+  if (guns.length && guns.every(isDry)) return `Ran out of ${AMMO_NAMES[GUNS[guns[0].id].ammo]}`;
+
+  if (cause === 'shot' && !run.stats.block[part]) return part === 'head' ? 'No helmet' : 'No armor';
+  return null;
+}
+
+/** What killed the runner. `cause` is 'shot', 'bleed' or 'starved'; `by` is the guard kind that fired. */
+function describeDeath(state) {
+  const { cause, part } = deathCause(state.body) ?? { cause: null, part: null };
+  const by = cause === 'shot' ? state.run.tally.hurtBy : null;
+  return { cause, part, by, hint: hintFor(state, { cause, part }) };
+}
+
+/**
+ * Ends the run and returns its summary, also kept in state.last. `items`, `equipment`, `cash` and
+ * `coins` are what the runner gained, which is lost if `out` is false. `value` covers the first two.
+ */
+export function finishRun(state, how) {
+  const { run } = state;
+  if (!run) return null;
+  const out = how === 'out';
+  const items = gained(run);
+  const { equipment, cash, coins } = structuredClone(run.found);
+  const value = Object.entries(items).reduce((sum, [id, n]) => sum + ITEMS[id].value * n, 0)
+    + equipment.reduce((sum, inst) => sum + sellPrice(inst), 0);
+  const death = out ? null : describeDeath(state); // needs the body and equipment as they were
+
+  let { xp } = run.tally;
+  if (out) {
+    bank(state);
+    state.streak += 1;
+    const bonus = Math.round(B.xp.extract * Math.min(B.xp.streakMax, 1 + B.xp.streak * state.streak));
+    gainXp(state, bonus);
+    xp += bonus;
+  } else {
+    loseEverything(state);
+    state.streak = 0;
+  }
+
+  state.run = null;
+  state.last = {
+    out, items, equipment, cash, coins, value, xp,
+    kills: run.tally.kills, seconds: run.t, leaving: run.leaving, death,
+  };
+  return state.last;
+}

@@ -24,8 +24,8 @@ test('the pattern matches page code and not prose', () => {
   }
 });
 
-test('src/sim and src/data never touch the page, the clock or Math.random', () => {
-  const files = [...sources('src/sim'), ...sources('src/data')];
+test('src/sim, src/data and src/state never touch the page, the clock or Math.random', () => {
+  const files = ['src/sim', 'src/data', 'src/state'].flatMap(sources);
   assert.ok(files.length > 0, 'found no source files to check');
   const offences = files.flatMap((file) => {
     const found = readFileSync(root + file, 'utf8').match(IMPURE);

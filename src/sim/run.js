@@ -1,0 +1,391 @@
+// The run, tick by tick. Everything lives in state.run as plain JSON, so it can be saved at any
+// moment. The runner does one thing at a time (`phase`), and decides what is next when it is done.
+
+import B from '../data/balance.js';
+import { GUARDS } from '../data/guards.js';
+import { GUNS } from '../data/guns.js';
+import { ITEMS } from '../data/items.js';
+import { CONTAINERS, MAPS } from '../data/maps.js';
+import { applyTreatment, consume, deathCause, nextTreatment, penalties, shouldLeave, tickBody } from './body.js';
+import { runnerStats } from './equipment.js';
+import { startFight, stepFight } from './fight.js';
+import { finishRun } from './finish.js';
+import * as text from './nowText.js';
+import { addToPack, takeFromPack } from './pack.js';
+import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, useMed } from './rig.js';
+import { next } from './rng.js';
+import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
+import { gainXp, levelOf } from './xp.js';
+
+export { finishRun };
+
+const { run: RULES, xp: XP } = B;
+const RIG_TYPES = ['ammo', 'mag', 'med'];
+const LOOK_TICKS = Math.round(RULES.look / B.tick);
+
+// Rounding slack for timers.
+const EPSILON = 1e-6;
+
+const carriedGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
+const areasOf = (run) => MAPS[run.map].areas;
+const spot = ({ x, y }) => [x, y];
+const targetContainer = (run) => run.containers.find(({ id }) => id === run.target);
+
+/** Starts a run with the equipped gear. Does nothing if one is active. `supplies` is { pack, rig, kit? }. */
+export function beginRun(state, mapId, supplies) {
+  if (state.run) return;
+  const stats = runnerStats(state.equipped); // gear cannot change during a run
+  const brought = structuredClone(supplies);
+  const { pack, rig } = structuredClone(supplies);
+  const run = {
+    map: mapId,
+    rng: Math.floor(next(state) * 2 ** 32),
+    t: 0,
+    phase: 'walk', // walk open fight treat refill eat
+    pos: [...MAPS[mapId].exit],
+    target: null, // a container's id or 'exit'
+    area: null, // the area being searched, as an index
+    skipped: {}, // area index: 'level' or 'danger'
+    leaving: null, // the reason to head out
+    leftFrom: null, // where the way out starts
+    pack: { slots: stats.packSlots, stacks: pack },
+    rig: { slots: stats.rigSlots, stacks: rig },
+    found: { cash: 0, coins: 0, equipment: [] },
+    brought,
+    stats,
+    fight: null,
+    timer: 0, // seconds left of what the runner is doing
+    doing: null, // the treatment { med, part } or meal { id } under way
+    now: 'Setting off',
+    tally: { kills: 0, xp: 0, hurtBy: null }, // hurtBy: the guard kind that last did damage
+  };
+  Object.assign(run, buildWorld(run, mapId));
+  state.run = run;
+  updateSkipped(state);
+}
+
+/** Advances the run by one tick and returns what happened, for the screen. */
+export function stepRun(state) {
+  const { run, body } = state;
+  if (!run) return [];
+  const events = [];
+  run.t = (Math.round(run.t / B.tick) + 1) * B.tick; // counted in ticks, so rounding never adds up
+  tickBody(body, B.tick, run.stats);
+  if (deathCause(body)) end(state, 'dead', events);
+  else PHASES[run.phase](state, events);
+  return events;
+}
+
+function end(state, how, events) {
+  const before = levelOf(state.xp).level;
+  const { out } = finishRun(state, how);
+  const { level } = levelOf(state.xp);
+  if (level > before) events.push({ type: 'level', level });
+  events.push({ type: 'finished', out });
+}
+
+// --- What each phase does in a tick ---
+
+const PHASES = {
+  walk,
+  open: timed(openContainer),
+  fight,
+  treat: timed(finishTreatment),
+  refill: timed(finishRefill),
+  eat: timed(finishMeal),
+};
+
+function startPhase(run, phase, now, timer = 0, doing = null) {
+  Object.assign(run, { phase, now, timer, doing });
+}
+
+/** Counts down the timer and returns whether it has run out. */
+function timeUp(run) {
+  run.timer -= B.tick;
+  return run.timer <= EPSILON;
+}
+
+/** A phase that takes a while, does something and moves on. */
+function timed(finish) {
+  return (state, events) => {
+    if (!timeUp(state.run)) return;
+    finish(state, events);
+    decide(state, events);
+  };
+}
+
+function walk(state, events) {
+  const { run, body } = state;
+  const { exit } = MAPS[run.map];
+  if (run.target === 'exit' && pathLength(run.pos, exit) === 0) {
+    if (timeUp(run)) end(state, 'out', events);
+    return;
+  }
+
+  const group = noticedBy(run);
+  if (group) {
+    run.fight = startFight(group);
+    startPhase(run, 'fight', text.fightingText(group));
+    events.push({ type: 'fight', group: group.id, guards: group.guards.map(({ kind }) => kind) });
+    return;
+  }
+
+  if (!run.target || Math.round(run.t / B.tick) % LOOK_TICKS === 0) decide(state, events);
+  if (run.phase !== 'walk') return;
+
+  const goal = run.target === 'exit' ? exit : spot(targetContainer(run));
+  const step = RULES.walk * run.stats.walk * penalties(body).walk * B.tick;
+  const arrived = pathLength(run.pos, goal) <= step;
+  run.pos = arrived ? [...goal] : pathPoint(run.pos, goal, step);
+  if (arrived && run.target !== 'exit') startSearch(state);
+}
+
+function noticedBy({ groups, pos: [x, y], skipped }) {
+  return groups.find((group) => (
+    !group.done && !skipped[group.area] && Math.hypot(group.x - x, group.y - y) <= RULES.notice
+  ));
+}
+
+function startSearch({ run, body }) {
+  const container = targetContainer(run);
+  const { type } = container;
+  const time = RULES.search * CONTAINERS[type].search * run.stats.search[type] * penalties(body).search;
+  startPhase(run, 'open', text.searchingText(run.map, container), time);
+}
+
+function openContainer(state, events) {
+  const { run } = state;
+  const container = targetContainer(run);
+  const { id, type, area } = container;
+  container.open = true;
+  run.target = null;
+  const found = rollContainer(run, state, container, areasOf(run)[area], run.stats.luck);
+  const opened = { type: 'opened', container: id, kind: type };
+  events.push(opened);
+  award(state, XP.richContainer[type] ?? XP.container, events);
+  Object.assign(opened, collect(state, found, events));
+}
+
+function fight(state, events) {
+  const { run, body, equipped: { primary, sidearm } } = state;
+  const group = run.groups.find(({ id }) => id === run.fight.group);
+  const { rig, stats } = run;
+  const ctx = { rng: run, fight: run.fight, group, body, guns: { primary, sidearm }, rig, stats };
+  for (const event of stepFight(ctx, B.tick)) {
+    events.push(event);
+    if (event.type === 'shot' && event.to === 'runner' && event.dmg > 0) run.tally.hurtBy = group.guards[event.from].kind;
+    if (event.type === 'down') guardDown(state, group, group.guards[event.guard].kind, events);
+  }
+
+  if (deathCause(body)) return end(state, 'dead', events);
+  if (!run.fight.over) return;
+  const downed = run.fight.downed.map((kind) => ({ kind }));
+  group.done = true;
+  run.fight = null;
+  const looted = { type: 'looted', group: group.id };
+  events.push(looted);
+  Object.assign(looted, collect(state, rollDrops(run, state, downed), events));
+  decide(state, events);
+}
+
+function guardDown(state, group, kind, events) {
+  state.run.tally.kills += 1;
+  award(state, GUARDS[kind].xp, events);
+  if (group.guards.some(({ hp }) => hp > 0)) state.run.now = text.fightingText(group);
+}
+
+// --- Deciding what is next ---
+
+/** In order: treat, refill magazines, eat or drink, check reasons to leave, then walk on. */
+function decide(state, events) {
+  const { run } = state;
+  if (startTreatment(state) || startRefill(state) || startMeal(state)) return;
+  const reason = reasonToLeave(state);
+  if (reason) leave(run, reason, events);
+  run.target ??= run.leaving ? nextOnWayOut(run) : nextContainer(state);
+  if (!run.target) {
+    leave(run, 'clear', events);
+    run.target = 'exit';
+  }
+  const now = run.leaving ? text.leavingText(run.leaving) : text.walkingText(run.map, targetContainer(run));
+  startPhase(run, 'walk', now, run.target === 'exit' ? RULES.exfil : 0);
+}
+
+function startTreatment({ run, body }) {
+  const meds = {};
+  for (const { id, n } of run.rig.stacks) if (ITEMS[id].type === 'med') meds[id] = (meds[id] ?? 0) + n;
+  const treatment = nextTreatment(body, meds);
+  if (!treatment) return false;
+  const { med, part, time } = treatment;
+  startPhase(run, 'treat', text.treatingText(med, part), time * run.stats.treat, { med, part });
+  return true;
+}
+
+function finishTreatment({ run, body }, events) {
+  const { med, part } = run.doing;
+  useMed(run.rig, med);
+  applyTreatment(body, med, part);
+  events.push({ type: 'treated', med, part });
+}
+
+/** The first carried gun with something to refill: a shotgun's tube, or any magazine. */
+function gunToRefill({ run: { rig }, equipped }) {
+  return carriedGuns({ equipped }).find((gun) => (GUNS[gun.id].tube ? canReload(rig, gun) : canRefill(rig, gun)));
+}
+
+function startRefill(state) {
+  if (!gunToRefill(state)) return false;
+  startPhase(state.run, 'refill', text.REFILLING, RULES.refill);
+  return true;
+}
+
+function finishRefill(state) {
+  const { rig } = state.run;
+  const gun = gunToRefill(state);
+  if (!GUNS[gun.id].tube) refillMags(rig, gun);
+  else while (loadShell(rig, gun));
+}
+
+/** The smallest item in the pack that raises a low meter. */
+function nextMeal({ run, body }) {
+  for (const meter of ['water', 'food']) {
+    if (body[meter] >= RULES.eatBelow) continue;
+    const [smallest] = refillsFor(run, meter).sort((a, b) => a[meter] - b[meter] || a.value - b.value);
+    if (smallest) return smallest.id;
+  }
+  return null;
+}
+
+const refillsFor = (run, meter) => run.pack.stacks.map(({ id }) => ITEMS[id]).filter((item) => item[meter]);
+
+function startMeal(state) {
+  const id = nextMeal(state);
+  if (!id) return false;
+  startPhase(state.run, 'eat', text.eatingText(id), RULES.eat, { id });
+  return true;
+}
+
+function finishMeal({ run, body }, events) {
+  const { id } = run.doing;
+  takeFromPack(run.pack, id);
+  consume(body, ITEMS[id]);
+  events.push({ type: 'ate', id });
+}
+
+// --- Leaving ---
+
+function reasonToLeave(state) {
+  const { run, body, orders } = state;
+  if (run.leaving) return null;
+  if (shouldLeave(body, orders.leaveAt)) return 'hurt';
+  if (lowAmmo(run.rig, carriedGuns(state))) return 'ammo';
+  const isOut = (meter) => body[meter] < RULES.leaveBelow && !refillsFor(run, meter).length;
+  return isOut('food') || isOut('water') ? 'supplies' : null;
+}
+
+/** Heads for the exit. Only the first reason counts. */
+function leave(run, reason, events) {
+  if (run.leaving) return;
+  run.leaving = reason;
+  run.leftFrom = [...run.pos];
+  run.target = null;
+  events.push({ type: 'leaving', reason });
+}
+
+/** The next closed container near the way out that is not behind the runner, or null. */
+function nextOnWayOut(run) {
+  const { exit } = MAPS[run.map];
+  const offset = (point) => pathOffset(point, run.leftFrom, exit);
+  const passed = offset(run.pos).along;
+  const [first] = run.containers
+    .filter(({ open, area }) => !open && !run.skipped[area])
+    .map((container) => ({ id: container.id, ...offset(spot(container)) }))
+    .filter(({ along, off }) => along > 0 && along >= passed && off <= RULES.detour)
+    .sort((a, b) => a.along - b.along || a.off - b.off);
+  return first?.id ?? null;
+}
+
+// --- Choosing an area ---
+
+const closedIn = (run, area) => run.containers.filter((container) => container.area === area && !container.open);
+
+/** The average danger of the groups still standing in an area. */
+function areaDanger({ run, body, equipped }, area) {
+  const groups = run.groups.filter((group) => group.area === area && !group.done);
+  if (!groups.length) return 0;
+  return groups.reduce((sum, group) => sum + danger(equipped, body, run.rig, group), 0) / groups.length;
+}
+
+/** Marks the areas to stay out of. One with nothing left to open is not being skipped. */
+function updateSkipped(state) {
+  const { run } = state;
+  const { level } = levelOf(state.xp);
+  run.skipped = {};
+  areasOf(run).forEach((area, index) => {
+    if (area.level > level) run.skipped[index] = 'level';
+    else if (closedIn(run, index).length && areaDanger(state, index) > RULES.dangerLimit) run.skipped[index] = 'danger';
+  });
+}
+
+/** The easiest area with something to open, or null. */
+function chooseArea(state) {
+  const { run } = state;
+  const areas = areasOf(run);
+  updateSkipped(state);
+  const [easiest] = areas.map((_, index) => index)
+    .filter((index) => !run.skipped[index] && closedIn(run, index).length)
+    .sort((a, b) => areas[a].level - areas[b].level);
+  return easiest ?? null;
+}
+
+/** The nearest closed container in the current area, or in the next one once it is finished. */
+function nextContainer(state) {
+  const { run } = state;
+  if (run.area === null || !closedIn(run, run.area).length) run.area = chooseArea(state);
+  const [nearest] = closedIn(run, run.area)
+    .map((container) => ({ id: container.id, distance: pathLength(run.pos, spot(container)) }))
+    .sort((a, b) => a.distance - b.distance);
+  return nearest?.id ?? null;
+}
+
+// --- Finds and XP ---
+
+function award(state, n, events) {
+  state.run.tally.xp += n;
+  const level = gainXp(state, n);
+  if (level) events.push({ type: 'level', level });
+}
+
+/** Takes what was found. Returns it for the screen, with how many of each item were `kept`. */
+function collect(state, found, events) {
+  const { run } = state;
+  const items = found.items.map(({ id, n, rounds }) => {
+    const kept = RIG_TYPES.includes(ITEMS[id].type)
+      ? addToRig(run.rig, id, n, carriedGuns(state), rounds)
+      : packLoot(state, id, n, events);
+    return { id, n, kept };
+  });
+  run.found.cash += found.cash;
+  run.found.coins += found.coins;
+  run.found.equipment.push(...found.equipment);
+  const equipment = found.equipment.map(({ uid, id, rarity }) => ({ uid, id, rarity }));
+  return { items, equipment, cash: found.cash, coins: found.coins };
+}
+
+/** Puts loot in the pack, swapping up if it is full. Returns how many were kept. */
+function packLoot(state, id, n, events) {
+  const { run, orders, seen } = state;
+  const { rarity } = ITEMS[id];
+  const guard = { keep: orders.keep, loadoutIds: run.brought.pack.map((stack) => stack.id) };
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const { kept, full, dropped } = addToPack(run.pack, id, guard);
+    if (dropped) events.push({ type: 'dropped', id: dropped.id, n: dropped.n, kept: id });
+    if (full) leave(run, 'pack', events);
+    if (!kept) continue;
+    count += 1;
+    award(state, XP.item[rarity] * (seen[id] ? 1 : 1 + XP.firstFind), events);
+    seen[id] = true;
+  }
+  return count;
+}

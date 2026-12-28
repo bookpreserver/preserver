@@ -1,6 +1,7 @@
 // Maps and containers.
 // Area `rect` is [x, y, width, height] in map units.
 // Area `guards` is [minGroups, maxGroups, minSize, maxSize, weights].
+// Area `place` is its short name in "a locker in ValuMart".
 // Area `stocks` is an item type that at least one of its containers always holds.
 
 export const MAPS = {
@@ -12,7 +13,7 @@ export const MAPS = {
     exit: [72, 46.5],
     areas: [
       {
-        id: 'valu', name: 'ValuMart ruins', side: 'valu', level: 1,
+        id: 'valu', name: 'ValuMart ruins', place: 'ValuMart', side: 'valu', level: 1,
         rect: [6, 7.5, 54, 33],
         stocks: 'drink',
         containers: { shelf: 7, crate: 4, register: 3, locker: 1 },
@@ -23,7 +24,7 @@ export const MAPS = {
         guards: [3, 4, 1, 1, { contractor: 3, drone: 3 }],
       },
       {
-        id: 'gallery', name: 'Shuttered gallery', side: 'valu', level: 2,
+        id: 'gallery', name: 'Shuttered gallery', place: 'the gallery', side: 'valu', level: 2,
         rect: [84, 7.5, 60, 30],
         containers: { case: 7, crate: 3, cabinet: 1, register: 1 },
         loot: {
@@ -33,7 +34,7 @@ export const MAPS = {
         guards: [3, 4, 2, 2, { contractor: 3, drone: 3, hound: 2, shieldc: 0.5 }],
       },
       {
-        id: 'depot', name: 'Ration Depot 7', side: 'directorate', level: 4,
+        id: 'depot', name: 'Ration Depot 7', place: 'Depot 7', side: 'directorate', level: 4,
         rect: [6, 54, 54, 27],
         containers: { crate: 8, locker: 3, shelf: 3, safe: 1 },
         loot: {
@@ -44,7 +45,7 @@ export const MAPS = {
         guards: [3, 4, 2, 3, { enforcer: 4, riot: 1.5 }],
       },
       {
-        id: 'culture', name: 'Ministry of Culture vaults', side: 'directorate', level: 12,
+        id: 'culture', name: 'Ministry of Culture vaults', place: 'the Ministry vaults', side: 'directorate', level: 12,
         rect: [87, 51, 57, 30],
         containers: { case: 7, safe: 3, crate: 3, locker: 1 },
         loot: {

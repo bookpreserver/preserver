@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { kitSupplies, newState } from '../../src/state/state.js';
+import { newBody } from '../../src/sim/body.js';
+
+test('a new state has the shared shape, $50, full health and the free kit equipped', () => {
+  const state = newState(7, 1234);
+  const { equipped, ...rest } = state;
+  assert.deepEqual(rest, {
+    version: 1, uid: 4, rng: 7, at: 1234, cash: 50, coins: 0, xp: 0, streak: 0, seen: {},
+    body: newBody(), items: {}, equipment: [], cells: [],
+    loadout: null, orders: { keep: { ids: [], types: [] }, leaveAt: 35 },
+    again: false, run: null, last: null,
+  });
+  const common = { rarity: 0, perks: [], bonus: null, kit: true };
+  assert.deepEqual(equipped, {
+    primary: null,
+    sidearm: { uid: 1, id: 'pistol', ...common, loaded: { size: 18, rounds: 18 } },
+    helmet: null, armor: null, rig: null,
+    backpack: { uid: 2, id: 'backpack1', ...common },
+    boots: { uid: 3, id: 'boots1', ...common },
+    tool: null,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
+});
+
+test('the kit supplies are 36 rounds, a bandage, a water and a stale bread, counted as kit', () => {
+  assert.deepEqual(kitSupplies(), {
+    rig: [{ id: 'r_pistol', n: 36 }, { id: 'bandage', n: 1 }],
+    pack: [{ id: 'water', n: 1 }, { id: 'bread', n: 1 }],
+    kit: { r_pistol: 36, bandage: 1, water: 1, bread: 1 },
+  });
+});

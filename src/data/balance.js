@@ -6,6 +6,7 @@ const PART_HP = { head: 35, chest: 85, stomach: 70, armL: 60, armR: 60, legL: 65
 export const PARTS = Object.keys(PART_HP);
 
 export default {
+  tick: 0.1, // seconds per step of a run
   // Lists are indexed by rarity: 0 Common, 1 Uncommon, 2 Rare, 3 Epic.
   rarity: {
     names: ['Common', 'Uncommon', 'Rare', 'Epic'],
@@ -108,5 +109,39 @@ export default {
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
     max: 1000,
+  },
+  // Times are in seconds, distances in map units.
+  run: {
+    walk: 6, // units per second
+    notice: 9, // how close a guard group notices the runner
+    search: 10, // before the container's multiplier
+    refill: 2, // per magazine
+    eat: 1, // per item
+    exfil: 5,
+    look: 1, // how often a walking runner checks for wounds, hunger and reasons to leave
+    detour: 12, // how far from the way out a container may be
+    eatBelow: 40, // food or water
+    leaveBelow: 20, // food or water, with nothing left that refills it
+    dangerLimit: 1, // areas above this are skipped
+  },
+  xp: {
+    level: { base: 100, power: 1.4 }, // level N costs base x N^power
+    container: 3,
+    richContainer: { safe: 10, cache: 10 },
+    item: [2, 5, 12, 30, 80], // by rarity
+    firstFind: 10, // times the item's XP, on top of it
+    extract: 20,
+    streak: 0.1, // added share of the extraction XP per run in a row
+    streakMax: 2, // most the streak can multiply it by
+  },
+  cellCharge: 600, // seconds to charge an empty cell
+  deathHp: 0.5, // share of full HP the runner comes home with
+  start: { cash: 50, leaveAt: 35 },
+  // The free kit: Common equipment by slot, and how many of each supply.
+  kit: {
+    guns: { sidearm: 'pistol' },
+    gear: { backpack: 'backpack1', boots: 'boots1' },
+    rig: { r_pistol: 36, bandage: 1 },
+    pack: { water: 1, bread: 1 },
   },
 };

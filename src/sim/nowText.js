@@ -1,0 +1,54 @@
+// The "Now" line: what the runner is doing and why.
+
+import { CONTAINERS, MAPS } from '../data/maps.js';
+import { GUARDS } from '../data/guards.js';
+import { ITEMS } from '../data/items.js';
+
+const PART_NAMES = {
+  head: 'head', chest: 'chest', stomach: 'stomach',
+  armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg',
+};
+
+const TREATING = {
+  tourniquet: (part) => `Tying off ${part}`,
+  bandage: (part) => `Bandaging ${part}`,
+  splint: (part) => `Splinting ${part}`,
+  surgery: (part) => `Operating on ${part}`,
+  medkit: () => 'Using a medkit',
+  painkiller: () => 'Taking painkillers',
+};
+
+const LEAVING = {
+  pack: 'backpack full',
+  hurt: 'badly hurt',
+  ammo: 'low on ammo',
+  supplies: 'out of food or water',
+  clear: 'nothing left to open',
+};
+
+const lower = (text) => text[0].toLowerCase() + text.slice(1);
+const withArticle = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+const plural = (name) => (name.endsWith('man') ? name.replace(/man$/, 'men') : `${name}s`);
+
+function placeOf(mapId, { type, area }) {
+  return `${withArticle(lower(CONTAINERS[type].name))} in ${MAPS[mapId].areas[area].place}`;
+}
+
+export const walkingText = (mapId, container) => `Walking to ${placeOf(mapId, container)}`;
+export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, container)}`;
+export const leavingText = (reason) => `Heading out: ${LEAVING[reason]}`;
+export const REFILLING = 'Refilling magazines';
+export const treatingText = (med, part) => TREATING[med](PART_NAMES[part]);
+export const eatingText = (id) => `${ITEMS[id].type === 'drink' ? 'Drinking' : 'Eating'}: ${lower(ITEMS[id].name)}`;
+
+/** Names the guards still standing: "Fighting 2 enforcers and a riot trooper". */
+export function fightingText({ guards }) {
+  const counts = {};
+  for (const { kind, hp } of guards) if (hp > 0) counts[kind] = (counts[kind] ?? 0) + 1;
+  const names = Object.entries(counts).map(([kind, n]) => {
+    const name = lower(GUARDS[kind].name);
+    return n > 1 ? `${n} ${plural(name)}` : withArticle(name);
+  });
+  const last = names.pop();
+  return `Fighting ${names.length ? `${names.join(', ')} and ` : ''}${last}`;
+}
