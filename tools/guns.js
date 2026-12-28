@@ -6,7 +6,7 @@ import { GUARDS } from '../src/data/guards.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { MAPS } from '../src/data/maps.js';
-import { deathCause, newBody, tickBody } from '../src/sim/body.js';
+import { applyTreatment, deathCause, newBody, nextTreatment, tickBody } from '../src/sim/body.js';
 import { makeGear, makeGun, runnerStats } from '../src/sim/equipment.js';
 import { startFight, stepFight } from '../src/sim/fight.js';
 import { addToRig, countRounds } from '../src/sim/rig.js';
@@ -24,19 +24,37 @@ function gearAt(level) {
   return ['helmet', 'armor'].map((slot) => `${slot}${size}`);
 }
 
-/** Every guard kind alone, and each area's groups as the map would roll them. */
+const AREAS = Object.values(MAPS).flatMap(({ areas }) => areas);
+
+/**
+ * Every guard kind alone, and each area's groups as the map would roll them, with the level at which a
+ * runner first meets them.
+ */
 function situations() {
-  const alone = Object.values(GUARDS).map(({ id, name }) => ({ name, roll: () => [id] }));
-  const groups = Object.values(MAPS).flatMap(({ areas }) => areas).map(({ place, guards }) => {
+  const alone = Object.values(GUARDS).map(({ id, name }) => (
+    { name, level: Math.min(...AREAS.filter(({ guards }) => id in guards[4]).map(({ level }) => level)), roll: () => [id] }
+  ));
+  const groups = AREAS.map(({ place, level, guards }) => {
     const [, , min, max, weights] = guards;
-    return { name: `group in ${place}`, roll: (src) => Array.from({ length: int(src, min, max) }, () => weighted(src, weights)) };
+    return { name: `group in ${place}`, level, roll: (src) => Array.from({ length: int(src, min, max) }, () => weighted(src, weights)) };
   });
   return [...alone, ...groups];
 }
 
 const hpOf = (body) => Object.values(body.parts).reduce((total, { hp }) => total + hp, 0);
 
-/** Fights one group with one gun and full health. Returns what it cost. */
+/** Treats every bleed after a fight, one at a time, while the others go on bleeding. */
+function stopBleeding(body, stats) {
+  for (;;) {
+    const treatment = nextTreatment(body, { tourniquet: 1, bandage: 1 });
+    if (!treatment) return;
+    for (let t = 0; t < treatment.time * stats.treat && !deathCause(body); t += B.tick) tickBody(body, B.tick, stats);
+    if (deathCause(body)) return;
+    applyTreatment(body, treatment.med, treatment.part);
+  }
+}
+
+/** Fights one group with one gun and full health, then stops the bleeding. Returns what it cost. */
 function fightCost(src, gunId, stats, kinds) {
   const { ammo, slot } = GUNS[gunId];
   const gun = makeGun(src, src, gunId, 0);
@@ -55,7 +73,8 @@ function fightCost(src, gunId, stats, kinds) {
     if (deathCause(body)) fight.over = 'lost';
   }
   const used = before - countRounds(rig, [gun])[ammo];
-  const lost = fight.over === 'lost' ? COST.loss : 0;
+  if (fight.over !== 'lost') stopBleeding(body, stats);
+  const lost = deathCause(body) ? COST.loss : 0;
   return { cost: (hp - hpOf(body)) * COST.hp + used * roundCost(ammo) + lost, lost: lost > 0, seconds: fight.t };
 }
 
@@ -79,16 +98,16 @@ function measure(gunId, gear, roll, fights, seed) {
 }
 
 /**
- * The cheapest Common gun of each slot, for each shop level and situation, wearing that level's
- * helmet and armor. `clear` is false when the lead over the next gun is within the noise, or when
+ * The cheapest Common gun of each slot, for each shop level and each situation met by then, wearing
+ * that level's helmet and armor. `clear` is false when the lead over the next gun is within the noise, or when
  * there is no other gun to choose.
  */
 export function compareGuns(fights, seed) {
   const levels = [...new Set(Object.values(GUNS).map(({ level }) => level))].sort((a, b) => a - b);
   const known = {}; // a gun's results do not depend on the level, only on the gear it brings
   const rows = [];
-  for (const [index, { name, roll }] of situations().entries()) {
-    for (const level of levels) {
+  for (const [index, { name, level: opens, roll }] of situations().entries()) {
+    for (const level of levels.filter((each) => each >= opens)) {
       const gear = gearAt(level);
       for (const slot of ['primary', 'sidearm']) {
         const ranked = Object.values(GUNS).filter((gun) => gun.slot === slot && gun.level <= level).map(({ id }) => {

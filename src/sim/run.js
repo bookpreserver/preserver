@@ -317,15 +317,15 @@ function updateSkipped(state) {
   });
 }
 
-/** The easiest area with something to open, or null. */
+/** The hardest area with something to open that is not being skipped, or null. */
 function chooseArea(state) {
   const { run } = state;
   const areas = areasOf(run);
   updateSkipped(state);
-  const [easiest] = areas.map((_, index) => index)
+  const [hardest] = areas.map((_, index) => index)
     .filter((index) => !run.skipped[index] && closedIn(run, index).length)
-    .sort((a, b) => areas[a].level - areas[b].level);
-  return easiest ?? null;
+    .sort((a, b) => areas[b].level - areas[a].level);
+  return hardest ?? null;
 }
 
 /** The nearest closed container in the current area, or in the next one once it is finished. */

@@ -34,14 +34,29 @@ test('a run takes 4 to 10 minutes', () => {
   for (const r of [kit, mid]) assert.ok(r.minutes >= 4 && r.minutes <= 10, `${r.minutes}`);
 });
 
+const pace = careers(200, 1);
+
 test('careers reach levels 2, 4 and 12 on time', () => {
-  const pace = careers(200, 1);
   assert.ok(pace.level2Runs <= 2, `level 2 after ${pace.level2Runs} runs`);
   assert.ok(pace.level4Minutes >= 20 && pace.level4Minutes <= 40, `level 4 at ${pace.level4Minutes} minutes`);
   assert.ok(pace.level12Hours >= 4 && pace.level12Hours <= 6, `level 12 at ${pace.level12Hours} hours`);
 });
 
-test('every gun is the cheapest choice somewhere', () => {
+test('levels open the map: the Depot by levels 7 to 10 and the Ministry by 13 to 16', () => {
+  const opened = (levels, area) => pace.bands.find((band) => band.levels === levels).areas[area];
+  assert.ok(opened('7-10', 'depot') >= .25, `Depot in ${opened('7-10', 'depot')} of runs`);
+  assert.ok(opened('13-16', 'culture') >= .25, `Ministry in ${opened('13-16', 'culture')} of runs`);
+});
+
+test('career runs take 4 to 10 minutes at every level', () => {
+  for (const { levels, minutes } of pace.bands) assert.ok(minutes >= 4 && minutes <= 10, `${minutes} at levels ${levels}`);
+});
+
+test('gunfire is the largest cause of death with the free kit and with level 1 gear', () => {
+  for (const { deaths } of [kit, mid]) assert.equal(Object.keys(deaths)[0], 'shot', JSON.stringify(deaths));
+});
+
+test('every gun is the cheapest choice somewhere its level can go', () => {
   const wins = winsByGun(compareGuns(3000, 1));
   assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].length), []);
 });

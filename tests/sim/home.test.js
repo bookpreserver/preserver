@@ -601,7 +601,7 @@ test('selling: loot at full value, supplies at half, and a gun gives back its ma
   sell('lrifle', 5);
   assert.deepEqual(state.items, { m_light_x: 1, r_light: 40, r_shell: 4, cell: 1 });
   assert.deepEqual(state.cells, [450]);
-  assert.equal(state.cash, 94 + 90 + 70 + 260 * 2);
+  assert.equal(state.cash, 94 + 90 + 70 + 210 * 2);
 
   const worn = wear(state, 'smg');
   assertRefused(state, (s) => sellEquipment(s, worn.uid), 'Take it off first.');
@@ -904,7 +904,7 @@ test('run again saves painkillers while it waits for a hurt head', () => {
 });
 
 test('go starts a runner who would turn straight back, but says so', () => {
-  const note = "You're badly hurt and will head straight home.";
+  const note = "You're badly hurt and may head straight home.";
   const hurt = headHurt(0.2);
   const result = go(hurt, 'blocks');
   assert.deepEqual([result.ok, result.note], [true, note]);

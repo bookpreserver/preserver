@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
+import { GUARDS } from '../../src/data/guards.js';
 import { ITEMS } from '../../src/data/items.js';
 import { GEAR } from '../../src/data/gear.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
@@ -13,6 +14,7 @@ import { kitSupplies, newState } from '../../src/state/state.js';
 const { exit, areas } = MAPS.blocks;
 const RIG_TYPES = ['ammo', 'mag', 'med'];
 const LEVEL_12 = 30000;
+const AREAS_IN_ORDER = [0, 1, 2, 3]; // easiest first, as the map lists them
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const ofType = (events, type) => events.filter((event) => event.type === type);
@@ -138,7 +140,33 @@ test('saving and reloading every 50 ticks gives the same result as never saving'
 
 // --- Where to go ---
 
-test('areas are visited easiest first; locked and dangerous ones are skipped and labelled', () => {
+test('areas are visited hardest first, and locked ones not at all', () => {
+  const containers = AREAS_IN_ORDER.map((area) => ({ area, x: 25 + area, y: 20 }));
+  const visited = (xp) => {
+    const state = crafted({ containers, change: (s) => { s.xp = xp; } });
+    return ofType(play(state, (events) => ofType(events, 'leaving').length), 'opened').map(({ container }) => container - 1);
+  };
+  assert.deepEqual(visited(LEVEL_12), [3, 2, 1, 0]);
+  assert.deepEqual(visited(1000), [2, 1, 0]);
+  assert.deepEqual(visited(0), [0]);
+});
+
+test('a worn-down runner drops to an easier area', () => {
+  const firstOpened = (health) => {
+    const state = crafted({
+      change: (s) => { Object.assign(s, { xp: 100 }); s.orders.leaveAt = 0; },
+      containers: [{ area: 0, x: 25, y: 20 }, { area: 1, x: 90, y: 20 }],
+      groups: [{ id: 9, area: 1, x: 140, y: 80, guards: [{ kind: 'contractor', hp: GUARDS.contractor.hp }], done: false }],
+    });
+    state.run.rig.stacks = [];
+    for (const part of ['head', 'chest']) state.body.parts[part].hp *= health;
+    return ofType(play(state, (events) => ofType(events, 'opened').length), 'opened')[0].container;
+  };
+  assert.equal(firstOpened(1), 2);
+  assert.equal(firstOpened(0.1), 1);
+});
+
+test('locked and dangerous areas are skipped and labelled', () => {
   for (const seed of seeds(20)) {
     const state = kitRun(seed, (s) => { s.xp = 1000; }); // level 4: the Depot is open but too much for a pistol
     const areaOf = Object.fromEntries(state.run.containers.map(({ id, area }) => [id, area]));
@@ -150,8 +178,7 @@ test('areas are visited easiest first; locked and dangerous ones are skipped and
       if (typeof run.target === 'number') assert.equal(run.skipped[areaOf[run.target]], undefined);
       labels.add(run.skipped[2]).add(run.skipped[3]);
     });
-    assert.equal(visits[0], 0);
-    assert.ok(!visits.includes(3));
+    assert.ok(visits.length && !visits.includes(3));
     assert.ok(labels.has('danger') && labels.has('level'));
   }
 });
@@ -164,7 +191,7 @@ test('an area is finished, nearest container first, before the next one', () => 
     ],
   });
   const opened = ofType(play(state), 'opened').map(({ container }) => container);
-  assert.deepEqual(opened, [3, 2, 4, 1, 5]);
+  assert.deepEqual(opened, [1, 5, 2, 3, 4]);
 });
 
 test('danger is the average over living groups and is rechecked when an area is chosen', () => {
@@ -440,7 +467,7 @@ test('XP counts at once and survives death', () => {
     }
   }
   const kills = state.run.groups.flatMap(({ guards }) => guards).filter(({ hp }) => hp <= 0);
-  for (const { kind } of kills) expected += { drone: 10, contractor: 15, hound: 25 }[kind] ?? 30;
+  for (const { kind } of kills) expected += { drone: 10, contractor: 15, enforcer: 15, hound: 25, medic: 25 }[kind] ?? 30;
   assert.equal(state.xp, expected);
   assert.equal(state.run.tally.xp, expected - LEVEL_12);
   assert.deepEqual(Object.keys(state.seen).sort(), [...seen].sort());

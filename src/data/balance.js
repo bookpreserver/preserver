@@ -104,7 +104,7 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    scale: 1.35, // set so that groups measuring 1 to 1.2 beat the runner about 4 times in 10
+    scale: 3.2, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
@@ -114,7 +114,7 @@ export default {
   run: {
     walk: 3.2, // units per second
     notice: 9, // how close a guard group notices the runner
-    search: 24, // before the container's multiplier
+    search: 27, // before the container's multiplier
     refill: 2, // per magazine
     eat: 1, // per item
     exfil: 5,

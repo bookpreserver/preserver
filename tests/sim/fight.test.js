@@ -323,17 +323,17 @@ test('field medic heals the most hurt ally', () => {
   // Fists are too weak to hide a heal, and always go for the medic.
   const riot = GUARDS.riot.hp;
   const enforcer = GUARDS.enforcer.hp;
-  const guards = [guard('riot', riot - 20), guard('enforcer', enforcer - 30), guard('medic', TANK), guard('enforcer', 0)];
+  const guards = [guard('riot', riot - 20), guard('enforcer', enforcer - 35), guard('medic', TANK), guard('enforcer', 0)];
   const { group, ctx } = setUp({ guards });
   const missing = () => [riot - group.guards[0].hp, enforcer - group.guards[1].hp, group.guards[3].hp];
   play(ctx, () => ctx.fight.t > 2.85);
-  assert.deepEqual(missing(), [20, 30, 0]);
+  assert.deepEqual(missing(), [20, 35, 0]);
   play(ctx, () => ctx.fight.t > 3.05);
-  assert.deepEqual(missing(), [20, 16, 0]);
+  assert.deepEqual(missing(), [20, 21, 0]);
   play(ctx, () => ctx.fight.t > 6.05);
-  assert.deepEqual(missing(), [20, 2, 0]); // the enforcer had 86.7% left, the trooper 87.5%
+  assert.deepEqual(missing(), [20, 7, 0]); // the enforcer had 86% left, the trooper 87.5%
   play(ctx, () => ctx.fight.t > 9.05);
-  assert.deepEqual(missing(), [6, 2, 0]);
+  assert.deepEqual(missing(), [6, 7, 0]);
   play(ctx, () => ctx.fight.t > 30);
   assert.deepEqual(missing(), [0, 0, 0]);
 });

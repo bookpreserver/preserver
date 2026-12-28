@@ -11,9 +11,13 @@ import {
 } from '../src/sim/home.js';
 import { levelOf } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
-import { MAP, median, playRun, seedOf, stockFor } from './simulate.js';
+import { AREAS, MAP, mean, median, playRun, seedOf, shares, stockFor } from './simulate.js';
 
 const MAX_MINUTES = 60 * 60; // a career this long has stalled
+
+const LAST_LEVEL = 16;
+// Levels grouped for the report. Careers end on reaching the last level, so no run starts at it.
+const BANDS = [[1, 3], [4, 6], [7, 10], [11, 12], [13, 16]];
 
 const SLOTS = ['primary', 'armor', 'helmet', 'sidearm', 'rig', 'backpack', 'boots', 'tool']; // in order of use
 const MEDS = { bandage: 3, tourniquet: 2, medkit: 2, splint: 1 }; // the first to pack come first
@@ -172,8 +176,8 @@ function setOff(state) {
   if (state.last?.out) {
     setAgain(state, true);
     while (state.again) {
+      rest(B.clock.againEvery); // an open tab tries this often, never at once
       if (tryAgain(state)) return waited;
-      if (state.again) rest(B.clock.againEvery);
     }
     restock(state); // resting used up some of the meds
   }
@@ -184,37 +188,53 @@ function setOff(state) {
 
 /**
  * One career up to a level. Returns the run and the open play time, in minutes, at which each level
- * came.
+ * came, and a log of every run with the level it started at.
  */
 export function playCareer(seed, target) {
   const state = newState(seed, 0);
   const reached = {}; // level: { run, minutes }
   let seconds = 0;
-  let runs = 0;
-  let deaths = 0;
+  const log = [];
   let level = 1;
   while (level < target && seconds < MAX_MINUTES * 60) {
     visitHome(state);
     const waited = setOff(state);
-    const { out, seconds: length } = playRun(state);
-    runs += 1;
-    deaths += out ? 0 : 1;
+    const { out, seconds: length, areas, death } = playRun(state);
+    log.push({ level, out, minutes: length / 60, areas, cause: death?.cause });
     seconds += waited + length;
-    for (const now = levelOf(state.xp).level; level < now;) reached[++level] = { run: runs, minutes: seconds / 60 };
+    for (const now = levelOf(state.xp).level; level < now;) reached[++level] = { run: log.length, minutes: seconds / 60 };
   }
-  return { reached, runs, deaths, minutes: seconds / 60 };
+  return { reached, log };
 }
 
-/** Medians over many careers. A career that stalls counts as never reaching the level. */
-export function careers(count, seed, target = 12) {
-  const all = Array.from({ length: count }, (_, n) => playCareer(seedOf(seed, n), target));
+/** What the runs that started within these levels were like. */
+function bandOf(runs, [from, to]) {
+  const within = runs.filter(({ level }) => level >= from && level <= to);
+  const share = (matches) => mean(within.map((run) => Number(matches(run))));
+  return {
+    levels: `${from}-${to}`,
+    runs: within.length,
+    minutes: mean(within.map(({ minutes }) => minutes)),
+    survival: share(({ out }) => out),
+    areas: Object.fromEntries(AREAS.map(({ id }, index) => [id, share(({ areas }) => areas[index])])),
+    deaths: shares(within.filter(({ out }) => !out).map(({ cause }) => cause)),
+  };
+}
+
+/** Medians over many careers played to level 16. A career that stalls counts as never reaching a level. */
+export function careers(count, seed) {
+  const all = Array.from({ length: count }, (_, n) => playCareer(seedOf(seed, n), LAST_LEVEL));
   const at = (level, key) => median(all.map(({ reached }) => reached[level]?.[key] ?? Infinity));
+  const runs = all.flatMap(({ log }) => log);
   return {
     level2Runs: at(2, 'run'),
     level4Minutes: at(4, 'minutes'),
-    level12Hours: at(target, 'minutes') / 60,
-    runs: median(all.map(({ runs }) => runs)),
-    survival: 1 - all.reduce((sum, { deaths }) => sum + deaths, 0) / all.reduce((sum, { runs }) => sum + runs, 0),
-    stalled: all.filter(({ reached }) => !reached[target]).length,
+    level12Hours: at(12, 'minutes') / 60,
+    lastHours: at(LAST_LEVEL, 'minutes') / 60,
+    runs: median(all.map(({ log }) => log.length)),
+    turnedBack: runs.filter(({ out, areas }) => out && !areas.some(Boolean)).length,
+    survival: mean(runs.map(({ out }) => Number(out))),
+    stalled: all.filter(({ reached }) => !reached[LAST_LEVEL]).length,
+    bands: BANDS.map((band) => bandOf(runs, band)),
   };
 }

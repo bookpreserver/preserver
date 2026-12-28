@@ -3,7 +3,7 @@
 import { GUNS } from '../src/data/guns.js';
 import { careers } from './careers.js';
 import { compareGuns, winsByGun } from './guns.js';
-import { SCENARIOS, simulate } from './simulate.js';
+import { AREAS, SCENARIOS, simulate } from './simulate.js';
 
 const CAREERS = 200;
 const FIGHTS = 3000; // for each gun and situation
@@ -12,6 +12,7 @@ const seed = Number(process.argv[2] ?? 1);
 const runs = Number(process.argv[3] ?? 5000);
 
 const percent = (share) => `${(share * 100).toFixed(1)}%`;
+const names = Object.fromEntries(AREAS.map(({ id, place }) => [id, place]));
 const minutes = (value) => `${value.toFixed(1)} min`;
 const hours = (value) => `${value.toFixed(2)} h`;
 const dollars = (value) => `$${value.toFixed(0)}`;
@@ -29,6 +30,7 @@ const pace = careers(CAREERS, seed);
 const wins = winsByGun(compareGuns(FIGHTS, seed));
 const winners = Object.values(wins).filter((rows) => rows.length).length;
 const guns = Object.keys(GUNS).length;
+const bandAt = (levels) => pace.bands.find((band) => band.levels === levels);
 const gap = mid.survival - midNoMeds.survival;
 
 const target = (name, wanted, measured, met) => [name, wanted, measured, met ? 'pass' : 'MISS'];
@@ -50,6 +52,9 @@ table([
   target('level 2, median career', 'within 2 runs', `${pace.level2Runs} runs`, pace.level2Runs <= 2),
   between('level 4, median career', pace.level4Minutes, 20, 40, minutes),
   between('level 12, median career', pace.level12Hours, 4, 6, hours),
+  ...pace.bands.map((band) => between(`career run length, levels ${band.levels}`, band.minutes, 4, 10, minutes)),
+  target('Depot opened, levels 7-10', 'at least 25%', percent(bandAt('7-10').areas.depot), bandAt('7-10').areas.depot >= 0.25),
+  target('Ministry opened, levels 13-16', 'at least 25%', percent(bandAt('13-16').areas.culture), bandAt('13-16').areas.culture >= 0.25),
   target('guns that are the cheapest somewhere', `all ${guns}`, `${winners}`, winners === guns),
 ]);
 
@@ -70,7 +75,15 @@ for (const [name, r] of Object.entries(results)) {
   ]);
 }
 
-console.log(`Careers: ${pace.runs} runs to level 12, ${percent(pace.survival)} survived, ${pace.stalled} stalled\n`);
+console.log(`Careers to level 16: ${pace.runs} runs in ${hours(pace.lastHours)}, ${percent(pace.survival)} survived, ${pace.stalled} stalled`);
+console.log(`${pace.turnedBack} of all their runs came home without opening anything.`);
+console.log('Below, by the level each run started at. Areas are the share of runs that opened something there.\n');
+table([
+  ['Levels', 'Runs', 'Mean', 'Survival', ...Object.values(names), 'Deaths'],
+  ...pace.bands.map((band) => [
+    band.levels, `${band.runs}`, minutes(band.minutes), percent(band.survival), ...Object.values(band.areas).map(percent), list(band.deaths),
+  ]),
+]);
 
 const lead = ({ ranked: [first, second] }) => second.mean / first.mean;
 table([

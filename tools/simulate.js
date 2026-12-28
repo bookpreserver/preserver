@@ -9,7 +9,7 @@ import { xpToNext } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
 
 export const MAP = 'blocks';
-const AREAS = MAPS[MAP].areas;
+export const AREAS = MAPS[MAP].areas;
 
 const MID_GEAR = ['helmet1', 'armor1', 'rig1', 'backpack1', 'boots1'];
 const MID_AMMO = { m_light: 3, r_light: 60, m_pistol: 1 }; // magazines are packed full
@@ -93,7 +93,7 @@ export function median(values) {
 }
 
 /** How often each key comes up, as shares of the total, most frequent first. */
-function shares(keys) {
+export function shares(keys) {
   const counts = {};
   for (const key of keys) counts[key] = (counts[key] ?? 0) + 1;
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);

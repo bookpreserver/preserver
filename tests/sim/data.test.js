@@ -190,6 +190,20 @@ test('8 guard types, 4 per side', () => {
   assert.deepEqual(bySide('directorate'), words('enforcer riot marksman medic'));
 });
 
+test('Valu cuts through armor; the Directorate, marksmen apart, causes bleeds and fractures instead', () => {
+  const side = (name) => Object.values(GUARDS).filter((g) => g.side === name);
+  const valu = side('valu');
+  const directorate = side('directorate');
+  const bleeds = ({ bleed: [light, heavy] }) => light + heavy;
+  const least = (guards, stat) => Math.min(...guards.map(stat));
+  const most = (guards, stat) => Math.max(...guards.map(stat));
+  const others = directorate.filter((g) => g.id !== 'marksman');
+  assert.ok(least(valu, (g) => g.ap) >= most(others, (g) => g.ap) + 0.1, 'piercing');
+  assert.ok(most(valu, bleeds) <= least(directorate, bleeds) / 2, 'bleeds');
+  assert.ok(most(valu, (g) => g.bleed[1]) <= least(directorate, (g) => g.bleed[1]) / 2, 'heavy bleeds');
+  assert.ok(most(valu, (g) => g.fracture) < least(directorate, (g) => g.fracture), 'fractures');
+});
+
 test('every guard has a full set of stats, and only the field medic heals', () => {
   for (const g of Object.values(GUARDS)) {
     for (const key of ['hp', 'dmg', 'rate', 'acc', 'xp']) assert.ok(g[key] > 0, `${g.id} ${key}`);
@@ -236,6 +250,12 @@ test('loot tables hold no ghost coin, and ValuMart and the Depot stock drinks', 
   const [valu, , depot] = AREAS;
   assert.ok(valu.loot.water > 0 && valu.loot.juice > 0);
   assert.ok(depot.loot.water > 0);
+});
+
+test('the loot of the 1.0 tables can still be found, and ValuMart has some Uncommon loot', () => {
+  const found = new Set(AREAS.flatMap((area) => Object.keys(area.loot)));
+  for (const id of words('fuel wire oats spud cseed tseed sardines rice coffee choc')) assert.ok(found.has(id), id);
+  assert.ok(Object.keys(AREAS[0].loot).some((id) => ITEMS[id].rarity === 1));
 });
 
 test('areas open at levels 1, 2, 4, 12 and belong to valu, valu, directorate, directorate', () => {

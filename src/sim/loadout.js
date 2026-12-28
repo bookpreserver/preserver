@@ -238,7 +238,7 @@ export function refill(state) {
 
 // --- Setting off ---
 
-const TURNS_BACK = "You're badly hurt and will head straight home.";
+const TURNS_BACK = "You're badly hurt and may head straight home.";
 
 const canFire = (gun) => gun.loaded?.rounds >= GUNS[gun.id].use;
 
