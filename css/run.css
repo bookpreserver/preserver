@@ -10,8 +10,9 @@
 .loot { order: 1; }
 .gun { order: 2; }
 .vitals { order: 3; }
-.haul { order: 4; }
-.run-again { order: 5; }
+/* What is above run again keeps its height during a run, so that it never moves away from a tap. */
+.run-again { order: 4; }
+.haul { order: 5; }
 
 .run h2:focus {
   outline: none;
@@ -66,7 +67,7 @@
 
 .now-box {
   display: grid;
-  min-height: 44px;
+  min-height: 48px; /* with the reason to leave */
   align-content: center;
   padding: 5px 12px;
   background: #0b2026;
@@ -75,6 +76,7 @@
 
 .now {
   font-size: 16.5px;
+  font-stretch: 88%;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -95,7 +97,7 @@
 
 .loot {
   display: grid;
-  min-height: 94px;
+  min-height: 111px; /* for a find with three lines of others */
 }
 
 .loot-none {
@@ -222,7 +224,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 12px;
-  font-size: 13.5px;
+  font-size: 13px;
+  font-stretch: 82%;
   font-weight: 600;
   animation: loot-hero 0.25s 0.7s ease-out backwards;
 }
@@ -293,9 +296,15 @@
 }
 
 .vitals .wounds {
+  min-height: 1.15em;
   font-size: 12.5px;
-  font-stretch: 85%;
+  font-stretch: 72%;
   line-height: 1.15;
+}
+
+.vitals .wounds[hidden] {
+  display: block !important; /* keeps its place */
+  visibility: hidden;
 }
 
 .vitals .meter {
@@ -318,6 +327,7 @@
   grid-template-columns: 58px 1fr auto;
   align-items: center;
   gap: 1px 10px;
+  min-height: 52px;
   padding: 4px 10px 5px;
   background: var(--panel);
   line-height: 1.2;
@@ -346,6 +356,7 @@
   gap: 0 14px;
   color: var(--dim);
   font-size: 13px;
+  font-stretch: 78%;
 }
 
 .gun.low .loaded {

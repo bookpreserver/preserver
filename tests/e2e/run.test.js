@@ -9,6 +9,7 @@ import {
 const LONG = 20000; // ms, for what takes a whole run at high speed
 const GOOD_SEED = 3; // a free kit run that gets out
 const BAD_SEED = 7; // and one that does not
+const TICKS_AHEAD = 6000; // more than a run has left
 
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
@@ -96,6 +97,33 @@ atBothSizes('nothing jumps while a run updates, on any tab', () => ({
     assert.equal(places.length, 1, `${name}: ${places.join(' | ')}`);
   }
   assert.ok(await snapshot(page).then(({ run }) => run), 'the run is still going');
+});
+
+atBothSizes('wounds, finds and the reason to leave do not move the run again button', () => ({
+  // About to be hurt, with guns or gear found and the way out all to come.
+  state: anyRunning((state) => {
+    if (state.run.phase !== 'open') return false;
+    const ahead = play(structuredClone(state), TICKS_AHEAD);
+    return ahead.some(({ type, injuries }) => type === 'hurt' && injuries.length)
+      && ahead.some(({ equipment }) => equipment?.length) && ahead.some(({ type }) => type === 'leaving');
+  }, equipped()),
+  query: '?speed=30',
+}), async (page) => {
+  const seenThere = await page.evaluate(async () => {
+    const node = document.querySelector('.run');
+    const again = node.querySelector('.run-again');
+    const shown = { places: new Set(), wounds: new Set(), why: false, gear: false };
+    while (node.getClientRects().length) {
+      shown.places.add(Math.round(again.getBoundingClientRect().top + scrollY));
+      for (const wound of node.querySelectorAll('.wounds:not([hidden])')) shown.wounds.add(wound.textContent);
+      shown.why ||= !node.querySelector('.why-leaving').hidden;
+      shown.gear ||= Boolean(node.querySelector('.worn-find'));
+      await new Promise(requestAnimationFrame);
+    }
+    return { ...shown, places: [...shown.places], wounds: [...shown.wounds] };
+  });
+  assert.ok(seenThere.wounds.length && seenThere.why && seenThere.gear, JSON.stringify(seenThere));
+  assert.equal(seenThere.places.length, 1, JSON.stringify(seenThere));
 });
 
 atBothSizes('no tap is lost while a run updates', () => ({
