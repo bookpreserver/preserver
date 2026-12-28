@@ -114,7 +114,10 @@ test('an empty gun swaps magazine, then switches gun, then falls back to fists',
     'fists shot', 'fists shot',
   ]);
   assert.ok(seen.slice(0, 4).every(({ sidearm }) => sidearm === 1), 'the sidearm waits while there is a spare');
-  const times = [0.3, 0.54, 2.64, 2.88, 3.23, 3.58, 4.88, 5.23, 5.93];
+  const { arifle, pistol } = GUNS;
+  // Aim, then: a shot's own time, a reload, a second shot's time, 0.35 s to switch, and punches 0.7 s apart.
+  const waits = [0.3, arifle.rate, arifle.reload, arifle.rate, 0.35, pistol.rate, pistol.reload, pistol.rate, 0.7];
+  const times = waits.map((_, i) => waits.slice(0, i + 1).reduce((a, b) => a + b, 0));
   seen.forEach(({ t }, i) => near(t, times[i], 0.011, `action ${i}`));
   assert.deepEqual([ctx.guns.primary.loaded.rounds, ctx.guns.sidearm.loaded.rounds], [0, 0]);
 });
@@ -171,7 +174,7 @@ test('reloading is slowed by gear and hurt arms', () => {
     body, stats: { ...UNTOUCHABLE, reload: 1.2 },
   });
   const events = play(ctx, (seen) => byRunner(seen).length, 0.01);
-  near(byRunner(events)[0].t - ofType(events, 'reload')[0].t, (2.1 * 1.2) / 0.75, 0.011);
+  near(byRunner(events)[0].t - ofType(events, 'reload')[0].t, (GUNS.arifle.reload * 1.2) / 0.75, 0.011);
 });
 
 test('shotgun loads shells one at a time and can fire part-loaded', () => {
@@ -235,7 +238,7 @@ test('beam ramps on one target and resets on a new one', () => {
     onTarget = to === shots[i - 1]?.to ? onTarget + 0.5 : 0;
     if (!hit) return;
     const ramp = 1 + 1.5 * Math.min(1, onTarget / 3);
-    near(dmg, 14 * ramp * (crit ? 2 : 1), 1e-6);
+    near(dmg, GUNS.beam.dmg * ramp * (crit ? 2 : 1), 1e-6);
     checked[to] += 1;
   });
   assert.ok(checked[0] > 5 && checked[1] > 5);
@@ -249,40 +252,44 @@ test('the runner goes back to the primary once it can fire, and its beam starts 
   const events = play(ctx, (seen) => byRunner(seen).some(({ hit }) => hit) && ctx.fight.runner.active === 'primary');
   assert.equal(ofType(events, 'switch').length, 1);
   const shot = byRunner(events).at(-1);
-  near(shot.dmg, 14 * (shot.crit ? 2 : 1));
+  near(shot.dmg, GUNS.beam.dmg * (shot.crit ? 2 : 1));
 });
 
 test('opening, finisher and crowd perks change damage as described', () => {
   const damage = (id, perks, guards) => firstShotDamage(() => (
     { guards: guards ?? [guard('drone', TANK)], [GUNS[id].slot]: gunOf(id, 9, perks) }
   ));
-  near(damage('arifle', []), 11);
-  near(damage('arifle', ['opening']), 22);
-  near(damage('sniper', []), 150);
-  near(damage('sniper', ['opening']), 225);
+  const rifle = GUNS.arifle.dmg;
+  const sniper = GUNS.sniper.dmg;
+  near(damage('arifle', []), rifle);
+  near(damage('arifle', ['opening']), rifle * 2);
+  near(damage('sniper', []), sniper * 2);
+  near(damage('sniper', ['opening']), sniper * 3);
 
-  const drones = (n, hp = 20) => Array.from({ length: n }, () => guard('drone', hp));
-  near(damage('arifle', ['finisher'], drones(1, 6.9)), 11 * 1.4);
-  near(damage('arifle', ['finisher'], drones(1, 7)), 11);
-  near(damage('arifle', ['crowd'], drones(3)), 11 * 1.25);
-  near(damage('arifle', ['crowd'], drones(2)), 11);
-  near(damage('arifle', ['crowd'], [...drones(2), guard('drone', 0)]), 11); // the fallen don't count
-  near(damage('arifle', ['crowd', 'finisher', 'opening'], drones(3, 1)), 11 * 1.25 * 1.4 * 2);
+  const weak = GUARDS.drone.hp * 0.35;
+  const drones = (n, hp = GUARDS.drone.hp) => Array.from({ length: n }, () => guard('drone', hp));
+  near(damage('arifle', ['finisher'], drones(1, weak - 0.1)), rifle * 1.4);
+  near(damage('arifle', ['finisher'], drones(1, weak)), rifle);
+  near(damage('arifle', ['crowd'], drones(3)), rifle * 1.25);
+  near(damage('arifle', ['crowd'], drones(2)), rifle);
+  near(damage('arifle', ['crowd'], [...drones(2), guard('drone', 0)]), rifle); // the fallen don't count
+  near(damage('arifle', ['crowd', 'finisher', 'opening'], drones(3, 1)), rifle * 1.25 * 1.4 * 2);
 });
 
 test('the opening shot is the first trigger pull only', () => {
+  const { dmg: full } = GUNS.burst;
   const { ctx } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('burst', 900, ['opening']) });
   const shots = byRunner(play(ctx, (seen) => byRunner(seen).length === 30));
-  assert.ok(shots.slice(3).every(({ crit, dmg }) => dmg <= (crit ? 24 : 12)));
-  assert.ok(shots.slice(0, 3).filter(({ hit }) => hit).every(({ crit, dmg }) => dmg === (crit ? 48 : 24)));
+  assert.ok(shots.slice(3).every(({ crit, dmg }) => dmg <= full * (crit ? 2 : 1)));
+  assert.ok(shots.slice(0, 3).filter(({ hit }) => hit).every(({ crit, dmg }) => dmg === full * (crit ? 4 : 2)));
   assert.ok(shots.slice(0, 3).some(({ hit }) => hit));
 });
 
 test('armor cuts damage, less what the gun pierces', () => {
   const damage = (id) => firstShotDamage(() => ({ guards: [guard('riot', TANK)], [GUNS[id].slot]: gunOf(id, 9) }));
-  near(damage('pistol'), 8 * 0.55);
-  near(damage('arifle'), 11 * 0.7);
-  near(damage('lpistol'), 12);
+  near(damage('pistol'), armored('riot', GUNS.pistol.dmg));
+  near(damage('arifle'), armored('riot', GUNS.arifle.dmg, GUNS.arifle.ap));
+  near(damage('lpistol'), GUNS.lpistol.dmg); // pierces it all
 });
 
 /** The share of pistol shots that hit, over 20 long fights. */
@@ -314,19 +321,21 @@ test('accuracy adds gear and stays between 15% and 98%', () => {
 
 test('field medic heals the most hurt ally', () => {
   // Fists are too weak to hide a heal, and always go for the medic.
-  const guards = [guard('riot', 60), guard('enforcer', 10), guard('medic', TANK), guard('enforcer', 0)];
+  const riot = GUARDS.riot.hp;
+  const enforcer = GUARDS.enforcer.hp;
+  const guards = [guard('riot', riot - 20), guard('enforcer', enforcer - 30), guard('medic', TANK), guard('enforcer', 0)];
   const { group, ctx } = setUp({ guards });
-  const hp = () => group.guards.map((each) => each.hp);
+  const missing = () => [riot - group.guards[0].hp, enforcer - group.guards[1].hp, group.guards[3].hp];
   play(ctx, () => ctx.fight.t > 2.85);
-  assert.deepEqual(hp().toSpliced(2, 1), [60, 10, 0]);
+  assert.deepEqual(missing(), [20, 30, 0]);
   play(ctx, () => ctx.fight.t > 3.05);
-  assert.deepEqual(hp().toSpliced(2, 1), [60, 24, 0]);
+  assert.deepEqual(missing(), [20, 16, 0]);
   play(ctx, () => ctx.fight.t > 6.05);
-  assert.deepEqual(hp().toSpliced(2, 1), [60, 38, 0]); // the enforcer had 60% left, the trooper 67%
+  assert.deepEqual(missing(), [20, 2, 0]); // the enforcer had 86.7% left, the trooper 87.5%
   play(ctx, () => ctx.fight.t > 9.05);
-  assert.deepEqual(hp().toSpliced(2, 1), [74, 38, 0]);
+  assert.deepEqual(missing(), [6, 2, 0]);
   play(ctx, () => ctx.fight.t > 30);
-  assert.deepEqual(hp().toSpliced(2, 1), [90, 40, 0]);
+  assert.deepEqual(missing(), [0, 0, 0]);
 });
 
 test('a medic alone never heals itself', () => {
@@ -359,7 +368,7 @@ test('guards hurt the runner and can win', () => {
   assert.equal(ctx.fight.over, 'lost');
   assert.ok(ctx.body.parts.head.hp === 0 || ctx.body.parts.chest.hp === 0);
   const hits = events.filter(({ type, to, hit }) => type === 'shot' && to === 'runner' && hit);
-  assert.ok(hits.every(({ dmg }) => dmg === 18));
+  assert.ok(hits.every(({ dmg }) => dmg === GUARDS.marksman.dmg));
   const hurt = ofType(events, 'hurt');
   assert.equal(hurt.length, hits.length);
   assert.ok(hurt.every(({ part, injuries }) => ctx.body.parts[part] && Array.isArray(injuries)));

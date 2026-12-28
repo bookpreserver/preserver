@@ -555,9 +555,9 @@ test('buying takes the cash and puts it in storage; a gun comes loaded', () => {
   const state = newState(1, 0);
   state.cash = 1000;
   assert.ok(buy(state, 'r_light', 60).ok);
-  assert.deepEqual([state.cash, state.items], [880, { r_light: 60 }]);
+  assert.deepEqual([state.cash, state.items], [940, { r_light: 60 }]);
   assert.ok(buy(state, 'smg', 2).ok);
-  assert.equal(state.cash, 580);
+  assert.equal(state.cash, 780);
   assert.deepEqual(state.equipment.map(({ id, rarity, loaded, kit }) => ({ id, rarity, loaded, kit })),
     Array(2).fill({ id: 'smg', rarity: 0, loaded: { size: 18, rounds: 18 }, kit: false }));
 
@@ -565,23 +565,23 @@ test('buying takes the cash and puts it in storage; a gun comes loaded', () => {
   assertRefused(state, (s) => buy(s, 'arifle', 1), 'That opens at level 3.');
   assertRefused(state, (s) => buy(s, 'smg', 1, 2), 'The shop does not sell that.');
   assertRefused(state, (s) => buy(s, 'whisky', 1), 'The shop does not sell that.');
-  assertRefused(state, (s) => buy(s, 'medkit', 13), 'You need $5 more.');
+  assertRefused(state, (s) => buy(s, 'medkit', 40), 'You need $20 more.');
   for (const n of [0, -1, 1.5, NaN, Infinity, '2']) {
     assertRefused(state, (s) => buy(s, 'bandage', n), 'Choose how many to buy.');
   }
   atLevel(state, 4);
   assert.ok(buy(state, 'smg', 1, 1).ok);
   assert.equal(state.equipment.at(-1).rarity, 1);
-  assert.equal(state.cash, 340);
+  assert.equal(state.cash, 652);
 });
 
 test('selling: loot at full value, supplies at half, and a gun gives back its magazine and rounds', () => {
   const state = owner([], { oil: 2, r_light: 5, r_pistol: 3, bandage: 1 });
   sellItem(state, 'oil', 1);
-  assert.equal(state.cash, 50 + 20);
+  assert.equal(state.cash, 50 + 40);
   sellItem(state, 'r_light', 5);
   sellItem(state, 'bandage', 1);
-  assert.equal(state.cash, 70 + 5 + 4);
+  assert.equal(state.cash, 90 + 2 + 2);
   assert.deepEqual(state.items, { oil: 1, r_pistol: 3 });
   assert.equal(itemSellPrice('r_pistol', 3), 1);
   assertRefused(state, (s) => sellItem(s, 'r_pistol', 1), 'That is too few to be worth anything.');
@@ -601,7 +601,7 @@ test('selling: loot at full value, supplies at half, and a gun gives back its ma
   sell('lrifle', 5);
   assert.deepEqual(state.items, { m_light_x: 1, r_light: 40, r_shell: 4, cell: 1 });
   assert.deepEqual(state.cells, [450]);
-  assert.equal(state.cash, 79 + 210 + 150 + 525 * 2);
+  assert.equal(state.cash, 94 + 90 + 70 + 260 * 2);
 
   const worn = wear(state, 'smg');
   assertRefused(state, (s) => sellEquipment(s, worn.uid), 'Take it off first.');

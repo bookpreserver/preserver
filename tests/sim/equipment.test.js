@@ -59,12 +59,13 @@ test('a gun with no armor piercing never rolls it as a bonus', () => {
 
 test('gunStats applies rarity damage and stat perks without touching the tables', () => {
   const before = structuredClone(GUNS);
-  near(gunStats(item('arifle', { rarity: 1 })).dmg, 11);
-  near(gunStats(item('arifle', { rarity: 2 })).dmg, 11 * 1.08);
-  near(gunStats(item('arifle', { rarity: 3 })).dmg, 11 * 1.16);
+  const { dmg, reload, ap } = GUNS.arifle;
+  near(gunStats(item('arifle', { rarity: 1 })).dmg, dmg);
+  near(gunStats(item('arifle', { rarity: 2 })).dmg, dmg * 1.08);
+  near(gunStats(item('arifle', { rarity: 3 })).dmg, dmg * 1.16);
   const s = gunStats(item('arifle', { perks: ['fast', 'ap'] }));
-  near(s.reload, 2.1 * 0.75);
-  near(s.ap, 0.35);
+  near(s.reload, reload * 0.75);
+  near(s.ap, ap + 0.2);
   assert.deepEqual([...s.perks], ['fast', 'ap']);
   assert.deepEqual(GUNS, before);
 });
@@ -186,11 +187,11 @@ test('gear bonuses move the helpful way, and slots gain at least 1', () => {
   const stats = (slot, id, bonus) => runnerStats({ [slot]: item(id, { rarity: 1, bonus }) });
   assert.equal(stats('rig', 'rig1', 'rigSlots').rigSlots, 9);
   assert.equal(stats('backpack', 'backpack3', 'packSlots').packSlots, 21);
-  near(stats('armor', 'armor3', 'walk').walk, 0.75 * 1.08);
+  near(stats('armor', 'armor3', 'walk').walk, GEAR.armor3.walk * 1.08);
   near(stats('rig', 'rig3', 'reload').reload, 1.2 * 0.92);
   near(stats('helmet', 'helmet3', 'searchAll').search.safe, 1.15 * 0.92);
   near(stats('helmet', 'helmet2', 'acc').acc, 0.03 * 1.08);
-  near(stats('tool', 'tool3', 'search').search.safe, 0.45 * 0.92);
+  near(stats('tool', 'tool3', 'search').search.safe, GEAR.tool3.search.safe * 0.92);
   near(stats('boots', 'boots2', 'fractureLeg').fractureLeg, 0.5 * 0.92);
 });
 
@@ -217,14 +218,15 @@ test('large backpack gives 20 slots and slows walking', () => {
 
 test('heavy boots cancel the walk penalty of level 3 armor and a large backpack', () => {
   const heavy = { ...none, armor: item('armor3'), backpack: item('backpack3') };
-  near(runnerStats(heavy).walk, 0.75 * 0.88);
+  near(runnerStats(heavy).walk, GEAR.armor3.walk * 0.88);
   assert.equal(runnerStats({ ...heavy, boots: item('boots3') }).walk, 1);
 });
 
 test('rarity raises gear block', () => {
-  near(runnerStats({ armor: item('armor1', { rarity: 1 }) }).block.chest, 0.20);
-  near(runnerStats({ armor: item('armor1', { rarity: 2 }) }).block.chest, 0.20 * 1.08);
-  near(runnerStats({ helmet: item('helmet1', { rarity: 3 }) }).block.head, 0.20 * 1.16);
+  const { armor1: { block: { chest } }, helmet1: { block: { head } } } = GEAR;
+  near(runnerStats({ armor: item('armor1', { rarity: 1 }) }).block.chest, chest);
+  near(runnerStats({ armor: item('armor1', { rarity: 2 }) }).block.chest, chest * 1.08);
+  near(runnerStats({ helmet: item('helmet1', { rarity: 3 }) }).block.head, head * 1.16);
 });
 
 test('gear perks change their stat', () => {
@@ -244,10 +246,11 @@ test('gear perks change their stat', () => {
 
 test("light halves that item's penalty only", () => {
   const light = (slot, id) => runnerStats({ [slot]: item(id, { perks: ['light'] }) });
-  near(light('armor', 'armor3').walk, 0.875);
+  const armor = (1 + GEAR.armor3.walk) / 2;
+  near(light('armor', 'armor3').walk, armor);
   near(light('rig', 'rig3').reload, 1.1);
   near(light('helmet', 'helmet3').search.crate, 1.075);
-  near(runnerStats({ armor: item('armor3', { perks: ['light'] }), backpack: item('backpack3') }).walk, 0.875 * 0.88);
+  near(runnerStats({ armor: item('armor3', { perks: ['light'] }), backpack: item('backpack3') }).walk, armor * 0.88);
 });
 
 test('label', () => {
@@ -256,7 +259,7 @@ test('label', () => {
 });
 
 test('sellPrice is half the rarity price, and nothing for kit', () => {
-  assert.deepEqual([0, 1, 2, 3].map(rarity => sellPrice(item('smg', { rarity }))), [75, 120, 225, 450]);
-  assert.equal(sellPrice(item('tool1', { rarity: 1 })), 32);
+  assert.deepEqual([0, 1, 2, 3].map(rarity => sellPrice(item('smg', { rarity }))), [40, 64, 120, 240]);
+  assert.equal(sellPrice(item('tool1', { rarity: 1 })), 16);
   assert.equal(sellPrice(item('smg', { rarity: 3, kit: true })), 0);
 });

@@ -77,5 +77,5 @@ test('taking returns how many were actually there', () => {
 
 test('pack value counts every item in every stack', () => {
   assert.equal(packValue(pack(2)), 0);
-  assert.equal(packValue(pack(2, ['scrapm', 10], ['poetry', 2])), 40);
+  assert.equal(packValue(pack(2, ['scrapm', 10], ['poetry', 2])), 60);
 });

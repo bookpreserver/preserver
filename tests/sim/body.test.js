@@ -6,8 +6,10 @@ import {
 import { runnerStats } from '../../src/sim/equipment.js';
 import { weighted } from '../../src/sim/rng.js';
 import B, { PARTS } from '../../src/data/balance.js';
+import { GEAR } from '../../src/data/gear.js';
 
 const stats = runnerStats({});
+const [, LIGHT, HEAVY] = B.body.bleedRate; // HP per second
 const plain = { ap: 0, bleed: [0, 0], fracture: 0 };
 const MEDS = { tourniquet: 9, bandage: 9, medkit: 9, surgery: 9, splint: 9, painkiller: 9 };
 
@@ -82,15 +84,16 @@ test('spread damage can kill, and a bleed on a zeroed part spreads too', () => {
   body.parts.armL.bleed = 2;
   tickBody(body, 10, stats);
   assert.equal(body.parts.head.zero, true);
-  close(body.parts.chest.hp, 85 - 14 / 6);
+  close(body.parts.chest.hp, 85 - (10 * HEAVY) / 6);
   assert.deepEqual(deathCause(body), { part: 'head', cause: 'bleed' });
 });
 
 test('armor only reduces hits to covered parts', () => {
   const worn = runnerStats({ armor: { id: 'armor1', rarity: 0, perks: [], bonus: null } });
-  assert.equal(shoot(newBody(), 'chest', 20, {}, worn).dealt, 16);
+  const { chest } = GEAR.armor1.block;
+  close(shoot(newBody(), 'chest', 20, {}, worn).dealt, 20 * (1 - chest));
   assert.equal(shoot(newBody(), 'stomach', 20, {}, worn).dealt, 20);
-  close(shoot(newBody(), 'chest', 20, { ap: 0.1 }, worn).dealt, 18);
+  close(shoot(newBody(), 'chest', 20, { ap: 0.1 }, worn).dealt, 20 * (1 - chest + 0.1));
   assert.equal(shoot(newBody(), 'chest', 20, { ap: 0.9 }, worn).dealt, 20);
 });
 
@@ -120,8 +123,8 @@ test('bleeds drain HP at the light and heavy rates', () => {
   body.parts.chest.bleed = 1;
   body.parts.stomach.bleed = 2;
   tickBody(body, 10, stats);
-  close(body.parts.chest.hp, 81.5);
-  close(body.parts.stomach.hp, 56);
+  close(body.parts.chest.hp, 85 - 10 * LIGHT);
+  close(body.parts.stomach.hp, 70 - 10 * HEAVY);
 });
 
 test('treatment order', () => {

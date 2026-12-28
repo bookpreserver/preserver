@@ -47,7 +47,7 @@ export default {
   body: {
     hp: PART_HP,
     hitShare: { head: 8, chest: 35, stomach: 15, armL: 10, armR: 10, legL: 11, legR: 11 },
-    bleedRate: [0, 0.35, 1.4], // HP per second: none, light, heavy
+    bleedRate: [0, 1, 2.5], // HP per second: none, light, heavy
     meter: 100, // full food and water
     drain: { food: 5, water: 8 }, // per minute
     stomachDrain: 3, // drain multiplier with a zeroed stomach
@@ -78,13 +78,13 @@ export default {
     groups: { edge: 6, gap: 12, tries: 100 },
   },
   loot: {
-    empty: 0.08, // chance a one-item container has nothing
-    extra: 0.25, // chance of one more item
+    empty: 0.2, // chance a one-item container has nothing
+    extra: 0.15, // chance of one more item
     luckPerRarity: 1.5, // weight x (1 + luck x rarity x this)
     // Chances per container type of each kind of supply, on top of its loot.
     supplies: {
-      locker: { ammo: 0.35, mag: 0.10, med: 0.12 },
-      crate: { ammo: 0.20, mag: 0.05, med: 0.10 },
+      locker: { ammo: 0.3, mag: 0.10, med: 0.12 },
+      crate: { ammo: 0.12, mag: 0.05, med: 0.10 },
       shelf: { med: 0.04 },
     },
     matchGun: 0.5, // share of ammo and magazine rolls that fit a carried gun
@@ -93,7 +93,7 @@ export default {
       valu: { pistol: 3, cell: 1 },
       directorate: { light: 3, heavy: 1, shell: 2 },
     },
-    rounds: { pistol: [8, 24], light: [8, 24], heavy: [3, 8], shell: [3, 8] }, // loose stacks
+    rounds: { pistol: [4, 12], light: [6, 16], heavy: [3, 8], shell: [3, 8] }, // loose stacks
     extendedMag: 1 / 8,
     guardMag: 0.1, // chance a guard with pistol, light or heavy ammo also drops a magazine
     minLoad: 0.25, // least share of its size in a found gun, magazine or cell
@@ -104,17 +104,17 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    scale: 22, // set so the free kit can take ValuMart but not the Depot
-    guardDamage: 0.5, // guards die during the fight, so their damage is halved
+    scale: 1.35, // set so that groups measuring 1 to 1.2 beat the runner about 4 times in 10
+    guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
     max: 1000,
   },
   // Times are in seconds, distances in map units.
   run: {
-    walk: 6, // units per second
+    walk: 3.2, // units per second
     notice: 9, // how close a guard group notices the runner
-    search: 10, // before the container's multiplier
+    search: 24, // before the container's multiplier
     refill: 2, // per magazine
     eat: 1, // per item
     exfil: 5,

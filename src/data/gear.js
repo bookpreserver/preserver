@@ -18,29 +18,29 @@ function add(slot, size, name, price, stats) {
 
 const body = (n) => ({ chest: n, stomach: n, armL: n, armR: n, legL: n, legR: n });
 
-add('helmet', 1, 'Level 1 helmet', 90, { block: { head: 0.20 } });
-add('helmet', 2, 'Level 2 helmet', 350, { block: { head: 0.40 }, acc: 0.03 });
-add('helmet', 3, 'Level 3 helmet', 1100, { block: { head: 0.55 }, searchAll: 1.15 });
+add('helmet', 1, 'Level 1 helmet', 40, { block: { head: 0.35 } });
+add('helmet', 2, 'Level 2 helmet', 170, { block: { head: 0.48 }, acc: 0.03 });
+add('helmet', 3, 'Level 3 helmet', 550, { block: { head: 0.6 }, searchAll: 1.15 });
 
-add('armor', 1, 'Level 1 armor', 110, { block: { chest: 0.20 } });
-add('armor', 2, 'Level 2 armor', 420, { block: { chest: 0.32, stomach: 0.32 } });
-add('armor', 3, 'Level 3 armor', 1400, { block: body(0.42), walk: 0.75 });
+add('armor', 1, 'Level 1 armor', 50, { block: { chest: 0.35 } });
+add('armor', 2, 'Level 2 armor', 200, { block: { chest: 0.45, stomach: 0.45 } });
+add('armor', 3, 'Level 3 armor', 700, { block: body(0.55), walk: 0.8 });
 
-add('rig', 1, 'Small rig', 60, { rigSlots: 2 });
-add('rig', 2, 'Medium rig', 260, { rigSlots: 4 });
-add('rig', 3, 'Large rig', 800, { rigSlots: 6, reload: 1.2 });
+add('rig', 1, 'Small rig', 30, { rigSlots: 2 });
+add('rig', 2, 'Medium rig', 130, { rigSlots: 4 });
+add('rig', 3, 'Large rig', 400, { rigSlots: 6, reload: 1.2 });
 
-add('backpack', 1, 'Small backpack', 60, { packSlots: 4 });
-add('backpack', 2, 'Medium backpack', 280, { packSlots: 8 });
-add('backpack', 3, 'Large backpack', 900, { packSlots: 14, walk: 0.88 });
+add('backpack', 1, 'Small backpack', 30, { packSlots: 4 });
+add('backpack', 2, 'Medium backpack', 140, { packSlots: 8 });
+add('backpack', 3, 'Large backpack', 450, { packSlots: 14, walk: 0.88 });
 
-add('boots', 1, 'Light boots', 50, { walk: 1.15 });
-add('boots', 2, 'Standard boots', 220, { fractureLeg: 0.5 });
-add('boots', 3, 'Heavy boots', 700, { walk: 1, noSlow: true });
+add('boots', 1, 'Light boots', 25, { walk: 1.15 });
+add('boots', 2, 'Standard boots', 110, { fractureLeg: 0.5 });
+add('boots', 3, 'Heavy boots', 350, { walk: 1, noSlow: true });
 
-add('tool', 1, 'Pry bar', 40, { search: { crate: 0.65, locker: 0.65 } });
-add('tool', 2, 'Lockpicks', 200, { search: { register: 0.65, cabinet: 0.65 } });
-add('tool', 3, 'Cutter', 650, { search: { safe: 0.45, case: 0.45 } });
+add('tool', 1, 'Pry bar', 20, { search: { crate: 0.5, locker: 0.5 } });
+add('tool', 2, 'Lockpicks', 100, { search: { register: 0.5, cabinet: 0.5 } });
+add('tool', 3, 'Cutter', 320, { search: { safe: 0.4, case: 0.4 } });
 
 // `fits` lists gear slots; `size` limits a perk to that size, and `needsPenalty` to pieces that have a penalty.
 export const GEAR_PERKS = {

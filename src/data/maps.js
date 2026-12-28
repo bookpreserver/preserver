@@ -18,31 +18,33 @@ export const MAPS = {
         stocks: 'drink',
         containers: { shelf: 7, crate: 4, register: 3, locker: 1 },
         loot: {
-          fuel: 4, wire: 4, beans: 40, bread: 40, rice: 14, coffee: 5, choc: 1, ramen: 25, sardines: 18,
-          oats: 20, spam: 5, coin: 3, phone: 4, scrapm: 8, cloth: 8, spud: 5, cseed: 5, water: 25, juice: 12,
+          beans: 70, bread: 70, ramen: 50, phone: 2, scrapm: 14, cloth: 14, water: 35, juice: 5,
         },
-        guards: [3, 4, 1, 1, { contractor: 3, drone: 3 }],
+        guards: [6, 7, 1, 1, { contractor: 5, drone: 6 }],
       },
       {
         id: 'gallery', name: 'Shuttered gallery', place: 'the gallery', side: 'valu', level: 2,
         rect: [84, 7.5, 60, 30],
         containers: { case: 7, crate: 3, cabinet: 1, register: 1 },
         loot: {
-          sketch: 40, poster: 30, oil: 20, bust: 6, glass: 4, photo: 30, woodcut: 18, vase: 12, zine: 15,
-          icon: 4, sculpt: 3, cloth: 6, scrapm: 4,
+          cloth: 25, gparts: 25, kevf: 30, sketch: 8, poster: 6, photo: 6, zine: 4, coin: 3, cassette: 3, oil: 14, woodcut: 12,
+          vase: 10, vinyl: 10, camera: 8, radio: 8, typew: 7, globe: 7, walkie: 7, bust: 8, glass: 7, icon: 7, sculpt: 6,
+          watch: 7, gramo: 6, mbox: 5, film: 5, laptop: 5, gpu: 5, jammer: 4, satphone: 5, tele: 5, ballot: 5, tapestry: 5,
+          master: 4, moonrock: 0.8, sunflower: 0.8, mural: 0.8,
         },
-        guards: [3, 4, 2, 2, { contractor: 3, drone: 3, hound: 2, shieldc: 0.5 }],
+        guards: [5, 6, 2, 2, { contractor: 3, drone: 2.5, hound: 3, shieldc: 0.6 }],
       },
       {
         id: 'depot', name: 'Ration Depot 7', place: 'Depot 7', side: 'directorate', level: 4,
         rect: [6, 54, 54, 27],
         containers: { crate: 8, locker: 3, shelf: 3, safe: 1 },
         loot: {
-          gparts: 2, gel: 1, badge: 2, fuel: 8, wire: 3, beans: 20, rice: 30, coffee: 25, choc: 12, honey: 10,
-          orange: 3, spam: 18, mre: 15, tea: 12, spices: 6, cheese: 6, wine: 4, seeds: 2, saffron: 1, cloth: 8,
-          chems: 5, tseed: 4, cseed: 4, herbs: 1, water: 10,
+          rice: 25, coffee: 15, spam: 14, mre: 14, tea: 10, tomato: 6, water: 10, paper: 4,
+          kevf: 20, gparts: 10, powder: 8, chems: 10, berryr: 6, news: 8, poetry: 8, chem: 7, manual: 6, cookbook: 4, tseed: 4,
+          choc: 9, honey: 8, spices: 7, cheese: 7, wine: 6, history: 7, encyc: 6, samizdat: 6, shakes: 5, origin: 5, gel: 3,
+          herbs: 6, orange: 6, seeds: 6, saffron: 6, firsted: 6, gray: 6, press: 3, whisky: 1, diary: 1, gutenberg: 1,
         },
-        guards: [3, 4, 2, 3, { enforcer: 4, riot: 1.5 }],
+        guards: [5, 6, 3, 3, { enforcer: 3, riot: 1.5 }],
       },
       {
         id: 'culture', name: 'Ministry of Culture vaults', place: 'the Ministry vaults', side: 'directorate', level: 12,
@@ -61,12 +63,12 @@ export const MAPS = {
 // search: time multiplier. bias: loot weight multiplier by item type. items: finds per search.
 // luck: added loot luck. gear: gear chance multiplier. gun: gun chance. cash, coins: [min, max].
 export const CONTAINERS = {
-  shelf: { name: 'Shelf', search: 0.6, bias: { food: 1.6, book: 1.6, seed: 1.3 }, items: 1, gear: 1, gun: 0 },
+  shelf: { name: 'Shelf', search: 0.8, bias: { food: 1.6, book: 1.6, seed: 1.3 }, items: 1, gear: 1, gun: 0 },
   crate: { name: 'Crate', search: 1, bias: { food: 1.5, mat: 2, seed: 1.5 }, items: 1, gear: 1, gun: 0 },
-  register: { name: 'Register', search: 0.8, bias: { relic: 1.5, tech: 1.3 }, items: 1, gear: 1, gun: 0, cash: [6, 24] },
+  register: { name: 'Register', search: 0.8, bias: { relic: 1.5, tech: 1.3 }, items: 1, gear: 1, gun: 0, cash: [90, 200] },
   locker: { name: 'Locker', search: 1.1, bias: { tech: 1.6, mat: 1.6 }, items: 1, gear: 3, gun: 0.06 },
   cabinet: { name: 'File cabinet', search: 1, bias: { book: 2, tech: 1.3 }, items: 1, gear: 1, gun: 0 },
-  case: { name: 'Display case', search: 1.3, bias: { art: 2, relic: 2 }, items: 1, luck: 0.3, gear: 1, gun: 0 },
-  safe: { name: 'Safe', search: 2.2, bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [20, 90], coins: [1, 3] },
+  case: { name: 'Display case', search: 0.9, bias: { art: 2, relic: 2 }, items: 1, luck: 0.3, gear: 1, gun: 0 },
+  safe: { name: 'Safe', search: 1.8, bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [100, 300], coins: [1, 3] },
   cache: { name: 'Hidden cache', search: 1.4, bias: {}, items: 2, luck: 0.5, gear: 2, gun: 0 },
 };

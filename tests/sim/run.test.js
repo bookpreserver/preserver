@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
 import { ITEMS } from '../../src/data/items.js';
+import { GEAR } from '../../src/data/gear.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
 import { beginRun, finishRun, stepRun } from '../../src/sim/run.js';
 import { leavingText } from '../../src/sim/nowText.js';
@@ -215,11 +216,12 @@ test('a group notices within 9 units unless its area is skipped', () => {
 
 test('walking and searching take the time the brief gives', () => {
   const state = crafted({ containers: [{ x: 26.9, y: 20, type: 'safe' }] });
-  // 6.9 units at 6 x 1.15 is 1 second, and a safe is 10 x 2.2 seconds.
+  const walk = 6.9 / (B.run.walk * GEAR.boots1.walk);
+  const search = B.run.search * CONTAINERS.safe.search;
   play(state, () => state.run.phase === 'open');
-  assert.ok(Math.abs(state.run.t - 1) < 0.15, `${state.run.t}`);
+  assert.ok(Math.abs(state.run.t - walk) < 0.15, `${state.run.t}`);
   play(state, (events) => ofType(events, 'opened').length);
-  assert.ok(Math.abs(state.run.t - 23) < 0.15, `${state.run.t}`);
+  assert.ok(Math.abs(state.run.t - walk - search) < 0.15, `${state.run.t}`);
 });
 
 // --- Leaving ---
@@ -286,7 +288,7 @@ test('on the way out it opens containers within 12 units of the path and swaps u
   let swaps = 0;
   for (const seed of seeds(60)) {
     const strong = strongRun(seed);
-    strong.run.pack.slots = 4;
+    strong.run.pack.slots = 8; // fills up in the gallery, where rarer loot starts
     play(strong, () => {
       const before = strong.run.leaving ? copy(strong.run.pack.stacks) : null;
       const dropped = before ? ofType(stepRun(strong), 'dropped') : [];
@@ -598,7 +600,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
-    value: 2 + 20 + 60 + 3 * 60 + 120, xp: 28, kills: 0, seconds: 0, leaving: null, death: null,
+    value: 2 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, death: null,
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');
 });
