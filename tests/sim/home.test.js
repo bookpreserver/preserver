@@ -5,7 +5,7 @@ import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
 import { MAPS } from '../../src/data/maps.js';
-import { total } from '../../src/sim/body.js';
+import { shouldLeave, total } from '../../src/sim/body.js';
 import { makeGear, makeGun, sellPrice } from '../../src/sim/equipment.js';
 import {
   buy, defaultLoadout, equip, go, itemSellPrice, kitOffered, recoverHome, refill, saveLoadout, sellEquipment,
@@ -846,6 +846,78 @@ test('run again needs a success first, and turning it on after a death waits for
   setAgain(off, false);
   assert.equal(tryAgain(off), false);
   assert.equal(off.run, null);
+});
+
+/** Home from a run, fit except for the head, which has this share of its health. */
+function headHurt(share, leaveAt = 35, items = undefined) {
+  const state = returned(items);
+  setLeaveAt(state, leaveAt);
+  state.body.parts.head.hp = state.body.parts.head.max * share;
+  assert.ok(total(state.body) > 0.7);
+  return state;
+}
+
+/** Rests a second at a time until run again starts, and returns how long that took. */
+function restUntilAgain(state) {
+  for (let seconds = 0; seconds < 3600; seconds++) {
+    if (tryAgain(state)) return seconds;
+    assert.deepEqual([state.again, state.againOff, state.run], [true, null, null]);
+    recoverHome(state, 1);
+  }
+  return assert.fail('it waited for ever');
+}
+
+test('run again waits while the runner would turn straight back, then goes once healed', () => {
+  for (const leaveAt of [35, 90]) {
+    const state = headHurt(0.2, leaveAt);
+    assert.ok(restUntilAgain(state) > 0);
+    const { hp, max } = state.body.parts.head;
+    assert.ok(hp / max >= leaveAt / 100 && hp / max < leaveAt / 100 + 0.01, `${hp} of ${max} at ${leaveAt}%`);
+    stepRun(state);
+    assert.equal(state.run.leaving, null);
+  }
+});
+
+test('run again does not wait for a hurt head when "head out when hurt" is off', () => {
+  assert.equal(restUntilAgain(headHurt(0.2, 0)), 0);
+});
+
+test('run again treats what would send the runner home before deciding to wait', () => {
+  assert.equal(restUntilAgain(headHurt(0.2, 35, { r_light: 90, medkit: 1 })), 0);
+
+  const strapped = returned({ r_light: 90, tourniquet: 1 });
+  strapped.body.parts.legL.bleed = 2;
+  assert.equal(restUntilAgain(strapped), 0);
+  assert.equal(strapped.items.tourniquet, undefined);
+
+  const bleeding = returned();
+  bleeding.body.parts.legL.bleed = 2;
+  assert.equal(restUntilAgain(bleeding), 1); // resting stops it
+});
+
+test('run again saves painkillers while it waits for a hurt head', () => {
+  const state = headHurt(0.2, 35, { r_light: 90, painkiller: 1 });
+  Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+  assert.ok(total(state.body) > 0.7);
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.items.painkiller, 1);
+});
+
+test('go starts a runner who would turn straight back, but says so', () => {
+  const note = "You're badly hurt and will head straight home.";
+  const hurt = headHurt(0.2);
+  const result = go(hurt, 'blocks');
+  assert.deepEqual([result.ok, result.note], [true, note]);
+  assert.ok(hurt.run && shouldLeave(hurt.body, 35));
+  while (!hurt.run.leaving) stepRun(hurt);
+  assert.equal(hurt.run.leaving, 'hurt');
+
+  const kit = newState(1, 0);
+  kit.body.parts.chest.hp = 10;
+  assert.equal(go(kit, 'blocks').note, note);
+
+  assert.equal(go(headHurt(0.2, 0), 'blocks').note, undefined);
+  assert.equal(go(headHurt(0.5), 'blocks').note, undefined);
 });
 
 test('run again never puts on gear, and stops with a gun it cannot load', () => {

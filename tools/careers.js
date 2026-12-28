@@ -4,7 +4,7 @@ import B from '../src/data/balance.js';
 import { GEAR } from '../src/data/gear.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
-import { nextTreatment, total } from '../src/sim/body.js';
+import { nextTreatment, shouldLeave, total } from '../src/sim/body.js';
 import { runnerStats } from '../src/sim/equipment.js';
 import {
   buy, equip, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, tryAgain, unequip, use,
@@ -135,12 +135,8 @@ function sellUnfed(state) {
   }
 }
 
-/**
- * Fit to go: as healthy as run again asks for overall, and in the head and chest too. Run again alone
- * would set off with a badly hurt chest and turn back at once.
- */
-const isRested = ({ body }) => total(body) >= B.againHealth
-  && ['head', 'chest'].every((name) => body.parts[name].hp >= B.againHealth * body.parts[name].max);
+/** Fit to go: what run again waits for. */
+const isRested = ({ body, orders }) => total(body) >= B.againHealth && !shouldLeave(body, orders.leaveAt);
 
 /** Uses meds on wounds, and buys them if there is cash over the next trip's to spare a long rest. */
 function heal(state) {

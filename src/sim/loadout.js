@@ -6,6 +6,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { kitEquipment, kitSupplies } from '../state/state.js';
+import { shouldLeave } from './body.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
 import { lower } from './nowText.js';
 import { canLoad, reloadSize, RIG_TYPES } from './rig.js';
@@ -237,6 +238,8 @@ export function refill(state) {
 
 // --- Setting off ---
 
+const TURNS_BACK = "You're badly hurt and will head straight home.";
+
 const canFire = (gun) => gun.loaded?.rounds >= GUNS[gun.id].use;
 
 function whyEmpty(gun, items) {
@@ -294,6 +297,7 @@ export function go(state, mapId, { complete = false } = {}) {
   if (!result.ok) return refuse(result.why);
   Object.assign(state, home);
   beginRun(state, mapId, supplies);
+  if (shouldLeave(state.body, state.orders.leaveAt)) result.note = [result.note, TURNS_BACK].filter(Boolean).join(' ');
   return result;
 }
 
