@@ -21,7 +21,8 @@ export const SCENARIOS = {
   kit: { level: 1 },
   mid: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK },
   midNoMeds: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: MID_AMMO, pack: MID_PACK },
-  midOneMag: { level: 4, gear: ['arifle', ...MID_GEAR], rig: MID_MEDS, pack: MID_PACK },
+  // Only the magazine in each gun, and no spare rounds.
+  midOneMag: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: MID_MEDS, pack: MID_PACK },
 };
 
 const asList = (counts) => Object.entries(counts).map(([id, n]) => ({ id, n }));
