@@ -170,14 +170,16 @@ function chargeInGun(loaded, seconds) {
   if (loaded.rounds === loaded.size) delete loaded.charge;
 }
 
-/** Treats with the meds in storage, most urgent first. */
+/** Treats with the meds in storage, most urgent first. state.healedWith lists those used until the next run. */
 function treatFromStorage(state, { painkillers }) {
   for (;;) {
     const meds = painkillers ? state.items : { ...state.items, painkiller: 0 };
     const treatment = nextTreatment(state.body, meds);
     if (!treatment) return;
-    take(state.items, treatment.med, 1);
-    applyTreatment(state.body, treatment.med, treatment.part);
+    const { med, part } = treatment;
+    take(state.items, med, 1);
+    applyTreatment(state.body, med, part);
+    state.healedWith = [...new Set([...state.healedWith ?? [], med])];
   }
 }
 

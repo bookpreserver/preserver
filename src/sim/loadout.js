@@ -269,6 +269,14 @@ function whyEmpty(gun, items) {
   return lacks(lower(ITEMS[noMag ? `m_${ammo}` : `r_${ammo}`].name));
 }
 
+/** Says which of the things that are short run again used up itself, or null. */
+function usedToHeal({ healedWith = [] }, short) {
+  const names = short.filter(({ id }) => healedWith.includes(id)).map(({ id }) => lower(ITEMS[id].name));
+  if (!names.length) return null;
+  const were = names.length > 1 || names[0].endsWith('s') ? 'were' : 'was';
+  return `The ${names.join(' and ')} ${were} used for healing.`;
+}
+
 /**
  * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or the same with why not.
  * `complete` is for run again: it refuses to leave with anything missing, or to take an own gun that
@@ -296,7 +304,10 @@ function planRun(state, complete) {
   const { supplies, notes } = packSupplies(home, supplyList(), state.loadout ? missing : {});
   const short = [...lackingGear(state), ...asList(missing)];
   if (empty.length === own.length) return { ...refuse(empty[0]), missing: short, home, supplies };
-  if (complete && short.length) return { ...refuse(`Short of ${listText(short)}.`), missing: short, home };
+  if (complete && short.length) {
+    const why = [`Short of ${listText(short)}.`, usedToHeal(state, short)].filter(Boolean).join(' ');
+    return { ...refuse(why), missing: short, home };
+  }
   return { ...success(short, [...empty, ...notes]), home, supplies };
 }
 
@@ -338,6 +349,7 @@ export function go(state, mapId, { complete = false } = {}) {
   const { home, supplies, ok, why, note, warning, missing } = planFor(state, mapId, complete);
   if (!ok) return refuse(why);
   Object.assign(state, home);
+  delete state.healedWith;
   beginRun(state, mapId, supplies);
   const notes = [note, warning, willFindDanger(state) && ALL_DANGER].filter(Boolean);
   return { ok, missing, ...(notes.length && { note: notes.join(' ') }) };

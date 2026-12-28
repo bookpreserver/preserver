@@ -928,6 +928,40 @@ test('run again treats what would send the runner home before deciding to wait',
   assert.equal(restUntilAgain(bleeding), 1); // resting stops it
 });
 
+test('run again says so when it used up the loadout\'s own meds for healing', () => {
+  const packed = (rig, items) => {
+    const state = headHurt(0.2, 35, { r_light: 90, ...items });
+    assert.ok(saveLoadout(state, rig, []).ok);
+    return state;
+  };
+  const one = packed([{ id: 'medkit', n: 1 }], { medkit: 1 });
+  assert.equal(tryAgain(one), false);
+  assert.equal(one.againOff, 'Run again is off. Short of medkit ×1. The medkit was used for healing.');
+
+  // Also when it had to wait after using it.
+  const waited = packed([{ id: 'medkit', n: 1 }, { id: 'bandage', n: 1 }], { medkit: 1 });
+  setHealth(waited, 0.3);
+  assert.equal(tryAgain(waited), false);
+  assert.equal(waited.again, true);
+  setHealth(waited, 1);
+  assert.equal(tryAgain(waited), false);
+  assert.equal(waited.againOff, 'Run again is off. Short of medkit ×1 and bandage ×1. The medkit was used for healing.');
+
+  const two = packed([{ id: 'medkit', n: 1 }, { id: 'painkiller', n: 1 }], { medkit: 1, painkiller: 1 });
+  two.body.parts.legL.broken = true;
+  assert.equal(tryAgain(two), false);
+  assert.equal(two.againOff, 'Run again is off. Short of medkit ×1 and painkillers ×1. The medkit and painkillers were used for healing.');
+
+  // Not when there were enough, when none was used, or for a run before.
+  const enough = packed([{ id: 'medkit', n: 1 }], { medkit: 2 });
+  assert.equal(tryAgain(enough), true);
+  finishRun(enough, 'out');
+  delete enough.items.medkit;
+  Object.assign(enough, { again: true, againOff: null });
+  assert.equal(tryAgain(enough), false);
+  assert.equal(enough.againOff, 'Run again is off. Short of medkit ×1.');
+});
+
 test('run again saves painkillers while it waits for a hurt head', () => {
   const state = headHurt(0.2, 35, { r_light: 90, painkiller: 1 });
   Object.assign(state.body.parts.legL, { hp: 0, zero: true });
