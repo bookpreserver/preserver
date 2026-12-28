@@ -12,7 +12,8 @@ function add(id, name, type, rarity, value, icon, text, extra = {}) {
   ITEMS[id] = { id, name, type, rarity, value, icon, text, stack, ...extra };
 }
 
-// Loot and food: id, name, type, rarity, value, icon, text.
+// Loot and food: id, name, type, rarity, value, icon, text. For a later step, and not to be found yet:
+// drive, charter, comic, atlas, potato, carrot, strawb, spring, wcore and ckey.
 [
   ['beans','Canned beans','food',0,2,'can','Dented, label scraped off. Still sealed, which is what counts.'],
   ['bread','Stale bread','food',0,1,'bread','Hard enough to knock on. Soak it and it feeds two.'],

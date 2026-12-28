@@ -71,5 +71,6 @@ export const CONTAINERS = {
   cabinet: { name: 'File cabinet', search: 1, bias: { book: 2, tech: 1.3 }, items: 1, gear: 1, gun: 0 },
   case: { name: 'Display case', search: 0.9, bias: { art: 2, relic: 2 }, items: 1, luck: 0.3, gear: 1, gun: 0 },
   safe: { name: 'Safe', search: 1.8, bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [200, 500], coins: [1, 3] },
+  // For a later step: no area has one yet.
   cache: { name: 'Hidden cache', search: 1.4, bias: {}, items: 2, luck: 0.5, gear: 2, gun: 0 },
 };

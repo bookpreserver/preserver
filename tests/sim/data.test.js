@@ -5,6 +5,7 @@ import { GUNS, GUN_PERKS } from '../../src/data/guns.js';
 import { GEAR, GEAR_PERKS } from '../../src/data/gear.js';
 import { GUARDS } from '../../src/data/guards.js';
 import { MAPS, CONTAINERS } from '../../src/data/maps.js';
+import B from '../../src/data/balance.js';
 
 const SLOTS = ['helmet', 'armor', 'rig', 'backpack', 'boots', 'tool'];
 const AREAS = MAPS.blocks.areas;
@@ -256,6 +257,24 @@ test('the loot of the 1.0 tables can still be found, and ValuMart has some Uncom
   const found = new Set(AREAS.flatMap((area) => Object.keys(area.loot)));
   for (const id of words('fuel wire oats spud cseed tseed sardines rice coffee choc')) assert.ok(found.has(id), id);
   assert.ok(Object.keys(AREAS[0].loot).some((id) => ITEMS[id].rarity === 1));
+});
+
+test('only what waits for a later step cannot be found or bought', () => {
+  const { loot, shop, kit } = B;
+  const placed = new Set(AREAS.flatMap((area) => Object.keys(area.containers)));
+  const holds = (kind) => [...placed].some((type) => loot.supplies[type]?.[kind] > 0);
+  const found = new Set([
+    ...AREAS.flatMap((area) => Object.keys(area.loot)),
+    ...AREAS.flatMap((area) => Object.keys(area.guards[4])).map((kind) => GUARDS[kind].drop.id),
+    ...(holds('med') ? Object.keys(loot.meds) : []),
+    ...(holds('ammo') ? Object.values(loot.sideAmmo).flatMap(Object.keys).map((ammo) => (ammo === 'cell' ? 'cell' : `r_${ammo}`)) : []),
+    ...shop.items, ...Object.keys(kit.rig), ...Object.keys(kit.pack),
+  ]);
+  const missing = ids(ITEMS).filter((id) => !found.has(id));
+  assert.deepEqual(missing, words('drive charter comic atlas potato carrot strawb spring wcore ckey'));
+  assert.deepEqual(ids(CONTAINERS).filter((type) => !placed.has(type)), ['cache']);
+  const kinds = new Set(AREAS.flatMap((area) => Object.keys(area.guards[4])));
+  assert.deepEqual(ids(GUARDS).filter((kind) => !kinds.has(kind)), []);
 });
 
 test('areas open at levels 1, 2, 4, 12 and belong to valu, valu, directorate, directorate', () => {
