@@ -1,4 +1,5 @@
 // One fight, tick by tick. The fight is plain JSON, so it can be saved at any moment.
+// Guard HP lives only in the group: ctx is { rng, fight, group, body, guns, rig, stats }.
 // Each actor has the time of its next action, and actions happen in that order.
 
 import B from '../data/balance.js';
@@ -12,11 +13,10 @@ import { deathCause, hit, penalties } from './body.js';
 const { fight: RULES, perk: PERK } = B;
 const FISTS = { ...RULES.fists, ap: 0, crit: 0, pellets: 1, burst: 1, use: 0, perks: new Set() };
 
-/** `guards` is shared with the group, so damage shows up there too. The caller marks the group done. */
+/** The fight's own state. The caller marks the group done when it is over. */
 export function startFight(group) {
   return {
-    group: group.id,
-    guards: group.guards,
+    group: group.id, // so the caller can find the group after a save
     t: 0,
     over: null,
     withdrew: false, // the guards gave up at the time limit
@@ -28,33 +28,28 @@ export function startFight(group) {
   };
 }
 
-/** Shares the guards with their group again after both were loaded from a save. */
-export function resumeFight(fight, group) {
-  fight.guards = group.guards;
-}
-
-function rollTimers(ctx) {
-  return ctx.fight.guards.map(({ kind }) => {
+function rollTimers({ rng, group }) {
+  return group.guards.map(({ kind }) => {
     const { rate, heal } = GUARDS[kind];
-    const shot = RULES.guardFirst + next(ctx.rng) * (rate - RULES.guardFirst);
+    const shot = RULES.guardFirst + next(rng) * (rate - RULES.guardFirst);
     return { shot, heal: heal ? heal.every : null };
   });
 }
 
 /** Passes dt seconds. Returns what happened, for the screen. */
 export function stepFight(ctx, dt) {
-  const { fight } = ctx;
+  const { fight, group } = ctx;
   const events = [];
   if (fight.over) return events;
   fight.timers ??= rollTimers(ctx);
   const end = Math.min(fight.t + dt, RULES.limit);
 
   while (!fight.over) {
-    const action = nextAction(fight);
+    const action = nextAction(fight, group);
     if (action.at > end) break;
     fight.t = action.at;
     if (action.type === 'runner') runnerActs(ctx, events);
-    else if (action.type === 'heal') guardHeals(fight, action.guard);
+    else if (action.type === 'heal') guardHeals(ctx, action.guard);
     else guardShoots(ctx, action.guard, events);
   }
 
@@ -67,7 +62,7 @@ export function stepFight(ctx, dt) {
 }
 
 /** The earliest action due. On a tie the runner goes first, then guards in order. */
-function nextAction({ runner, guards, timers }) {
+function nextAction({ runner, timers }, { guards }) {
   const action = { type: 'runner', at: runner.next, guard: null };
   for (let i = 0; i < guards.length; i++) {
     if (guards[i].hp <= 0) continue;
@@ -83,16 +78,18 @@ function nextAction({ runner, guards, timers }) {
 
 const canFire = (gun) => Boolean(gun) && (gun.loaded?.rounds ?? 0) >= GUNS[gun.id].use;
 
-/** Which gun to use now, and whether it has to be reloaded first. */
-function chooseGun({ guns, rig }) {
-  const slots = ['primary', 'sidearm'];
-  const ready = slots.find((slot) => canFire(guns[slot]));
-  if (ready) return { slot: ready, reload: false };
-  const loadable = slots.find((slot) => guns[slot] && canReload(rig, guns[slot]));
-  return loadable ? { slot: loadable, reload: true } : { slot: 'fists', reload: false };
+/**
+ * Which gun to use now, and whether it has to be reloaded first. The primary comes first when it
+ * can fire. Otherwise the active gun is kept until it can neither fire nor reload.
+ */
+function chooseGun({ guns, rig, fight }) {
+  if (canFire(guns.primary)) return { slot: 'primary', reload: false };
+  const slot = [fight.runner.active, 'primary', 'sidearm']
+    .find((name) => canFire(guns[name]) || (guns[name] && canReload(rig, guns[name])));
+  return slot ? { slot, reload: !canFire(guns[slot]) } : { slot: 'fists', reload: false };
 }
 
-/** Whether a shotgun should take another shell before firing. Loading only starts when no other gun can fire. */
+/** Whether a shotgun that ran dry should take another shell before firing. */
 function wantsShell({ guns, rig, fight }) {
   const gun = guns[fight.runner.active];
   return Boolean(GUNS[gun.id].tube) && gun.loaded.rounds < RULES.minShells && canReload(rig, gun);
@@ -134,10 +131,10 @@ function finishReload({ fight: { runner }, guns, rig }) {
   else swapMag(rig, gun);
 }
 
-const livingGuards = ({ guards }) => guards.flatMap(({ hp }, i) => (hp > 0 ? [i] : []));
+const livingGuards = (guards) => guards.flatMap(({ hp }, i) => (hp > 0 ? [i] : []));
 
 /** Medics first, then marksmen, then the guard with the least HP. */
-function pickTarget({ guards }, living) {
+function pickTarget(guards, living) {
   return living.find((i) => guards[i].kind === 'medic')
     ?? living.find((i) => guards[i].kind === 'marksman')
     ?? living.reduce((a, b) => (guards[b].hp < guards[a].hp ? b : a));
@@ -160,20 +157,20 @@ function pullMultiplier(fight, gun, guardCount) {
 
 /** One pull of the trigger, or one punch. */
 function shoot(ctx, events) {
-  const { fight, guns, body, stats, rng } = ctx;
+  const { fight, group: { guards }, guns, body, stats, rng } = ctx;
   const inst = guns[fight.runner.active];
   const gun = inst ? gunStats(inst) : FISTS;
   const { min, max } = RULES.acc;
   const acc = Math.min(max, Math.max(min, gun.acc + stats.acc + penalties(body, gun.perks.has('steady')).acc));
 
-  const living = livingGuards(fight);
-  const target = pickTarget(fight, living);
+  const living = livingGuards(guards);
+  const target = pickTarget(guards, living);
   aimAt(fight, target);
   const mult = pullMultiplier(fight, gun, living.length);
   fight.opened = true;
 
   // The rest of a burst is held back once its target is down.
-  for (let n = 0; n < gun.burst && fight.guards[target].hp > 0; n++) {
+  for (let n = 0; n < gun.burst && guards[target].hp > 0; n++) {
     if (inst) {
       if (!canFire(inst)) break;
       if (!gun.perks.has('saver') || !chance(rng, PERK.saver)) inst.loaded.rounds -= gun.use;
@@ -182,12 +179,12 @@ function shoot(ctx, events) {
   }
 
   fight.runner.next += gun.rate;
-  if (fight.guards.every(({ hp }) => hp <= 0)) fight.over = 'won';
+  if (guards.every(({ hp }) => hp <= 0)) fight.over = 'won';
 }
 
 /** One round at one guard. All pellets of a shell count as one shot. */
-function shootGuard({ fight, rng }, gun, index, acc, mult, events) {
-  const guard = fight.guards[index];
+function shootGuard({ fight, group, rng }, gun, index, acc, mult, events) {
+  const guard = group.guards[index];
   const { hp: fullHp, arm } = GUARDS[guard.kind];
   const shot = { type: 'shot', from: 'runner', to: index, hit: false, crit: false, dmg: 0 };
   for (let n = 0; n < gun.pellets && guard.hp > 0; n++) {
@@ -211,8 +208,8 @@ function shootGuard({ fight, rng }, gun, index, acc, mult, events) {
 
 // --- The guards ---
 
-function guardShoots({ fight, rng, body, stats }, index, events) {
-  const guard = GUARDS[fight.guards[index].kind];
+function guardShoots({ fight, group, rng, body, stats }, index, events) {
+  const guard = GUARDS[group.guards[index].kind];
   fight.timers[index].shot += guard.rate;
   const shot = { type: 'shot', from: index, to: 'runner', hit: chance(rng, guard.acc), crit: false, dmg: 0 };
   events.push(shot);
@@ -225,9 +222,9 @@ function guardShoots({ fight, rng, body, stats }, index, events) {
 }
 
 /** Heals the other living guard with the smallest share of its HP left. */
-function guardHeals({ guards, timers }, index) {
+function guardHeals({ fight, group: { guards } }, index) {
   const { heal } = GUARDS[guards[index].kind];
-  timers[index].heal += heal.every;
+  fight.timers[index].heal += heal.every;
   const share = ({ kind, hp }) => hp / GUARDS[kind].hp;
   const hurt = guards.filter((guard, i) => i !== index && guard.hp > 0 && share(guard) < 1);
   if (!hurt.length) return;

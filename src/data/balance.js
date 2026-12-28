@@ -40,7 +40,7 @@ export default {
     acc: { min: 0.15, max: 0.98 },
     crit: 2, // damage multiplier
     fists: { dmg: 4, rate: 0.7, acc: 0.8 },
-    minShells: 2, // loaded before firing a shotgun that ran dry, with no other gun ready
+    minShells: 2, // loaded before firing a shotgun that ran dry
     limit: 120, // guards still standing then withdraw
   },
   body: {

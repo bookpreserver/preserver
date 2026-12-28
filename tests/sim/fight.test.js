@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startFight, resumeFight, stepFight } from '../../src/sim/fight.js';
+import { startFight, stepFight } from '../../src/sim/fight.js';
 import { newBody } from '../../src/sim/body.js';
 import { runnerStats } from '../../src/sim/equipment.js';
 import { countRounds } from '../../src/sim/rig.js';
@@ -24,7 +24,7 @@ function setUp({ guards, primary = null, sidearm = null, stacks = [], seed = 1, 
   const group = groupOf(...guards);
   return {
     group,
-    ctx: { rng: { rng: seed }, fight: startFight(group), body, guns: { primary, sidearm }, rig: { slots: 9, stacks }, stats },
+    ctx: { rng: { rng: seed }, fight: startFight(group), group, body, guns: { primary, sidearm }, rig: { slots: 9, stacks }, stats },
   };
 }
 
@@ -98,28 +98,53 @@ test('an empty gun swaps magazine, then switches gun, then falls back to fists',
   const { ctx } = setUp({
     guards: [guard('riot', TANK)],
     primary: gunOf('arifle', 1),
-    sidearm: gunOf('pistol', 0),
+    sidearm: gunOf('pistol', 1),
     stacks: [mags('m_light', 1), mags('m_pistol', 1)],
   });
-  const events = play(ctx, (seen) => byRunner(seen).length === 5, 0.01);
-  const seen = events.filter((event) => ['reload', 'switch'].includes(event.type) || event.from === 'runner');
-  assert.deepEqual(seen.map(({ type }) => type), ['shot', 'reload', 'shot', 'switch', 'reload', 'shot', 'shot', 'shot']);
-  const times = [0.3, 0.54, 2.64, 2.88, 3.23, 4.53, 4.88, 5.58];
-  seen.forEach(({ t }, i) => near(t, times[i], 0.011, `event ${i}`));
-  assert.equal(ctx.fight.runner.active, 'fists');
+  const seen = [];
+  play(ctx, (events) => {
+    for (const type of runnerActions(events).slice(seen.length)) {
+      seen.push({ type, active: ctx.fight.runner.active, t: ctx.fight.t, sidearm: ctx.guns.sidearm.loaded.rounds });
+    }
+    return seen.length === 9;
+  }, 0.01);
+  assert.deepEqual(seen.map(({ type, active }) => `${active} ${type}`), [
+    'primary shot', 'primary reload', 'primary shot',
+    'sidearm switch', 'sidearm shot', 'sidearm reload', 'sidearm shot',
+    'fists shot', 'fists shot',
+  ]);
+  assert.ok(seen.slice(0, 4).every(({ sidearm }) => sidearm === 1), 'the sidearm waits while there is a spare');
+  const times = [0.3, 0.54, 2.64, 2.88, 3.23, 3.58, 4.88, 5.23, 5.93];
+  seen.forEach(({ t }, i) => near(t, times[i], 0.011, `action ${i}`));
   assert.deepEqual([ctx.guns.primary.loaded.rounds, ctx.guns.sidearm.loaded.rounds], [0, 0]);
 });
 
-test('a loaded sidearm is used before reloading, then the primary comes back', () => {
+test('the runner switches to a sidearm that first needs a reload', () => {
   const { ctx } = setUp({
-    guards: [guard('riot', TANK)],
-    primary: gunOf('arifle', 1),
-    sidearm: gunOf('pistol', 2),
-    stacks: [mags('m_light', 1)],
+    guards: [guard('riot', TANK)], primary: gunOf('arifle', 1), sidearm: gunOf('pistol', 0), stacks: [mags('m_pistol', 1)],
   });
-  const events = play(ctx, (seen) => byRunner(seen).length === 4);
-  assert.deepEqual(runnerActions(events), ['shot', 'switch', 'shot', 'shot', 'switch', 'reload', 'shot']);
-  assert.equal(ctx.fight.runner.active, 'primary');
+  const events = play(ctx, (seen) => byRunner(seen).length === 2);
+  assert.deepEqual(runnerActions(events), ['shot', 'switch', 'reload', 'shot']);
+  assert.equal(ctx.fight.runner.active, 'sidearm');
+});
+
+test('the runner keeps a working sidearm even if the primary could be reloaded', () => {
+  const { ctx } = setUp({ guards: [guard('riot', TANK)], primary: gunOf('arifle', 0), sidearm: gunOf('pistol', 99) });
+  play(ctx, (seen) => byRunner(seen).length);
+  ctx.rig.stacks.push(mags('m_light', 30));
+  const events = play(ctx, (seen) => byRunner(seen).length === 5);
+  assert.deepEqual(runnerActions(events), Array(5).fill('shot'));
+  assert.equal(ctx.fight.runner.active, 'sidearm');
+});
+
+test('a shotgun loads its shells before the runner turns to a loaded sidearm', () => {
+  const { ctx } = setUp({
+    guards: [guard('riot', TANK)], primary: gunOf('pump', 0), sidearm: gunOf('pistol', 1), stacks: [shells(3)],
+  });
+  const events = play(ctx, () => ctx.fight.runner.active === 'fists');
+  assert.deepEqual(runnerActions(events), [
+    'reload', 'reload', 'shot', 'shot', 'reload', 'shot', 'switch', 'shot', 'shot',
+  ]);
 });
 
 test('no guns, no magazine or too few rounds for one shot all mean fists', () => {
@@ -216,14 +241,15 @@ test('beam ramps on one target and resets on a new one', () => {
   assert.ok(checked[0] > 5 && checked[1] > 5);
 });
 
-test('the beam ramp starts over after using the other gun', () => {
-  const { ctx } = setUp({
-    guards: [guard('drone', TANK)], primary: gunOf('beam', 1), sidearm: gunOf('pistol', 1), stacks: [mags('cell', 9)],
-  });
-  const shots = byRunner(play(ctx, (seen) => byRunner(seen).length === 3));
-  assert.equal(ctx.fight.runner.active, 'primary');
-  assert.ok(shots[2].hit);
-  near(shots[2].dmg, 14 * (shots[2].crit ? 2 : 1));
+test('the runner goes back to the primary once it can fire, and its beam starts over', () => {
+  const { ctx } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('beam', 1), sidearm: gunOf('pistol', 99) });
+  play(ctx, () => ctx.fight.t > 4);
+  assert.equal(ctx.fight.runner.active, 'sidearm');
+  ctx.guns.primary.loaded.rounds = 9;
+  const events = play(ctx, (seen) => byRunner(seen).some(({ hit }) => hit) && ctx.fight.runner.active === 'primary');
+  assert.equal(ofType(events, 'switch').length, 1);
+  const shot = byRunner(events).at(-1);
+  near(shot.dmg, 14 * (shot.crit ? 2 : 1));
 });
 
 test('opening, finisher and crowd perks change damage as described', () => {
@@ -376,7 +402,7 @@ test('a fight saved and reloaded at any tick ends identically', () => {
     guards: [guard('riot'), guard('medic'), guard('marksman'), guard('enforcer')],
     primary: gunOf('pump', 3, ['saver', 'crowd']),
     sidearm: gunOf('pistol', 6),
-    stacks: [shells(9), mags('m_pistol', 18, 4)],
+    stacks: [shells(3), mags('m_pistol', 18, 4)],
     stats: { ...runnerStats({}), block: { ...UNTOUCHABLE.block, chest: 0.6, head: 0.9 } },
     seed: 11,
   });
@@ -389,10 +415,9 @@ test('a fight saved and reloaded at any tick ends identically', () => {
     const before = fresh();
     const seen = [];
     for (let i = 0; i < tick; i++) seen.push(...stepFight(before.ctx, DT));
-    const after = JSON.parse(JSON.stringify(before));
-    resumeFight(after.ctx.fight, after.group);
-    while (!after.ctx.fight.over) seen.push(...stepFight(after.ctx, DT));
-    assert.deepEqual(after, straight, `saved at tick ${tick}`);
+    const after = JSON.parse(JSON.stringify(before.ctx));
+    while (!after.fight.over) seen.push(...stepFight(after, DT));
+    assert.deepEqual(after, straight.ctx, `saved at tick ${tick}`);
     assert.deepEqual(seen, events.map(({ t, ...event }) => event));
   }
 });
