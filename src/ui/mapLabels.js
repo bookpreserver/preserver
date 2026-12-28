@@ -18,11 +18,14 @@ function wrap(x, text, width) {
   return wraps.get(key);
 }
 
+const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
 /**
- * An area's name and state above its top edge, or inside the part of it that is in view.
+ * An area's name and state above its top edge, or inside the part of it that is in view if that is
+ * off the screen or would cover one of the `taken` boxes.
  * Returns the box it takes as [left, top, right, bottom], or null if there is no room for it.
  */
-export function drawLabel(x, { name, side, rect, isOut, text }, project, width, height) {
+export function drawLabel(x, { name, side, rect, isOut, text }, project, width, height, taken = []) {
   const [left, top] = project([rect[0], rect[1]]);
   const [right, bottom] = project([rect[0] + rect[2], rect[1] + rect[3]]);
   const from = Math.max(left, 6);
@@ -37,10 +40,14 @@ export function drawLabel(x, { name, side, rect, isOut, text }, project, width, 
   x.font = fonts[1];
   const status = wrap(x, text, room - 8);
   const tall = (title.lines.length + status.lines.length) * row + 5;
-  const y = Math.min(bottom - tall, Math.max(top - tall - 2, 4));
+  const wide = Math.max(title.width, status.width) + 10;
+  const y = [top - tall - 2, top + 3]
+    .map((wanted) => Math.min(bottom - tall, Math.max(wanted, 4)))
+    .find((at) => !taken.some((box) => overlap([from, at, from + wide, at + tall], box)));
+  if (y === undefined) return null;
 
   x.fillStyle = 'rgb(7 9 10 / 78%)';
-  x.fillRect(from, y, Math.max(title.width, status.width) + 10, tall);
+  x.fillRect(from, y, wide, tall);
   x.fillStyle = colour(side);
   x.fillRect(from, y, 2.5, tall);
   x.textAlign = 'left';
@@ -57,7 +64,7 @@ export function drawLabel(x, { name, side, rect, isOut, text }, project, width, 
       at += row;
     }
   }
-  return [from, y, from + Math.max(title.width, status.width) + 10, y + tall];
+  return [from, y, from + wide, y + tall];
 }
 
 /** The whole map in the corner, with what the camera shows marked on it. */

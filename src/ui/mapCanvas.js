@@ -13,7 +13,7 @@ import { colour, drawContainer, drawDowned, drawExit, drawGuard, drawRunner } fr
 
 const MAX_RATIO = 2; // more pixels than this cost time and cannot be seen
 const MIN_WHOLE = 4.4; // pixels per map unit under which the whole map is too small to read
-const ACROSS = { follow: 68, fight: 48, wideFight: 92 }; // map units shown across the canvas
+const ACROSS = { follow: 88, fight: 66, wideFight: 115 }; // map units shown across the canvas
 const OVERSCROLL = 9; // map units shown past the edge, which keeps the runner clear of the small map
 const DOWN_FOR = 500; // ms a downed guard takes to fade
 
@@ -266,7 +266,11 @@ export function drawMap(canvas, state, fx) {
 
   x.setTransform(ratio, 0, 0, ratio, 0, 0);
   const steady = (point) => project(point).map((n, i) => n - [sx, sy][i]); // shaking would make names come and go
-  const labels = areas.map((area) => drawLabel(x, area, steady, width, height)).filter(Boolean);
+  const labels = [];
+  for (const area of areas) {
+    const box = drawLabel(x, area, steady, width, height, labels);
+    if (box) labels.push(box);
+  }
 
   x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
   drawTheRunner(x, fx, state, now);

@@ -403,6 +403,38 @@ atBothSizes('names of areas are drawn over guards and containers in a zoomed fig
   assert.ok(order.runner > Math.max(...order.names));
 });
 
+atBothSizes('names of areas never overlap, wherever the runner is', () => ({ state: anyRunning(({ run }) => run.phase === 'walk') }), async (page) => {
+  const { most, clashes } = await page.evaluate(async () => {
+    const { drawMap } = await import('/src/ui/mapCanvas.js');
+    const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
+    const { MAPS } = await import('/src/data/maps.js');
+    const state = JSON.parse(localStorage.getItem('preserver.v2'));
+    const { w, h } = MAPS[state.run.map];
+    const map = document.querySelector('canvas').getBoundingClientRect();
+    const canvas = Object.assign(document.createElement('canvas'), { width: map.width, height: map.height, ratio: 1 });
+    const x = canvas.getContext('2d');
+    const { fillRect } = x;
+    let boxes = [];
+    x.fillRect = (...box) => { if (x.fillStyle === 'rgba(7, 9, 10, 0.78)') boxes.push(box); fillRect.apply(x, box); };
+    const clash = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+    let [count, found] = [0, 0];
+    for (let px = 0; px <= w; px += 4) {
+      for (let py = 0; py <= h; py += 4) {
+        const fx = createFx({ reduced: true, clock: () => state.at });
+        state.run.pos = [px, py];
+        trackRunner(fx, state.at, state.run.pos);
+        boxes = [];
+        drawMap(canvas, state, fx);
+        count = Math.max(count, boxes.length);
+        found += boxes.some((a, i) => boxes.slice(i + 1).some((b) => clash(a, b))) ? 1 : 0;
+      }
+    }
+    return { most: count, clashes: found };
+  });
+  assert.ok(most >= 3, `names are found: ${most}`);
+  assert.equal(clashes, 0);
+});
+
 atBothSizes('reduced motion turns off shake and bursts', () => ({
   state: running(({ run }) => run.phase === 'walk' && run.t > 1), init: watchCanvas,
 }), async (page) => {
