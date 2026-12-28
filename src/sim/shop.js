@@ -49,6 +49,9 @@ export function itemSellPrice(id, n) {
   return Math.floor(value * n * (RIG_TYPES.includes(type) ? B.sell : 1));
 }
 
+/** Whether selling this should take a second tap: guns, gear and the rarer items. */
+export const confirmsSale = (id) => !ITEMS[id] || ITEMS[id].rarity >= B.confirmSale;
+
 export function sellItem(state, id, n) {
   if (!isCount(n)) return refuse('Choose how many to sell.');
   if (!Object.hasOwn(state.items, id) || state.items[id] < n) return refuse('You do not have that many.');

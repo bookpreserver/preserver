@@ -14,7 +14,8 @@ import { beginRun } from './run.js';
 import { add, isCount, loadGun, LOCKED, refuse, stow, take } from './storage.js';
 import { levelOf } from './xp.js';
 
-const PACK_TYPES = ['food', 'drink'];
+/** The item types a loadout can pack in the backpack. */
+export const PACK_TYPES = ['food', 'drink'];
 
 const draftOf = ({ equipped, items, cells }) => structuredClone({ equipped, items, cells });
 const asList = (counts) => Object.entries(counts).map(([id, n]) => ({ id, n }));
@@ -27,6 +28,9 @@ function isKitRun({ equipped, items }) {
 
 // --- Saving ---
 
+/** How many slots a list of { id, n } takes up. */
+export const slotsFor = (list) => list.reduce((sum, { id, n }) => sum + Math.ceil(n / ITEMS[id].stack), 0);
+
 /** The list with repeats merged, or the reason it cannot be packed. */
 function checkList(list, types, slots, wrongType, tooMany) {
   const counts = {};
@@ -37,8 +41,7 @@ function checkList(list, types, slots, wrongType, tooMany) {
     add(counts, id, n);
   }
   const merged = asList(counts);
-  const needed = merged.reduce((sum, { id, n }) => sum + Math.ceil(n / ITEMS[id].stack), 0);
-  return needed > slots ? { why: tooMany } : { list: merged };
+  return slotsFor(merged) > slots ? { why: tooMany } : { list: merged };
 }
 
 /** Saves what is worn, apart from the kit, and what to pack: lists of { id, n }. */
@@ -251,14 +254,15 @@ function whyEmpty(gun, items) {
 }
 
 /**
- * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or why not with what is
- * missing. `complete` is for run again: it refuses to leave with anything missing, or to take an own
- * gun that cannot be loaded on a kit run.
+ * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or the same with why not.
+ * `complete` is for run again: it refuses to leave with anything missing, or to take an own gun that
+ * cannot be loaded on a kit run.
  */
 function planRun(state, complete) {
   const home = draftOf(state);
   const guns = carriedGuns(home);
-  if (!guns.length) return refuse('You have no gun equipped.');
+  const supplyList = () => state.loadout ?? chooseSupplies(home);
+  if (!guns.length) return { ...refuse('You have no gun equipped.'), ...packSupplies(home, supplyList(), {}) };
   const own = guns.filter(({ kit }) => !kit);
   const kitRun = isKitRun(home);
   const missing = loadGuns(home);
@@ -273,9 +277,9 @@ function planRun(state, complete) {
 
   const empty = own.filter((gun) => !canFire(gun)).map((gun) => whyEmpty(gun, home.items));
   // The default is only what there is, so it cannot be short.
-  const { supplies, notes } = packSupplies(home, state.loadout ?? chooseSupplies(home), state.loadout ? missing : {});
+  const { supplies, notes } = packSupplies(home, supplyList(), state.loadout ? missing : {});
   const short = [...lackingGear(state), ...asList(missing)];
-  if (empty.length === own.length) return { ...refuse(empty[0]), missing: short, home };
+  if (empty.length === own.length) return { ...refuse(empty[0]), missing: short, home, supplies };
   if (complete && short.length) return { ...refuse(`Short of ${listText(short)}.`), missing: short, home };
   return { ...success(short, [...empty, ...notes]), home, supplies };
 }
@@ -288,16 +292,28 @@ function whyClosed(state, mapId) {
   return levelOf(state.xp).level < opens ? `${name} opens at level ${opens}.` : null;
 }
 
+/** planRun for this map: refuses a closed one, and warns about a runner who may turn back. */
+function planFor(state, mapId, complete) {
+  if (state.run) return refuse('Already on a run.');
+  const plan = planRun(state, complete);
+  const closed = whyClosed(state, mapId);
+  if (closed) return { ...plan, ...refuse(closed) };
+  if (plan.ok && shouldLeave(state.body, state.orders.leaveAt)) plan.note = [plan.note, TURNS_BACK].filter(Boolean).join(' ');
+  return plan;
+}
+
+/** What go would say now, and the `supplies` it would pack, as { rig, pack } stacks. Changes nothing. */
+export function checkGo(state, mapId) {
+  const { ok, why, note, missing = [], supplies } = planFor(state, mapId, false);
+  return { ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }) };
+}
+
 /** Loads the guns, packs and starts a run. Never puts on gear. For `complete`, see planRun. */
 export function go(state, mapId, { complete = false } = {}) {
-  if (state.run) return refuse('Already on a run.');
-  const closed = whyClosed(state, mapId);
-  if (closed) return refuse(closed);
-  const { home, supplies, ...result } = planRun(state, complete);
+  const { home, supplies, ...result } = planFor(state, mapId, complete);
   if (!result.ok) return refuse(result.why);
   Object.assign(state, home);
   beginRun(state, mapId, supplies);
-  if (shouldLeave(state.body, state.orders.leaveAt)) result.note = [result.note, TURNS_BACK].filter(Boolean).join(' ');
   return result;
 }
 

@@ -7,9 +7,9 @@ export const PARTS = Object.keys(PART_HP);
 
 export default {
   tick: 0.1, // seconds per step of a run
-  // Lists are indexed by rarity: 0 Common, 1 Uncommon, 2 Rare, 3 Epic.
+  // Lists are indexed by rarity. Guns and gear stop at Epic.
   rarity: {
-    names: ['Common', 'Uncommon', 'Rare', 'Epic'],
+    names: ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic'],
     mult: [1, 1, 1.08, 1.16], // gun damage and gear block
     perks: [0, 0, 1, 2],
     price: [1, 1.6, 3, 6],
@@ -17,6 +17,7 @@ export default {
   },
   // Share of the price paid when selling items and equipment. Loot sells for its full value.
   sell: 0.5,
+  confirmSale: 2, // items this rare or rarer ask before they are sold
   // Slots before any gear.
   slots: { pack: 6, rig: 6 },
   perk: {

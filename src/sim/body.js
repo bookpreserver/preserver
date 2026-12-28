@@ -194,8 +194,8 @@ export function nextTreatment(body, meds) {
 const TREATS = {
   tourniquet: (part) => part.bleed === 2,
   bandage: (part) => part.bleed === 1,
-  splint: (part) => part.broken,
   surgery: (part) => part.zero,
+  splint: (part) => part.broken,
 };
 
 /**
@@ -206,6 +206,15 @@ export function treatable(body, med, chosen) {
   if (med === 'medkit') return healable(body).length ? null : undefined;
   if (med === 'painkiller') return inPain(body) ? null : undefined;
   return PARTS.find((name) => (chosen ?? name) === name && TREATS[med](body.parts[name]));
+}
+
+/** Every med that would help now, as { med, part }, most serious injury first. Part is null for the whole body. */
+export function treatments(body) {
+  const forParts = Object.keys(TREATS).flatMap((med) => (
+    PARTS.filter((name) => TREATS[med](body.parts[name])).map((part) => ({ med, part }))
+  ));
+  const forBody = ['medkit', 'painkiller'].filter((med) => treatable(body, med) === null).map((med) => ({ med, part: null }));
+  return [...forParts, ...forBody];
 }
 
 const EFFECTS = {
@@ -277,4 +286,14 @@ export function recover(body, seconds) {
     for (const part of injured) Object.assign(part, { broken: false, zero: false });
     body.mend = 0;
   }
+}
+
+/** Seconds of rest at home until HP is full, and until fractures and zeroed parts are mended. */
+export function restNeeded(body) {
+  const { refill, mend } = RULES.home;
+  const missing = PARTS.map((name) => 1 - body.parts[name].hp / RULES.hp[name]);
+  return {
+    heal: Math.max(0, ...missing) * refill,
+    mend: unmended(body).length ? mend - body.mend : 0,
+  };
 }

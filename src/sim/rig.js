@@ -19,6 +19,9 @@ export function magId(ammo, size) {
 /** Seconds until a cell with this many rounds left is charged. */
 export const chargeTime = (rounds) => B.cellCharge * (1 - rounds / ITEMS.cell.rounds);
 
+/** Seconds until a cell in a gun is charged. `charge` is what it has charged towards its next round. */
+export const cellTimeLeft = ({ rounds, charge = 0 }) => chargeTime(rounds) - charge;
+
 const openStack = (rig, id) => rig.stacks.find((stack) => stack.id === id && stack.n < ITEMS[id].stack);
 
 const emptyStack = (id) => (ITEMS[id].type === 'mag' ? { id, n: 0, rounds: [] } : { id, n: 0 });

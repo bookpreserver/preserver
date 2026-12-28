@@ -1,0 +1,142 @@
+// What guns, gear and items do, in plain words, and how two pieces compare.
+
+import B, { PARTS } from '../data/balance.js';
+import { GEAR_PERKS } from '../data/gear.js';
+import { GUNS, GUN_PERKS } from '../data/guns.js';
+import { ITEMS } from '../data/items.js';
+import { CONTAINERS } from '../data/maps.js';
+import { gearStats, gunStats } from './equipment.js';
+import { learnXp } from './home.js';
+import { lower } from './nowText.js';
+import { reloadSize } from './rig.js';
+
+const round = (n) => (n < 20 ? Math.round(n * 10) / 10 : Math.round(n));
+const percent = (n) => `${Math.round(n * 100)}%`;
+const count = (n, one) => `${round(n)} ${one}${round(n) === 1 ? '' : 's'}`;
+
+function listOf(names) {
+  const [last, ...others] = [...names].reverse();
+  return others.length ? `${others.reverse().join(', ')} and ${last}` : last;
+}
+
+// A stat line is { key, label, text, value }. A higher value is always better, and 0 is no effect.
+const line = (key, label, text, value) => ({ key, label, text, value });
+
+// --- Guns ---
+
+function damageText({ dmg, pellets, burst }) {
+  if (pellets > 1) return `${round(dmg)} × ${pellets} pellets`;
+  return burst > 1 ? `${round(dmg)} × ${burst} shots` : `${round(dmg)} a shot`;
+}
+
+function holdsText(ammo, size, use) {
+  if (ammo === 'shell') return `${size} shells`;
+  if (ammo !== 'cell') return `${size} rounds`;
+  return use > 1 ? `${size} charges, ${use} a shot` : `${size} charges`;
+}
+
+function gunLines(inst) {
+  const stats = gunStats(inst);
+  const { dmg, rate, acc, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
+  const size = reloadSize(inst);
+  return [
+    line('dmg', 'Damage', damageText(stats), dmg * pellets * burst),
+    line('rate', 'Fire rate', `${count(1 / rate, burst > 1 ? 'burst' : 'shot')} a second`, 1 / rate),
+    line('dps', 'Damage a second', String(round((dmg * pellets * burst) / rate)), (dmg * pellets * burst) / rate),
+    line('acc', 'Accuracy', percent(acc), acc),
+    line('ap', 'Armor ignored', percent(ap), ap),
+    line('crit', 'Critical hits', percent(crit), crit),
+    line('reload', 'Reload', `${count(reload, 'second')}${tube ? ' a shell' : ''}`, -reload * (tube ?? 1)),
+    line('holds', 'Holds', holdsText(ammo, size, use), size / use),
+  ];
+}
+
+// --- Gear ---
+
+const PLACES = [['head', 'head'], ['chest', 'chest'], ['stomach', 'stomach'], ['armL', 'arms'], ['legL', 'legs']];
+
+const change = (factor, more, less) => (factor >= 1 ? `${percent(factor - 1)} ${more}` : `${percent(1 - factor)} ${less}`);
+
+function searchLine(search) {
+  const names = Object.keys(search).map((type) => `${lower(CONTAINERS[type].name)}s`);
+  const places = listOf(names);
+  const [time] = Object.values(search);
+  return line(`search ${places}`, places[0].toUpperCase() + places.slice(1), `Opens ${percent(1 - time)} faster`, 1 - time);
+}
+
+function blockLine(block) {
+  const places = PLACES.filter(([part]) => block[part]).map(([, name]) => name);
+  const worth = PARTS.reduce((sum, part) => sum + (block[part] ?? 0) * B.body.hitShare[part], 0);
+  return line('block', `Protects ${listOf(places)}`, `Stops ${percent(Math.max(...Object.values(block)))}`, worth);
+}
+
+const GEAR_LINES = {
+  block: blockLine,
+  acc: (n) => line('acc', 'Accuracy', `+${percent(n)}`, n),
+  walk: (n) => line('walk', 'Walking', change(n, 'faster', 'slower'), n - 1),
+  reload: (n) => line('reload', 'Reloading', change(n, 'slower', 'faster'), 1 - n),
+  searchAll: (n) => line('searchAll', 'Searching', change(n, 'slower', 'faster'), 1 - n),
+  search: searchLine,
+  rigSlots: (n) => line('rigSlots', 'Rig slots', `+${n}`, n),
+  packSlots: (n) => line('packSlots', 'Backpack slots', `+${n}`, n),
+  fractureLeg: (n) => line('fractureLeg', 'Leg fractures', change(n, 'more', 'fewer'), 1 - n),
+  noSlow: () => line('noSlow', 'Heavy gear', 'No slowdown', 1),
+};
+
+function gearLines(inst) {
+  const stats = gearStats(inst);
+  return Object.keys(GEAR_LINES)
+    .filter((key) => key in stats && !(key === 'walk' && stats.walk === 1))
+    .map((key) => GEAR_LINES[key](stats[key]));
+}
+
+export const statLines = (inst) => (GUNS[inst.id] ? gunLines(inst) : gearLines(inst));
+
+const NORMAL = 'Normal'; // what a piece without the stat gives
+
+/** The stat lines of `inst`, each with what `worn` has (`was`) and whether that makes it 'better', 'worse' or null. */
+export function compare(inst, worn) {
+  const after = statLines(inst);
+  const before = statLines(worn);
+  const lost = before.filter(({ key }) => !after.some((other) => other.key === key))
+    .map(({ key, label }) => line(key, label, NORMAL, 0));
+  return [...after, ...lost].map((stat) => {
+    const was = before.find(({ key }) => key === stat.key);
+    const gain = stat.value - (was?.value ?? 0);
+    const same = Math.abs(gain) < 1e-9;
+    return { ...stat, was: was?.text ?? NORMAL, change: same ? null : gain > 0 ? 'better' : 'worse' };
+  });
+}
+
+// --- Perks and quirks ---
+
+const BONUSES = {
+  dmg: 'More damage', rate: 'Fires faster', acc: 'More accurate', ap: 'Ignores more armor', crit: 'More critical hits',
+  reload: 'Reloads faster', block: 'Stops more damage', walk: 'Walks faster', searchAll: 'Searches faster',
+  search: 'Opens faster', rigSlots: 'More rig slots', packSlots: 'More backpack slots', fractureLeg: 'Fewer leg fractures',
+};
+
+const QUIRKS = {
+  opening: { name: 'Opening shot', text: 'First shot of each fight deals double damage' },
+  ramp: { name: 'Ramps up', text: 'Gets stronger the longer it stays on one target' },
+  pierce: { name: 'Piercing beam', text: 'Hits everyone in a line' },
+};
+
+/** What sets this piece apart, as { name, text }: the gun's own quirks, its perks and its bonus. */
+export function traits({ id, perks, bonus }) {
+  const quirks = Object.keys(QUIRKS).filter((key) => GUNS[id]?.[key]).map((key) => QUIRKS[key]);
+  const table = GUNS[id] ? GUN_PERKS : GEAR_PERKS;
+  const extra = bonus ? [{ name: 'Bonus', text: BONUSES[bonus] }] : [];
+  return [...quirks, ...perks.map((perk) => table[perk]), ...extra];
+}
+
+// --- Items ---
+
+/** What using an item does, such as "+20 food", or null if it cannot be used. */
+export function effectOf(id) {
+  const { type, food, water } = ITEMS[id];
+  if (type === 'med') return id === 'medkit' ? `Up to ${B.body.medkit} health` : null;
+  const xp = learnXp(id);
+  if (xp) return `+${xp} XP`;
+  return [water && `+${water} water`, food && `+${food} food`].filter(Boolean).join(', ') || null;
+}

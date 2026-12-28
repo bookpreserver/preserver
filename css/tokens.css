@@ -1,14 +1,27 @@
 /* Colours and type. */
+@font-face {
+  font-family: Archivo;
+  src: url('../assets/fonts/archivo-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
   --bg: #0a0b0b;
-  --text: #e8eaea;
+  --panel: #121516;
+  --raised: #1b1f20;
+  --line: #2f3638;
+  --text: #edf0ef;
+  --dim: #a9b1b2;
 
   /* Interface accents. Never use one to mean a rarity. */
   --lime: #c8ff00;
   --pink: #ff2f7d;
   --cyan: #3fe0ff;
+  --pink-text: #ff6fa5; /* pink, light enough for small text */
 
   /* Rarity, by index: common to mythic. */
   --rarity-0: #9aa0a3;
@@ -18,5 +31,8 @@
   --rarity-4: #ffb02e;
   --rarity-5: #ff3b3b;
 
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font: Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --tabs-height: 60px;
+  --side: 16px;
+  --cut: 14px; /* how much is cut off an angled corner */
 }

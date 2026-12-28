@@ -88,8 +88,8 @@ export function gunStats(inst) {
   return stats;
 }
 
-/** One worn piece's stats with rarity, bonus and the light perk applied. */
-function gearStats(inst) {
+/** One piece of gear's stats with rarity, bonus and the light perk applied. */
+export function gearStats(inst) {
   const stats = { ...GEAR[inst.id] };
   if (stats.block) stats.block = mapValues(stats.block, (n) => n * B.rarity.mult[inst.rarity]);
   if (inst.bonus) stats[inst.bonus] = improve(inst.bonus, stats[inst.bonus], GEAR_BONUS[inst.bonus]);
@@ -135,9 +135,11 @@ export function runnerStats(equipped) {
   return total;
 }
 
+export const rarityName = (rarity) => B.rarity.names[rarity];
+
 /** "<Rarity> <plain name>", such as "Epic Railgun". */
 export function label(inst) {
-  return `${B.rarity.names[inst.rarity]} ${definition(inst.id).name}`;
+  return `${rarityName(inst.rarity)} ${definition(inst.id).name}`;
 }
 
 /** What the shop pays. Free kit is worth nothing. */

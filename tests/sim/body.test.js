@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  newBody, total, hit, tickBody, deathCause, penalties, nextTreatment, applyTreatment, shouldLeave, recover,
+  newBody, total, hit, tickBody, deathCause, penalties, nextTreatment, applyTreatment, shouldLeave, recover, restNeeded,
+  treatments,
 } from '../../src/sim/body.js';
 import { runnerStats } from '../../src/sim/equipment.js';
 import { weighted } from '../../src/sim/rng.js';
@@ -415,4 +416,33 @@ test('treating the last injury at home does not speed up a later one', () => {
   applyTreatment(body, 'splint', 'armL');
   body.parts.legL.broken = true;
   assertLegNeedsFullMend(body);
+});
+
+test('treatments lists every med that would help, part by part', () => {
+  const body = newBody();
+  assert.deepEqual(treatments(body), []);
+  body.parts.legL.broken = true;
+  body.parts.legR.broken = true;
+  Object.assign(body.parts.stomach, { hp: 0, zero: true });
+  body.parts.armL.hp -= 1;
+  assert.deepEqual(treatments(body), [
+    { med: 'surgery', part: 'stomach' },
+    { med: 'splint', part: 'legL' },
+    { med: 'splint', part: 'legR' },
+    { med: 'medkit', part: null },
+    { med: 'painkiller', part: null },
+  ]);
+});
+
+test('restNeeded is how long recover takes to heal and to mend', () => {
+  const body = newBody();
+  assert.deepEqual(restNeeded(body), { heal: 0, mend: 0 });
+  body.parts.chest.hp /= 2;
+  body.parts.legL.broken = true;
+  recover(body, 60);
+  const { heal, mend } = restNeeded(body);
+  assert.ok(Math.abs(heal - (B.body.home.refill / 2 - 60)) < 1e-6);
+  assert.equal(mend, B.body.home.mend - 60);
+  recover(body, Math.max(heal, mend));
+  assert.deepEqual(restNeeded(body), { heal: 0, mend: 0 });
 });

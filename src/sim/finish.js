@@ -113,8 +113,15 @@ function describeDeath(state) {
 /** Whether the runner opened or beat anything. An empty trip earns no extraction reward. */
 const achieved = ({ containers, groups }) => containers.some(({ open }) => open) || groups.some(({ done }) => done);
 
+const TURNED_BACK = {
+  hurt: 'Your runner was too hurt to go on.',
+  ammo: 'Your runner was low on ammo.',
+  supplies: 'Your runner ran out of food or water.',
+};
+
 /** Why run again stops after a run that achieved nothing. */
-function whyEmpty({ skipped, containers }) {
+function whyEmpty({ leaving, skipped, containers }) {
+  if (TURNED_BACK[leaving]) return TURNED_BACK[leaving];
   const skippedAll = containers.every(({ area }) => skipped[area]);
   return skippedAll && Object.values(skipped).includes('danger')
     ? 'Every open area is too dangerous with this gear.'

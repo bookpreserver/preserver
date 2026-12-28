@@ -3,7 +3,7 @@
 
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { chargeTime, magId, reloadSize } from './rig.js';
+import { cellTimeLeft, magId, reloadSize } from './rig.js';
 
 export const LOCKED = 'You cannot change that during a run.';
 export const refuse = (why) => ({ ok: false, why });
@@ -35,8 +35,8 @@ export function unloadGun(home, gun) {
 }
 
 /** A used cell goes on charge, keeping any charging it did in the gun. */
-function storeCell(home, { rounds, size, charge = 0 }) {
-  if (rounds < size) home.cells.push(chargeTime(rounds) - charge);
+function storeCell(home, cell) {
+  if (cell.rounds < cell.size) home.cells.push(cellTimeLeft(cell));
   else add(home.items, 'cell', 1);
 }
 

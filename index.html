@@ -3,13 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0b0b">
+  <meta name="theme-color" content="#000000">
   <title>Preserver</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/runner.css">
   <script type="module" src="src/ui/app.js"></script>
 </head>
 <body>
-  <main id="app"></main>
+  <div id="app">
+    <header id="status">
+      <h1>Preserver</h1>
+      <p class="money"><span class="hidden-text">Cash</span> <b id="cash" data-testid="cash"></b></p>
+      <p class="money coins" title="Ghost coins"><span class="hidden-text">Ghost coins</span> <b id="coins"></b></p>
+      <div class="xp">
+        <b id="level"></b>
+        <span class="bar" aria-hidden="true"><i id="xp-bar"></i></span>
+        <span id="xp"></span>
+      </div>
+    </header>
+    <nav id="tabs" aria-label="Screens"></nav>
+    <main>
+      <div id="warnings" role="status"></div>
+      <section id="runner" aria-label="Runner"></section>
+      <section id="storage" aria-label="Storage" hidden></section>
+      <section id="shop" aria-label="Shop" hidden></section>
+    </main>
+    <div id="note" role="status"></div>
+  </div>
+  <button id="elsewhere" type="button" hidden>Preserver is open in another tab. Tap to play here.</button>
 </body>
 </html>

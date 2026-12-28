@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gainXp, levelOf, xpToNext } from '../../src/sim/xp.js';
+import { gainXp, levelOf, skillPoints, xpToNext } from '../../src/sim/xp.js';
 
 test('xpToNext', () => assert.deepEqual([1, 2, 3].map(xpToNext), [100, 264, 466]));
 
@@ -28,4 +28,10 @@ test('gainXp adds XP and returns the new level only when it rises', () => {
   assert.equal(gainXp(state, 1), 2);
   assert.equal(state.xp, 100);
   assert.equal(gainXp(state, 264 + 466), 4); // two levels at once
+});
+
+test('each level gained banks one skill point', () => {
+  assert.equal(skillPoints(0), 0);
+  assert.equal(skillPoints(xpToNext(1)), 1);
+  assert.equal(skillPoints(xpToNext(1) + xpToNext(2)), 2);
 });

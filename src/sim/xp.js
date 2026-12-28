@@ -18,6 +18,9 @@ export function levelOf(xp) {
   return { level, into, need: xpToNext(level) };
 }
 
+/** Skill points banked so far: one for each level gained. */
+export const skillPoints = (xp) => levelOf(xp).level - 1;
+
 /** Adds XP. Returns the new level if it rose, otherwise null. */
 export function gainXp(state, n) {
   const before = levelOf(state.xp).level;

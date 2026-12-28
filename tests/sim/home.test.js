@@ -8,9 +8,11 @@ import { MAPS } from '../../src/data/maps.js';
 import { shouldLeave, total } from '../../src/sim/body.js';
 import { makeGear, makeGun, sellPrice } from '../../src/sim/equipment.js';
 import {
-  buy, defaultLoadout, equip, go, itemSellPrice, kitOffered, recoverHome, refill, saveLoadout, sellEquipment,
-  sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, tryAgain, unequip, use,
+  buy, checkGo, confirmsSale, defaultLoadout, equip, go, itemSellPrice, KEEP_TYPES, kitOffered, learnXp, recoverHome,
+  refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, slotsFor, takeKit, tryAgain,
+  unequip, use, waitingFor,
 } from '../../src/sim/home.js';
+import { cellTimeLeft } from '../../src/sim/rig.js';
 import { finishRun, stepRun } from '../../src/sim/run.js';
 import { levelOf, xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
@@ -1094,4 +1096,89 @@ test('run again stops after any other run that opened and beat nothing, and only
   assert.deepEqual(ended((run) => { run.containers[0].open = true; }), [true, null]);
   assert.deepEqual(ended((run) => { run.groups[0].done = true; }), [true, null]);
   assert.deepEqual(ended(() => {}, false), [false, null]);
+  // Turning back for the runner's own sake is the real reason, whatever was skipped.
+  const turnedBack = (leaving) => ended((run) => { Object.assign(run, { leaving, skipped: { 0: 'danger', 1: 'danger', 2: 'danger', 3: 'level' } }); });
+  assert.deepEqual(turnedBack('hurt'), [false, 'Your runner was too hurt to go on.']);
+  assert.deepEqual(turnedBack('ammo'), [false, 'Your runner was low on ammo.']);
+  assert.deepEqual(turnedBack('supplies'), [false, 'Your runner ran out of food or water.']);
+  assert.deepEqual(turnedBack('clear'), [false, TOO_DANGEROUS]);
+});
+
+// --- What the home screen asks ---
+
+test('checkGo says what go would, with the supplies, and changes nothing', () => {
+  const cases = [
+    newState(1, 0),
+    owner(['arifle'], { m_light: 2, r_light: 50, bandage: 1 }),
+    owner(['arifle'], { m_light: 2 }), // cannot be loaded
+    owner(),
+  ];
+  cases[2].equipped.primary.loaded = null;
+  for (const state of cases) {
+    const before = structuredClone(state);
+    const { supplies, ...result } = checkGo(state, 'blocks');
+    assert.deepEqual(state, before);
+    const { missing, ...said } = result;
+    const { missing: goMissing = missing, ...did } = go(state, 'blocks');
+    assert.deepEqual([said, missing], [did, goMissing]);
+    if (result.ok) assert.deepEqual(supplies, { rig: state.run.rig.stacks, pack: state.run.pack.stacks, ...(supplies.kit && { kit: KIT_SUPPLIES }) });
+    else assert.deepEqual(supplies.pack, []);
+  }
+  assert.equal(checkGo(cases[0], 'blocks').why, 'Already on a run.');
+});
+
+test('checkGo warns about a runner who may turn back', () => {
+  const state = newState(1, 0);
+  state.body.parts.chest.hp = 5;
+  assert.match(checkGo(state, 'blocks').note, /badly hurt/);
+});
+
+test('slotsFor counts a stack or part of one as a slot', () => {
+  assert.equal(slotsFor([]), 0);
+  assert.equal(slotsFor([{ id: 'r_light', n: 61 }, { id: 'bandage', n: 3 }]), 3);
+});
+
+test('waitingFor says what run again is waiting for', () => {
+  const state = newState(1, 0);
+  assert.equal(waitingFor(state), 'go');
+  state.last = { out: false, map: 'blocks' };
+  assert.equal(waitingFor(state), 'go');
+  state.last.out = true;
+  assert.equal(waitingFor(state), null);
+  setHealth(state, 0.5);
+  assert.equal(waitingFor(state), 'health');
+
+  const laser = owner(['lpistol']);
+  laser.last = { out: true, map: 'blocks' };
+  load(laser.equipped.sidearm, 1);
+  assert.equal(waitingFor(laser), 'cells');
+});
+
+test('learnXp is what reading or studying gives, and 0 for anything else', () => {
+  assert.equal(learnXp('beans'), 0);
+  for (const id of ['poetry', 'bust', 'radio']) {
+    const state = owner([], { [id]: 1 });
+    assert.ok(learnXp(id) > 0);
+    assert.equal(use(state, id).xp, learnXp(id));
+  }
+});
+
+test('keep rules are offered for what goes in the backpack', () => {
+  assert.ok(KEEP_TYPES.includes('mat') && KEEP_TYPES.includes('food'));
+  for (const type of ['ammo', 'mag', 'med']) assert.ok(!KEEP_TYPES.includes(type));
+});
+
+test('selling guns, gear and anything Rare or better needs confirming', () => {
+  assert.deepEqual(['smg', 'boots1', 'bust', 'master', 'mural'].map(confirmsSale), [true, true, true, true, true]);
+  assert.deepEqual(['beans', 'oil', 'r_light'].map(confirmsSale), [false, false, false]);
+});
+
+test('a cell in a gun says how long it still charges', () => {
+  const state = owner(['lpistol']);
+  const { loaded } = state.equipped.sidearm;
+  assert.equal(cellTimeLeft(loaded), 0);
+  loaded.rounds = 10;
+  near(cellTimeLeft(loaded), B.cellCharge / 2);
+  recoverHome(state, 100);
+  near(cellTimeLeft(loaded), B.cellCharge / 2 - 100);
 });
