@@ -9,7 +9,7 @@ Preserver starts over. 2.0 is a new game built from scratch, and this first step
 - **You prepare, the runner does the rest.** Pick guns, gear, ammo, meds, food and water, then press Go. The runner walks, searches, fights, reloads, treats wounds, eats and decides when to leave. There is nothing to press during a run that changes it.
 - **Everything they carry is at stake.** If they get out, you keep it all. If they die, you lose the backpack, the rig and everything they wore. You keep your XP, your level and what is stored at home.
 - **You always see why.** The Now line says what the runner is doing and why. The summary says why they left, or what killed them and what would have helped.
-- **You are never stuck.** With no gun you can load, you get a free kit: a pistol, ammo, a small backpack, boots, a bandage, water and bread.
+- **You are never stuck.** With no gun you can load, or none you can afford to fill, you get a free kit: a pistol, ammo, a small backpack, boots, a bandage, water and bread. The guns you wore go to storage.
 - **One map, four areas.** ValuMart ruins from the start, the Shuttered gallery at level 2, Ration Depot 7 at level 4 and the Ministry vaults at level 12. The runner takes the hardest area they can handle first and stays out of areas that are too dangerous for them.
 - **16 guns and 18 pieces of gear,** from Common to Epic, with perks on Rare and Epic ones. Ammo is real: magazines, loose rounds, shells and charge cells all run out.
 - **Seven body parts,** with bleeds, fractures and pain, each with its own cure.
@@ -26,6 +26,14 @@ Not here yet: crates, blueprints, Legendary and Mythic guns and gear, attachment
 - A save with a damaged run or body could load and break the game later. It is now kept aside and a new game starts, like any other save that cannot be read.
 - An area whose level you reached by reading at home during a run said "Unlocked", though the runner only goes there from the next run on. It now says so.
 - Area names on the map are drawn over guards and containers, not under them.
+- A runner sent out too hurt, or with too few rounds, no food or no water, turned straight back with nothing, and the game hardly said so. A line beside Go now says it before you press, with what fixes it. Go still works.
+- Lost health is now listed on the Runner tab with a button that buys or uses a medkit, whenever the runner is too hurt to go or well down. Food and drink are there too when they are what is missing.
+- The free kit is now also offered when none of your guns could be filled with all you own and can pay for. Taking it puts the guns you wear in storage with their rounds.
+- When Run again uses up a medkit from the loadout and then switches off for want of it, it says the medkit was used for healing.
+- Items, guns and gear that this version does not know are dropped when a save is loaded, instead of breaking the screens. Everything else in the save is kept.
+- The map's name is shown in full during a run however much cash is found: from $100,000 it is shortened, as in $123k.
+- On wide screens the Run again button no longer moves when the text beside it wraps, and the header keeps clear of a notch at the top.
+- Filter chips in Storage scroll into view when you reach them with the keyboard.
 
 ### How it was checked
 
@@ -41,8 +49,8 @@ These are the lines of section 12, "Done when", of [the design](docs/superpowers
 | One magazine and no spare rounds: earns clearly less and heads out early | $57 a run instead of $504, over after 1.1 minutes instead of 6.0. 94.7% leave because of ammo. Same guns and gear, with only the magazine in each gun |
 | Ammo is the reason to leave in 5 to 20% of runs | 12.9% |
 | Every gun is the best choice somewhere realistic, counting ammo cost | All 16, over 5,000 fights per gun and situation, counting only areas open at that level. Narrowest: the SMG and the assault rifle win in 1 case each, the machine pistol in 2 |
-| A typical run lasts 4 to 10 minutes | 4.8 minutes with the free kit, 6.0 at level 4, 5.4 to 7.8 on average at every level of a career |
-| No sequence of deaths leaves a player unable to start again | 200 careers with 13,997 runs, about one in eight ending in death: none got stuck. Also `random careers never create or lose magazines or rounds, go negative, or reach a dead end` and `no dead ends: after any death a player with nothing can take the kit and go` |
+| A typical run lasts 4 to 10 minutes | 4.8 minutes with the free kit, 6.0 at level 4, 5.4 to 7.6 on average at every level of a career |
+| No sequence of deaths leaves a player unable to start again | 200 careers with 15,121 runs, about one in eight ending in death: none got stuck. Also `random careers never create or lose magazines or rounds, go negative, or reach a dead end` and `no dead ends: after any death a player with nothing can take the kit and go` |
 
 **Rules tests** (`npm test`, in `tests/sim/`)
 
@@ -85,14 +93,14 @@ kit run length                        4.0 min to 10.0 min   4.8 min      pass
 mid run length                        4.0 min to 10.0 min   6.0 min      pass
 level 2, median career                within 2 runs         1 runs       pass
 level 4, median career                20.0 min to 40.0 min  23.5 min     pass
-level 12, median career               4.00 h to 6.00 h      5.46 h       pass
+level 12, median career               4.00 h to 6.00 h      5.51 h       pass
 career run length, levels 1-3         4.0 min to 10.0 min   5.4 min      pass
 career run length, levels 4-6         4.0 min to 10.0 min   6.7 min      pass
-career run length, levels 7-10        4.0 min to 10.0 min   7.4 min      pass
-career run length, levels 11-12       4.0 min to 10.0 min   7.8 min      pass
-career run length, levels 13-16       4.0 min to 10.0 min   7.6 min      pass
-Depot opened, levels 7-10             at least 25%          35.4%        pass
-Ministry opened, levels 13-16         at least 25%          39.0%        pass
+career run length, levels 7-10        4.0 min to 10.0 min   7.3 min      pass
+career run length, levels 11-12       4.0 min to 10.0 min   7.6 min      pass
+career run length, levels 13-16       4.0 min to 10.0 min   7.1 min      pass
+Depot opened, levels 7-10             at least 25%          32.7%        pass
+Ministry opened, levels 13-16         at least 25%          30.0%        pass
 guns that are the cheapest somewhere  all 16                16           pass
 
 Scenario   Survival  Mean     Median   Fight  Kills  XP   Value  Coins
