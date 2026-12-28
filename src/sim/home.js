@@ -161,7 +161,7 @@ function eatFromStorage(state) {
  * Run again: gets ready and goes back to the last map. Returns whether a run started. Waits for health,
  * overall and enough that the runner would not turn straight back, and for charging cells. Switches itself
  * off, with the reason in state.againOff, if the loadout is short of anything but cells that are
- * charging. Dying does the same in finishRun.
+ * charging. Dying, or a run that achieved nothing, does the same in finishRun.
  */
 export function tryAgain(state) {
   if (!state.again || state.run || !state.last?.out) return false;

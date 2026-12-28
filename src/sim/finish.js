@@ -113,6 +113,14 @@ function describeDeath(state) {
 /** Whether the runner opened or beat anything. An empty trip earns no extraction reward. */
 const achieved = ({ containers, groups }) => containers.some(({ open }) => open) || groups.some(({ done }) => done);
 
+/** Why run again stops after a run that achieved nothing. */
+function whyEmpty({ skipped, containers }) {
+  const skippedAll = containers.every(({ area }) => skipped[area]);
+  return skippedAll && Object.values(skipped).includes('danger')
+    ? 'Every open area is too dangerous with this gear.'
+    : 'The last run found nothing to open.';
+}
+
 /** Raises the streak and pays the XP and ghost coins for getting out. Returns what was paid. */
 function rewardExtraction(state) {
   state.streak += 1;
@@ -143,6 +151,7 @@ export function finishRun(state, how) {
     bank(state);
     recover(state.body, 0); // bleeding stops on arrival
     if (achieved(run)) reward = rewardExtraction(state);
+    else if (state.again) Object.assign(state, { again: false, againOff: whyEmpty(run) });
   } else {
     loseEverything(state);
     state.streak = 0;

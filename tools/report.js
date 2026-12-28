@@ -76,7 +76,7 @@ for (const [name, r] of Object.entries(results)) {
 }
 
 console.log(`Careers to level 16: ${pace.runs} runs in ${hours(pace.lastHours)}, ${percent(pace.survival)} survived, ${pace.stalled} stalled`);
-console.log(`${pace.turnedBack} of all their runs came home without opening anything.`);
+console.log(`${pace.turnedBack} of all their runs came home without opening or beating anything.`);
 console.log('Below, by the level each run started at. Areas are the share of runs that opened something there.\n');
 table([
   ['Levels', 'Runs', 'Mean', 'Survival', ...Object.values(names), 'Deaths'],

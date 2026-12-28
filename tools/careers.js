@@ -165,13 +165,29 @@ function visitHome(state) {
   restock(state);
 }
 
-/** Rests until the runner sets off. Returns the seconds waited. */
-function setOff(state) {
+/**
+ * After an empty run something must change before the next. A hurt runner heals fully, in setOff. One who
+ * was healthy has too weak a loadout, so the player sells their guns for better gear or the free kit.
+ */
+function rethink(state) {
+  if (total(state.body) < 1) return;
+  const own = ['primary', 'sidearm'].filter((slot) => worth(state.equipped[slot]));
+  if (!own.length) throw new Error('Stuck: nothing is left to change after an empty run');
+  for (const slot of own) {
+    const { uid } = state.equipped[slot];
+    unequip(state, slot);
+    sellEquipment(state, uid);
+  }
+}
+
+/** Rests until the runner sets off, fully healed after an empty run. Returns the seconds waited. */
+function setOff(state, wasEmpty) {
   let waited = 0;
   const rest = (seconds) => {
     recoverHome(state, seconds);
     waited += seconds;
   };
+  while (wasEmpty && total(state.body) < 1) rest(B.clock.againEvery);
   while (!isRested(state)) rest(B.clock.againEvery);
   if (state.last?.out) {
     setAgain(state, true);
@@ -196,11 +212,14 @@ export function playCareer(seed, target) {
   let seconds = 0;
   const log = [];
   let level = 1;
+  let empty = false; // whether the last run opened and beat nothing
   while (level < target && seconds < MAX_MINUTES * 60) {
+    if (empty) rethink(state);
     visitHome(state);
-    const waited = setOff(state);
-    const { out, seconds: length, areas, death } = playRun(state);
-    log.push({ level, out, minutes: length / 60, areas, cause: death?.cause });
+    const waited = setOff(state, empty);
+    const { out, seconds: length, areas, kills, death } = playRun(state);
+    empty = out && !kills && !areas.some(Boolean);
+    log.push({ level, out, minutes: length / 60, areas, empty, cause: death?.cause });
     seconds += waited + length;
     for (const now = levelOf(state.xp).level; level < now;) reached[++level] = { run: log.length, minutes: seconds / 60 };
   }
@@ -232,7 +251,7 @@ export function careers(count, seed) {
     level12Hours: at(12, 'minutes') / 60,
     lastHours: at(LAST_LEVEL, 'minutes') / 60,
     runs: median(all.map(({ log }) => log.length)),
-    turnedBack: runs.filter(({ out, areas }) => out && !areas.some(Boolean)).length,
+    turnedBack: runs.filter((run) => run.empty).length,
     survival: mean(runs.map(({ out }) => Number(out))),
     stalled: all.filter(({ reached }) => !reached[LAST_LEVEL]).length,
     bands: BANDS.map((band) => bandOf(runs, band)),

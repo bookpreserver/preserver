@@ -1043,7 +1043,55 @@ test('run again keeps going with the free kit', () => {
   setAgain(state, true);
   go(state, 'blocks');
   for (let i = 0; i < 5; i++) {
+    state.run.containers[0].open = true; // an empty run would switch it off
     finishRun(state, 'out');
     assert.equal(tryAgain(state), true);
   }
+});
+
+const TOO_DANGEROUS = 'Every open area is too dangerous with this gear.';
+const NOTHING_TO_OPEN = 'The last run found nothing to open.';
+
+/** Plays a run by a runner whose chest is this healthy, with run again on. The free pistol is all they have. */
+function playedWith(chest) {
+  const state = newState(1, 0);
+  setLeaveAt(state, 0);
+  state.body.parts.chest.hp *= chest;
+  setAgain(state, true);
+  go(state, 'blocks');
+  while (state.run) stepRun(state);
+  return state;
+}
+
+test('run again stops after a run with every open area too dangerous, until the player turns it back on', () => {
+  const state = playedWith(0.05);
+  assert.deepEqual([state.last.out, state.last.leaving, state.last.kills], [true, 'clear', 0]);
+  assert.deepEqual([state.again, state.againOff], [false, TOO_DANGEROUS]);
+  setHealth(state, 1);
+  assert.equal(tryAgain(state), false);
+
+  setAgain(state, true);
+  assert.deepEqual([state.again, state.againOff], [true, null]);
+  assert.equal(tryAgain(state), true);
+
+  const manual = playedWith(0.05);
+  assert.ok(go(manual, 'blocks').ok);
+});
+
+test('run again stops after any other run that opened and beat nothing, and only then', () => {
+  const ended = (change, again = true) => {
+    const state = newState(1, 0);
+    state.xp = xpToNext(1) + xpToNext(2) + xpToNext(3);
+    setAgain(state, again);
+    go(state, 'blocks');
+    change(state.run);
+    finishRun(state, 'out');
+    return [state.again, state.againOff];
+  };
+  assert.deepEqual(ended(() => {}), [false, NOTHING_TO_OPEN]);
+  assert.deepEqual(ended((run) => { run.skipped = { 2: 'danger', 3: 'level' }; }), [false, NOTHING_TO_OPEN]); // others were open
+  assert.deepEqual(ended((run) => { run.skipped = { 0: 'danger', 1: 'danger', 2: 'danger', 3: 'level' }; }), [false, TOO_DANGEROUS]);
+  assert.deepEqual(ended((run) => { run.containers[0].open = true; }), [true, null]);
+  assert.deepEqual(ended((run) => { run.groups[0].done = true; }), [true, null]);
+  assert.deepEqual(ended(() => {}, false), [false, null]);
 });
