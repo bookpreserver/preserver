@@ -1,6 +1,7 @@
 // Loading and saving. `store` is the browser's storage, or anything with its getItem and setItem.
 
 import B, { PARTS } from '../data/balance.js';
+import { MAPS } from '../data/maps.js';
 import { newState } from './state.js';
 
 export const KEY = 'preserver.v2';
@@ -14,7 +15,30 @@ const unsaveable = new WeakSet();
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isObjectOrNull = (value) => value === null || isObject(value);
+const isSpot = (value) => Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === 'number');
 const areNumbers = (object, keys) => keys.every((key) => typeof object[key] === 'number');
+
+/** Whether a run has everything it is played from. What is in its lists, stats and fight is not checked. */
+function isRun(run) {
+  const { map, phase, now, pos, target, leaving, pack, rig, found, brought, tally } = run;
+  return areNumbers(run, ['rng', 't', 'timer', 'startXp'])
+    && Object.hasOwn(MAPS, map)
+    && typeof phase === 'string' && typeof now === 'string'
+    && isSpot(pos) && (run.leftFrom === null || isSpot(run.leftFrom))
+    && (target === null || target === 'exit' || typeof target === 'number')
+    && (run.area === null || typeof run.area === 'number')
+    && (leaving === null || typeof leaving === 'string')
+    && ['skipped', 'kitLoad', 'stats'].every((key) => isObject(run[key]))
+    && ['fight', 'doing'].every((key) => isObjectOrNull(run[key]))
+    && ['containers', 'groups'].every((key) => Array.isArray(run[key]))
+    && [pack, rig].every((bag) => isObject(bag) && areNumbers(bag, ['slots']) && Array.isArray(bag.stacks))
+    && isObject(found) && areNumbers(found, ['cash', 'coins']) && Array.isArray(found.equipment)
+    && isObject(brought) && Array.isArray(brought.pack) && Array.isArray(brought.rig)
+    && isObject(tally) && areNumbers(tally, ['kills', 'xp']);
+}
+
+const isPart = (part) => isObject(part) && areNumbers(part, ['hp', 'max', 'bleed'])
+  && typeof part.broken === 'boolean' && typeof part.zero === 'boolean';
 
 /** Whether the fields the game cannot do without are there. Items inside them are not checked. */
 function isState(state) {
@@ -23,11 +47,12 @@ function isState(state) {
     && ['seen', 'equipped', 'items'].every((key) => isObject(state[key]))
     && ['equipment', 'cells'].every((key) => Array.isArray(state[key]))
     && ['loadout', 'run', 'last'].every((key) => isObjectOrNull(state[key]))
+    && (state.run === null || isRun(state.run))
     && typeof state.again === 'boolean'
     && (state.againOff === null || typeof state.againOff === 'string')
     && isObject(body) && areNumbers(body, ['food', 'water', 'painkiller', 'mend'])
     && isObject(body.parts)
-    && PARTS.every((name) => isObject(body.parts[name]) && areNumbers(body.parts[name], ['hp', 'max']))
+    && PARTS.every((name) => isPart(body.parts[name]))
     && isObject(orders) && areNumbers(orders, ['leaveAt'])
     && Array.isArray(orders.keep?.ids) && Array.isArray(orders.keep?.types);
 }

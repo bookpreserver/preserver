@@ -81,6 +81,38 @@ test('a save of the wrong shape is bad', () => {
   assertBad(JSON.stringify(missing));
 });
 
+test('a save with a malformed run or body is bad', () => {
+  const state = JSON.parse(JSON.stringify(midRun()));
+  const { run, body } = state;
+  const badRuns = [
+    {}, { map: 'nowhere' }, { rng: null }, { t: '3' }, { phase: undefined }, { pos: [1] }, { pos: null }, { target: undefined },
+    { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { rig: {} }, { found: {} }, { brought: null }, { kitLoad: null },
+    { stats: null }, { fight: 1 }, { fight: undefined }, { doing: 1 }, { tally: {} }, { containers: {} }, { groups: null },
+  ];
+  assertBad(JSON.stringify({ ...state, run: {} }));
+  for (const change of badRuns.slice(1)) assertBad(JSON.stringify({ ...state, run: { ...run, ...change } }));
+
+  const withChest = (change) => ({ ...body, parts: { ...body.parts, chest: { ...body.parts.chest, ...change } } });
+  for (const change of [{ bleed: undefined }, { bleed: 'light' }, { broken: 0 }, { zero: undefined }, { hp: null }]) {
+    assertBad(JSON.stringify({ ...state, body: withChest(change) }));
+  }
+});
+
+test('a run can be saved and loaded at any moment', () => {
+  for (const seed of [1, 2, 3, 7]) {
+    const state = newState(seed, NOW);
+    go(state, 'blocks');
+    for (let n = 0; state.run; n++) {
+      if (n % 20 === 0) {
+        const store = memory();
+        assert.ok(save(store, state));
+        assert.equal(load(store, NOW).note, null, `seed ${seed}, ${state.run.phase}, tick ${n}`);
+      }
+      stepRun(state);
+    }
+  }
+});
+
 test('a save from a newer version is kept, not overwritten', () => {
   assertBad(saved({ version: MIGRATIONS.length + 2 }));
 });
