@@ -40,15 +40,17 @@ function takeBack({ equipped }, id, n) {
 }
 
 /**
- * Gives the kit gun back its own magazine, with no more rounds than it set off with. Anything else
- * in it is the player's and goes in `items`, since it would disappear with the gun.
+ * Gives the kit gun back its own magazine, with the free rounds it set off with and has not fired.
+ * Anything else in it is the player's and goes in `items`, since it would disappear with the gun. On a
+ * run with the kit's own supplies those refilled it, so what it fired does not matter.
  */
 function restoreKitGun({ run, equipped, cells }, items) {
   const gun = carriedGuns({ equipped }).find(({ kit }) => kit);
   if (!gun) return;
-  const { size, rounds } = run.kitLoad;
+  const { size, rounds, fired = 0 } = run.kitLoad;
   const { ammo } = GUNS[gun.id];
-  const kept = Math.min(rounds, gun.loaded.rounds);
+  const free = run.brought.kit ? rounds : Math.max(0, rounds - fired);
+  const kept = Math.min(free, gun.loaded.rounds);
   unloadGun({ items, cells }, gun);
   take(items, magId(ammo, size), 1);
   take(items, `r_${ammo}`, kept);

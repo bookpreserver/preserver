@@ -177,7 +177,10 @@ function shoot(ctx, events) {
   for (let n = 0; n < gun.burst && guards[target].hp > 0; n++) {
     if (inst) {
       if (!canFire(inst)) break;
-      if (!gun.perks.has('saver') || !chance(rng, PERK.saver)) inst.loaded.rounds -= gun.use;
+      if (!gun.perks.has('saver') || !chance(rng, PERK.saver)) {
+        inst.loaded.rounds -= gun.use;
+        if (inst.kit) fight.kitFired = (fight.kitFired ?? 0) + gun.use; // finishRun has to know
+      }
     }
     for (const i of gun.pierce ? living : [target]) shootGuard(ctx, gun, i, acc, mult, events);
   }

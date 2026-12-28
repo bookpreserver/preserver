@@ -443,6 +443,36 @@ test("a kit gun comes home with no more than it left with, so the player's own a
   assert.deepEqual(state.items, { r_pistol: 60, m_pistol_x: 1 });
 });
 
+test('rounds of the player that refilled a kit gun come home, and only free ones not yet fired stay in it', () => {
+  const state = newState(4, 0);
+  wear(state, 'smg');
+  load(state.equipped.sidearm, 5);
+  state.items.r_pistol = 42;
+  saveLoadout(state, [{ id: 'r_pistol', n: 42 }], []);
+  go(state, 'blocks');
+  assert.equal(state.run.brought.kit, undefined);
+  const { primary: smg, sidearm } = state.equipped;
+
+  // With the SMG dry, the kit pistol does the shooting.
+  const [group] = state.run.groups;
+  group.guards = [{ kind: 'drone', hp: 15 }];
+  Object.assign(state.run, { pos: [group.x, group.y], groups: [group] });
+  load(smg, 0);
+  state.run.rig.stacks = [];
+  while (!group.done) stepRun(state);
+  const fired = 5 - sidearm.loaded.rounds;
+  assert.ok(fired > 0 && fired < 5, `${fired} fired`);
+
+  // Between fights it is filled up from the 42 rounds in the rig.
+  load(smg, 18);
+  load(sidearm, 18);
+  state.run.rig.stacks = [{ id: 'r_pistol', n: 42 - 13 - fired }];
+  finishRun(state, 'out');
+  assert.equal(sidearm.loaded.rounds, 5 - fired);
+  unequip(state, 'sidearm');
+  assert.deepEqual([state.items.r_pistol, smg.loaded.rounds], [42, 18]);
+});
+
 test('takeKit fills only empty slots and stores a sidearm that cannot be loaded', () => {
   const state = owner(['hcannon', 'boots2']);
   load(state.equipped.sidearm, 0);

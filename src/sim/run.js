@@ -51,7 +51,8 @@ export function beginRun(state, mapId, supplies) {
     found: { cash: 0, coins: 0, equipment: [] },
     brought,
     startXp: state.xp,
-    kitLoad: { ...carriedGuns(state).find(({ kit }) => kit)?.loaded }, // what the kit gun set off with
+    // What the kit gun set off with. The rounds it has `fired` are added after each fight.
+    kitLoad: { ...carriedGuns(state).find(({ kit }) => kit)?.loaded },
     stats,
     fight: null,
     timer: 0, // seconds left of what the runner is doing
@@ -184,6 +185,7 @@ function fight(state, events) {
   if (deathCause(body)) return end(state, 'dead', events);
   if (!run.fight.over) return;
   const downed = run.fight.downed.map((kind) => ({ kind }));
+  if (run.fight.kitFired) run.kitLoad.fired = (run.kitLoad.fired ?? 0) + run.fight.kitFired;
   group.done = true;
   run.fight = null;
   const looted = { type: 'looted', group: group.id };
