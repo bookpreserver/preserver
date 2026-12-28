@@ -186,7 +186,7 @@ const EFFECTS = {
     if (!part.zero) return;
     part.zero = false;
     part.max = RULES.hp[name] * RULES.surgeryMax;
-    part.hp = RULES.surgeryHp;
+    part.hp = Math.min(part.max, Math.max(RULES.surgeryHp, part.hp)); // never loses HP healed at home
   },
   medkit: (body) => {
     let left = RULES.medkit;

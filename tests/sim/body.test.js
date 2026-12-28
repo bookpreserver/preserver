@@ -369,3 +369,15 @@ test('time at home only counts towards mending while something needs it', () => 
   recover(body, 200);
   assert.equal(body.parts.armL.broken, true);
 });
+
+test('surgery never lowers the HP a part recovered at home', () => {
+  for (const [seconds, expected] of [[900, 65 / 3], [1700, 39]]) {
+    const body = zeroed('legL');
+    recover(body, seconds);
+    applyTreatment(body, 'surgery', 'legL');
+    close(body.parts.legL.hp, expected, `after ${seconds} s`);
+    assert.equal(body.parts.legL.zero, false);
+    recover(body, 1);
+    assert.equal(body.parts.legL.max, 65);
+  }
+});
