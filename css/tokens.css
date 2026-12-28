@@ -1,0 +1,22 @@
+/* Colours and type. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0a0b0b;
+  --text: #e8eaea;
+
+  /* Interface accents. Never use one to mean a rarity. */
+  --lime: #c8ff00;
+  --pink: #ff2f7d;
+  --cyan: #3fe0ff;
+
+  /* Rarity, by index: common to mythic. */
+  --rarity-0: #9aa0a3;
+  --rarity-1: #3ecf5a;
+  --rarity-2: #3d8bff;
+  --rarity-3: #b06cff;
+  --rarity-4: #ffb02e;
+  --rarity-5: #ff3b3b;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

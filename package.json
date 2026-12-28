@@ -1,0 +1,11 @@
+{
+  "name": "preserver",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/sim/*.test.js\"",
+    "e2e": "node --test \"tests/e2e/*.test.js\"",
+    "simulate": "node tools/simulate.js"
+  }
+}
