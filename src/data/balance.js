@@ -94,6 +94,7 @@ export default {
     },
     rounds: { pistol: [8, 24], light: [8, 24], heavy: [3, 8], shell: [3, 8] }, // loose stacks
     extendedMag: 1 / 8,
+    guardMag: 0.1, // chance a guard with pistol, light or heavy ammo also drops a magazine
     minLoad: 0.25, // least share of its size in a found gun, magazine or cell
     meds: { bandage: 5, splint: 2, painkiller: 2, tourniquet: 2, medkit: 1.5, surgery: 0.3 },
     gearChance: 0.012, // times the container's `gear`

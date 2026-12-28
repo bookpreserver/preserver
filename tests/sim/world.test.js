@@ -203,6 +203,18 @@ test('loose rounds follow the carried gun half the time, otherwise the side; sta
   for (const { id, n } of [...unarmed, ...armed]) assert.ok(n >= ranges[id][0] && n <= ranges[id][1], `${id} x${n}`);
 });
 
+test('half the container magazines fit the carried gun; a shotgun alone gets the side\'s', () => {
+  const mags = (area, equipped) => itemsOf(rolls('locker', area, { n: 40000, equipped }))
+    .filter(({ id }) => ITEMS[id].type === 'mag');
+  const ammoShare = (list, ammo) => share(list, ({ id }) => ITEMS[id].ammo === ammo);
+  // In the Depot only a carried SMG calls for pistol magazines.
+  const armed = mags(DEPOT, { primary: gun('smg', 30), sidearm: null });
+  near(ammoShare(armed, 'pistol'), 0.5, 0.03);
+  const shotgun = mags(DEPOT, { primary: gun('pump', 6), sidearm: null });
+  assert.deepEqual([...new Set(shotgun.map(({ id }) => ITEMS[id].ammo))].sort(), ['heavy', 'light']);
+  near(ammoShare(shotgun, 'light'), 0.75, 0.03);
+});
+
 test('magazines are part-loaded, one in eight extended; cells only come whole', () => {
   const found = itemsOf(rolls('locker', VALU, { n: 40000 }));
   assert.ok(!found.some(({ id }) => id === 'r_cell'));
@@ -235,6 +247,26 @@ test('guard drops match their side', () => {
     near(share(results, (r) => r.items.some(({ id }) => id === guard.drop.id)), guard.drop.chance, 0.04);
     near(share(results, (r) => r.coins === 1), guard.coins, 0.03);
     assert.ok(results.every((r) => r.cash === 0 && !r.equipment.length));
+  }
+});
+
+test('guards with magazine ammo sometimes drop a part-loaded standard magazine', () => {
+  for (const guard of Object.values(GUARDS)) {
+    const src = { rng: 11 };
+    const results = Array.from({ length: 5000 }, () => rollDrops(src, newish(), [{ kind: guard.id }]));
+    const mags = itemsOf(results).filter(({ id }) => id.startsWith('m_'));
+    const type = guard.ammo?.type;
+    if (!['pistol', 'light', 'heavy'].includes(type)) {
+      assert.equal(mags.length, 0, `${guard.id} dropped a magazine`);
+      continue;
+    }
+    near(mags.length / results.length, 0.1, 0.015);
+    for (const { id, n, rounds } of mags) {
+      assert.equal(id, `m_${type}`);
+      assert.equal(n, 1);
+      assert.equal(rounds.length, 1);
+      assert.ok(rounds[0] > 0 && rounds[0] < ITEMS[id].rounds, `${id} has ${rounds[0]}`);
+    }
   }
 });
 

@@ -169,6 +169,15 @@ export function rollContainer(src, state, container, area, luck) {
   return found;
 }
 
+// Cells are their own magazine and shells have none.
+const MAG_FED = ['pistol', 'light', 'heavy'];
+
+/** A guard's magazine, never full. */
+function droppedMag(src, id) {
+  const { rounds } = ITEMS[id];
+  return { id, n: 1, rounds: [partLoad(src, rounds, rounds - 1)] };
+}
+
 /** What downed guards leave behind. `guards` lists them as `{ kind }`, as in a group. */
 export function rollDrops(src, state, guards) {
   const found = nothing();
@@ -176,6 +185,7 @@ export function rollDrops(src, state, guards) {
     const { drop, ammo, coins } = GUARDS[kind];
     if (chance(src, drop.chance)) found.items.push({ id: drop.id, n: 1 });
     if (ammo && chance(src, ammo.chance)) found.items.push(foundRounds(src, ammo.type));
+    if (MAG_FED.includes(ammo?.type) && chance(src, LOOT.guardMag)) found.items.push(droppedMag(src, `m_${ammo.type}`));
     if (chance(src, coins)) found.coins += 1;
   }
   return found;
