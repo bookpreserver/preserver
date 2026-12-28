@@ -174,13 +174,17 @@ function redraw() {
   VIEWS[current].view.update(ctx);
 }
 
+// Bars above the tabs. Run again is only one on narrow screens.
+const DOCKS = '.dock, .run-again';
+
 /** Tells the styles how much of the screen the bars take, for notes and for scrolling to the focus. Hidden bars take none. */
 function measureBars() {
-  const height = (selector) => [...document.querySelectorAll(selector)].reduce((sum, node) => sum + node.offsetHeight, 0);
+  const height = (selector) => [...document.querySelectorAll(selector)]
+    .filter((node) => getComputedStyle(node).position !== 'static').reduce((sum, node) => sum + node.offsetHeight, 0);
   const { style } = document.documentElement;
   style.setProperty('--header-height', `${height('#status')}px`);
   style.setProperty('--view-head-height', `${height('.view-head')}px`);
-  style.setProperty('--dock-height', `${height('.dock')}px`);
+  style.setProperty('--dock-height', `${height(DOCKS)}px`);
 }
 
 // --- Other tabs ---
@@ -211,7 +215,7 @@ for (const [id, { name, icon: art, view }] of Object.entries(VIEWS)) {
 $('coins').before(icon('ghost'));
 
 const bars = new ResizeObserver(measureBars);
-for (const node of document.querySelectorAll('#status, .view-head, .dock')) bars.observe(node);
+for (const node of document.querySelectorAll(`#status, .view-head, ${DOCKS}`)) bars.observe(node);
 
 takeOver();
 if (channel) channel.onmessage = () => setPlaying(false);

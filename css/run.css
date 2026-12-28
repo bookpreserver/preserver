@@ -1,7 +1,7 @@
 /* The run screen. */
 .run {
   display: grid;
-  padding: 8px 0 14px;
+  padding: 8px 0 calc(var(--dock-height) + 14px);
   gap: 7px;
 }
 
@@ -10,9 +10,7 @@
 .loot { order: 1; }
 .gun { order: 2; }
 .vitals { order: 3; }
-/* What is above run again keeps its height during a run, so that it never moves away from a tap. */
-.run-again { order: 4; }
-.haul { order: 5; }
+.haul { order: 4; }
 
 .run h2:focus {
   outline: none;
@@ -20,9 +18,15 @@
 
 .run-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   gap: 9px;
+  white-space: nowrap; /* one line always, so that the map stays where it is */
+}
+
+.run-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .time {
@@ -32,9 +36,9 @@
 }
 
 .found {
+  flex: none;
   margin-left: auto;
   font-size: 16px;
-  white-space: nowrap;
 }
 
 .found .coins {
@@ -51,7 +55,7 @@
 /* --- The map --- */
 
 .map-frame {
-  height: clamp(230px, 100dvh - var(--header-height) - var(--bottom-bar) - 428px, 420px);
+  height: clamp(230px, 100dvh - var(--header-height) - var(--bottom-bar) - 450px, 420px);
   margin: 0 calc(-1 * var(--side));
   background: #0a0d0e;
   border-block: 1px solid var(--line);
@@ -67,7 +71,7 @@
 
 .now-box {
   display: grid;
-  min-height: 48px; /* with the reason to leave */
+  min-height: 48px; /* room for the reason to leave */
   align-content: center;
   padding: 5px 12px;
   background: #0b2026;
@@ -97,7 +101,7 @@
 
 .loot {
   display: grid;
-  min-height: 111px; /* for a find with three lines of others */
+  min-height: 94px;
 }
 
 .loot-none {
@@ -296,15 +300,9 @@
 }
 
 .vitals .wounds {
-  min-height: 1.15em;
   font-size: 12.5px;
   font-stretch: 72%;
   line-height: 1.15;
-}
-
-.vitals .wounds[hidden] {
-  display: block !important; /* keeps its place */
-  visibility: hidden;
 }
 
 .vitals .meter {
@@ -452,13 +450,59 @@
   color: var(--cyan);
 }
 
+/* A bar of its own above the tabs, so that nothing on the run screen can move it away from a tap. */
 .run-again {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: var(--bottom-bar);
+  left: 0;
   display: flex;
-  align-items: center;
+  align-items: end;
+  padding: 5px max(var(--side), env(safe-area-inset-right)) 5px max(var(--side), env(safe-area-inset-left));
   gap: 12px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.run-again .again {
+  display: flex;
+  width: 142px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.run-again .again-reason {
+  margin: 0;
+  align-self: center;
 }
 
 /* --- Wider screens --- */
+
+@media (max-width: 479px) {
+  .run-head h2 {
+    font-size: 16px;
+    font-stretch: 88%;
+  }
+}
+
+@media (max-width: 359px) {
+  .run-head {
+    gap: 7px;
+  }
+
+  .run-head h2 {
+    font-size: 15px;
+    font-stretch: 62%;
+  }
+
+  .found {
+    font-size: 14.5px;
+    font-stretch: 85%;
+  }
+}
 
 @media (min-width: 1000px), (min-width: 720px) and (min-height: 481px) {
   .vitals {
@@ -491,7 +535,16 @@
     grid-template-rows: auto auto auto auto 1fr;
     align-items: start;
     gap: 10px 20px;
-    padding-top: 14px;
+    padding-block: 14px;
+  }
+
+  /* First beside the map, with nothing above it. */
+  .run-again {
+    position: static;
+    order: -1;
+    align-items: center;
+    padding: 0;
+    border-top: 0;
   }
 
   .run-head,
@@ -587,8 +640,26 @@
   }
 
   .run-head {
-    gap: 0 9px;
+    gap: 7px;
+  }
+
+  .run-head h2 {
+    font-size: 15px;
+    font-stretch: 75%;
+  }
+
+  .found {
+    font-size: 14.5px;
+    font-stretch: 85%;
   }
 
   .gun { order: 0; }
+
+  /* Under the panels only, so that the map keeps its height. */
+  .run-again {
+    right: max(var(--side), env(safe-area-inset-right));
+    left: auto;
+    width: min(340px, 52% - 1.04 * var(--side));
+    padding: 4px 0;
+  }
 }

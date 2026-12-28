@@ -9,7 +9,6 @@ import {
 const LONG = 20000; // ms, for what takes a whole run at high speed
 const GOOD_SEED = 3; // a free kit run that gets out
 const BAD_SEED = 7; // and one that does not
-const TICKS_AHEAD = 6000; // more than a run has left
 
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
@@ -99,46 +98,101 @@ atBothSizes('nothing jumps while a run updates, on any tab', () => ({
   assert.ok(await snapshot(page).then(({ run }) => run), 'the run is still going');
 });
 
-atBothSizes('wounds, finds and the reason to leave do not move the run again button', () => ({
-  // About to be hurt, with guns or gear found and the way out all to come.
-  state: anyRunning((state) => {
-    if (state.run.phase !== 'open') return false;
-    const ahead = play(structuredClone(state), TICKS_AHEAD);
-    return ahead.some(({ type, injuries }) => type === 'hurt' && injuries.length)
-      && ahead.some(({ equipment }) => equipment?.length) && ahead.some(({ type }) => type === 'leaving');
-  }, equipped()),
-  query: '?speed=30',
-}), async (page) => {
-  const seenThere = await page.evaluate(async () => {
-    const node = document.querySelector('.run');
-    const again = node.querySelector('.run-again');
-    const shown = { places: new Set(), wounds: new Set(), why: false, gear: false };
-    while (node.getClientRects().length) {
-      shown.places.add(Math.round(again.getBoundingClientRect().top + scrollY));
-      for (const wound of node.querySelectorAll('.wounds:not([hidden])')) shown.wounds.add(wound.textContent);
-      shown.why ||= !node.querySelector('.why-leaving').hidden;
-      shown.gear ||= Boolean(node.querySelector('.worn-find'));
-      await new Promise(requestAnimationFrame);
-    }
-    return { ...shown, places: [...shown.places], wounds: [...shown.wounds] };
+/**
+ * Presses at a point, does something, and lets go: with a finger on phone sizes, else with the mouse.
+ * A finger that stays for half a second is a long press, not a tap, so `during` has to be quick.
+ */
+async function press(page, { x, y }, during) {
+  if (!await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await during();
+    return page.mouse.up();
+  }
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await during();
+  return session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+/** Lets a test change the game that is being played: the page's state is what it read from storage. */
+function exposeGame() {
+  const { parse } = JSON;
+  JSON.parse = (...args) => {
+    const value = parse(...args);
+    if (value?.run) window.game ??= value;
+    return value;
+  };
+}
+
+/** Gives everything on the run screen its longest content, and waits until all of it shows. */
+const crowd = (page) => page.evaluate(async () => {
+  const { showLoot } = await import('/src/ui/lootbox.js');
+  const { run, body: { parts } } = window.game;
+  for (const part of Object.values(parts)) Object.assign(part, { bleed: 1, broken: true });
+  for (const name of ['armR', 'armL', 'legR', 'legL']) Object.assign(parts[name], { hp: 0, zero: true, bleed: 2 });
+  Object.assign(run.found, { cash: 123456, coins: 12 });
+  run.t = 754;
+  run.now = 'Fighting two shield contractors, a riot trooper, a scanner drone and an enforcer';
+  run.leaving = 'supplies';
+  showLoot(document.querySelector('.loot'), {
+    type: 'opened', kind: 'crate', equipment: [], cash: 1234, coins: 3,
+    items: ['vinyl', 'badge', 'cloth', 'photo'].map((id) => ({ id, n: 5, kept: 2 })),
+    dropped: ['beans', 'scrapm', 'wire', 'photo'].map((id) => ({ id, n: 3, kept: 'vinyl' })),
   });
-  assert.ok(seenThere.wounds.length && seenThere.why && seenThere.gear, JSON.stringify(seenThere));
-  assert.equal(seenThere.places.length, 1, JSON.stringify(seenThere));
+  const shows = (selector, text) => document.querySelector(selector).textContent.includes(text);
+  while (!(shows('.found', '$123,456') && shows('.now', 'riot') && shows('.why-leaving', 'Heading') && shows('.vitals', 'Not working, heavy bleed, fracture'))) {
+    await new Promise(requestAnimationFrame);
+  }
 });
 
+const PLACES = ['.run-again .again', '.run-head', '.map-frame'];
+const placesOf = (page) => page.evaluate((selectors) => selectors.map((selector) => {
+  const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+  return { selector, x, y, width, height };
+}), PLACES);
+
+for (const [width, height] of [[320, 640], [360, 740], [375, 812], [812, 375], [1280, 800], [1280, 600]]) {
+  for (const scrolled of [false, true]) {
+    test(`nothing on the run screen can move run again or lose a tap on it (${width}×${height}${scrolled ? ', scrolled' : ''})`, async () => {
+      const state = anyRunning(({ run }) => run.fight, equipped());
+      const { page, close, problems } = await open({ width, height, state, init: exposeGame });
+      try {
+        await seen(runScreen(page));
+        await page.evaluate(() => import('/src/ui/lootbox.js'));
+        if (scrolled) await page.evaluate(() => scrollTo(0, 10));
+        const heights = () => page.evaluate(() => ['.now-box', '.loot', '.vitals']
+          .reduce((sum, selector) => sum + document.querySelector(selector).offsetHeight, 0));
+        const [before, short] = [await placesOf(page), await heights()];
+        const [{ x, y }] = before;
+        await press(page, { x: x + 20, y: y + 2 }, () => crowd(page)); // at its very edge
+        const after = await placesOf(page);
+        assert.ok(await heights() > short + 20, 'the content did get longer');
+        assert.deepEqual(after[0], before[0]);
+        if (!scrolled) assert.deepEqual(after, before);
+        assert.equal((await saved(page)).again, true, 'the tap counts');
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
+    });
+  }
+}
+
 atBothSizes('no tap is lost while a run updates', () => ({
-  state: running(({ run }) => run.phase === 'open', (state) => { state.cash = 500; }, GOOD_SEED), query: '?speed=15',
+  state: running(({ run }) => run.phase === 'open', (state) => { state.cash = 500; }, GOOD_SEED),
+  query: '?speed=40',
+  init: exposeGame,
 }), async (page) => {
-  /** Presses a button, holds it until the runner has opened two more containers, and lets go. */
+  /** Presses a button and holds it until the runner has opened another container. */
   const slowTap = async (target) => {
     await target.scrollIntoViewIfNeeded();
     const { x, y, width, height } = await target.boundingBox();
-    const opened = async () => (await snapshot(page)).run.containers.filter(({ open: isOpen }) => isOpen).length;
-    const before = await opened();
-    await page.mouse.move(x + width / 2, y + height / 2);
-    await page.mouse.down();
-    await eventually(async () => await opened() >= before + 2, 'the run goes on');
-    await page.mouse.up();
+    await press(page, { x: x + width / 2, y: y + height / 2 }, () => page.evaluate(async () => {
+      const opened = () => window.game.run.containers.filter(({ open: isOpen }) => isOpen).length;
+      const before = opened();
+      while (opened() === before) await new Promise(requestAnimationFrame);
+    }));
   };
   await slowTap(button(page, /^Run again/));
   assert.equal((await saved(page)).again, true);
@@ -648,16 +702,18 @@ for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) 
   });
 }
 
-for (const [width, height] of [[812, 375], [667, 375], [568, 320]]) {
-  test(`the map, the Now line and the gun fit on a phone held sideways (${width}×${height})`, async () => {
+for (const [width, height] of [[375, 812], [812, 375], [667, 375], [568, 320]]) {
+  test(`the map, the Now line and the gun are in view, and run again covers none of them (${width}×${height})`, async () => {
     const { page, close, problems } = await open({ width, height, state: crowded() });
     try {
       await seen(runScreen(page));
       const top = await page.locator('#status').evaluate((node) => node.getBoundingClientRect().bottom);
       const bottom = await page.locator('#tabs').evaluate((node) => node.getBoundingClientRect().top);
+      const bar = await page.locator('.run-again').boundingBox();
       for (const part of ['.map-frame', '.now-box', '.gun']) {
         const box = await page.locator(part).boundingBox();
         assert.ok(box.y >= top && box.y + box.height <= bottom, `${part} is from ${box.y} to ${box.y + box.height}, not within ${top} to ${bottom}`);
+        assert.ok(box.x + box.width <= bar.x || box.y + box.height <= bar.y, `run again covers ${part}`);
       }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(wide <= 0, `${wide} px too wide`);

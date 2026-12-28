@@ -89,7 +89,7 @@ export function runView(ctx) {
     map,
     el('div', { class: 'now-box' }, now, why),
     body,
-    el('div', { class: 'run-side' }, loot, gun, el('div', { class: 'run-again' }, again.button, again.reason), haul));
+    el('div', { class: 'run-side' }, loot, gun, haul, el('div', { class: 'run-again' }, again.button, again.reason)));
 
   /**
    * Shows what just happened. Called after every step, also while another tab is open. `last` is the

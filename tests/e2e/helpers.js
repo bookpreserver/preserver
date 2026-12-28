@@ -41,7 +41,7 @@ async function serve() {
 export async function open({ width, height, state, query = '', init, scale = 1, reducedMotion }) {
   const server = await serve();
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 600, reducedMotion });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: Math.min(width, height) < 500, reducedMotion });
   context.setDefaultTimeout(5000);
 
   const origin = `http://127.0.0.1:${server.address().port}`;
