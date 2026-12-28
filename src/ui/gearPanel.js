@@ -2,10 +2,9 @@
 
 import { definition, label } from '../sim/equipment.js';
 import { unequip } from '../sim/home.js';
-import { LOCKED } from '../sim/storage.js';
 import { el, keyed, setAttr, setText, show } from './dom.js';
 import { equipmentDetails, equipmentRow, loadText } from './equipmentRow.js';
-import { button, confirmButton, lockedLine, panel, SLOT_NAMES } from './parts.js';
+import { button, confirmButton, panel, SLOT_NAMES } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
 
 const EMPTY = {
@@ -24,7 +23,6 @@ function wornDetails(ctx, slot, inst) {
   node.update = (current) => {
     details.update(current, null);
     off.update('Take off');
-    off.disabled = Boolean(ctx.state.run);
   };
   return node;
 }
@@ -37,12 +35,10 @@ function slotDetails(ctx, slot) {
   const spares = el('ul', { class: 'entries' });
   const none = el('p', { class: 'dim' }, 'Nothing in storage for this slot.');
   const shop = button('Go to the shop', () => ctx.go('shop'));
-  const locked = lockedLine();
-  const node = el('div', { class: 'slot-details' }, locked, worn, heading, spares, none, shop);
+  const node = el('div', { class: 'slot-details' }, worn, heading, spares, none, shop);
 
   node.update = () => {
-    const { equipped, equipment, run } = ctx.state;
-    locked.update(run && LOCKED);
+    const { equipped, equipment } = ctx.state;
     const current = equipped[slot];
     keyed(worn, current ? [current] : [], ({ uid }) => uid, (inst) => wornDetails(ctx, slot, inst), (row, inst) => row.update(inst));
     const fitting = equipment.filter(({ id }) => definition(id).slot === slot).sort((a, b) => b.rarity - a.rarity || a.uid - b.uid);

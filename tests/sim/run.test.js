@@ -9,6 +9,7 @@ import { beginRun, finishRun, stepRun } from '../../src/sim/run.js';
 import { leavingText } from '../../src/sim/nowText.js';
 import { makeGear, makeGun } from '../../src/sim/equipment.js';
 import { pathOffset } from '../../src/sim/world.js';
+import { xpToNext } from '../../src/sim/xp.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
 
 const { exit, areas } = MAPS.blocks;
@@ -628,6 +629,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
     value: 2 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, death: null,
+    level: null, streak: 4, lost: [],
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');
 });
@@ -696,4 +698,18 @@ test('unused kit supplies are not banked, but anything beyond them is', () => {
 test('every container type has a name for the Now line', () => {
   for (const { name } of Object.values(CONTAINERS)) assert.match(name, /^[^AEIOU]/);
   for (const { place } of areas) assert.ok(place);
+});
+
+test('the summary gives the level reached, the streak, and on death the equipment worn', () => {
+  const state = kitRun(1, (home) => { home.streak = 4; });
+  state.run.containers[0].open = true;
+  state.xp = xpToNext(1);
+  const { level, streak, lost } = finishRun(state, 'out');
+  assert.deepEqual([level, streak, lost], [2, 5, []]);
+
+  const dead = kitRun(1, (home) => { home.streak = 4; });
+  dead.body.parts.chest.hp = 0;
+  const summary = finishRun(dead, 'dead');
+  assert.deepEqual([summary.level, summary.streak], [null, 0]);
+  assert.deepEqual(summary.lost, [{ id: 'pistol', rarity: 0 }, { id: 'backpack1', rarity: 0 }, { id: 'boots1', rarity: 0 }]);
 });

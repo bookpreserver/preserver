@@ -7,7 +7,7 @@ import { deathCause, newBody, recover } from './body.js';
 import { carriedGuns, sellPrice } from './equipment.js';
 import { chargeTime, countRounds, magId } from './rig.js';
 import { add, take, unloadGun } from './storage.js';
-import { gainXp } from './xp.js';
+import { gainXp, levelOf } from './xp.js';
 
 /** Item counts in the pack and rig with magazines unloaded into loose rounds, and the rounds in each cell. */
 function unpack(packStacks, rigStacks) {
@@ -141,7 +141,8 @@ function rewardExtraction(state) {
 /**
  * Ends the run and returns its summary, also kept in state.last. `items`, `equipment`, `cash` and
  * `coins` are what the runner gained, which is lost if `out` is false. `value` covers the first two.
- * `streakCoins` were paid on top of `coins`.
+ * `streakCoins` were paid on top of `coins`. `level` is the one reached, or null if it did not rise.
+ * `lost` is the equipment that was worn on death.
  */
 export function finishRun(state, how) {
   const { run } = state;
@@ -151,7 +152,9 @@ export function finishRun(state, how) {
   const { equipment, cash, coins } = structuredClone(run.found);
   const value = Object.entries(items).reduce((sum, [id, n]) => sum + ITEMS[id].value * n, 0)
     + equipment.reduce((sum, inst) => sum + sellPrice(inst), 0);
-  const death = out ? null : describeDeath(state); // needs the body and equipment as they were
+  // Both need the body and equipment as they were.
+  const death = out ? null : describeDeath(state);
+  const lost = out ? [] : Object.values(state.equipped).filter(Boolean).map(({ id, rarity }) => ({ id, rarity }));
 
   let reward = { xp: 0, streakCoins: 0 };
   if (out) {
@@ -165,10 +168,12 @@ export function finishRun(state, how) {
     if (state.again) Object.assign(state, { again: false, againOff: 'Run again is off because you died.' });
   }
 
+  const { level } = levelOf(state.xp);
   state.run = null;
   state.last = {
     map: run.map, out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
     kills: run.tally.kills, seconds: run.t, leaving: run.leaving, death,
+    level: level > levelOf(run.startXp).level ? level : null, streak: state.streak, lost,
   };
   return state.last;
 }

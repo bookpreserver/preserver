@@ -52,3 +52,11 @@ export function fightingText({ guards }) {
   const last = names.pop();
   return `Fighting ${names.length ? `${names.join(', ')} and ` : ''}${last}`;
 }
+
+/** What killed the runner, from a summary's `death`: "Shot in the chest by an enforcer". */
+export function deathText({ cause, part, by }) {
+  if (cause === 'starved') return 'Died of hunger or thirst';
+  if (cause === 'bleed') return `Bled out from a ${PART_NAMES[part]} wound`;
+  const killer = withArticle(lower(GUARDS[by].name));
+  return GUARDS[by].ammo ? `Shot in the ${PART_NAMES[part]} by ${killer}` : `Mauled by ${killer}`;
+}

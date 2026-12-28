@@ -192,19 +192,23 @@ atBothSizes('a refused action says why', () => ({}), async (page, { height }) =>
 });
 
 atBothSizes('a run locks what the rules lock, with the reason', () => ({
-  state: game((state) => { Object.assign(state.items, { beans: 1, poetry: 1 }); state.body.food = 10; }),
+  state: game((state) => {
+    Object.assign(state.items, { beans: 1, poetry: 1 });
+    state.equipment.push(makeGun(state, state, 'smg', 0));
+    state.body.food = 10;
+  }),
 }), async (page) => {
   await button(page, /^Go/).click();
-  await seen(page.getByText('You cannot change that during a run.').first());
-  assert.ok(await button(page, 'Materials').isDisabled());
-  assert.ok(await page.getByRole('slider').isDisabled());
-  assert.ok(await button(page, 'Edit loadout').isDisabled());
   await tab(page, 'Storage');
   await button(page, /^Canned beans/).click();
+  await seen(page.getByText('You cannot change that during a run.').first());
   assert.ok(await button(page, 'Eat').isDisabled());
+  assert.ok(await button(page, 'Keep on runs').isDisabled());
   assert.ok(await button(page, /^Sell for/).isEnabled());
   await button(page, /^Banned poetry/).click();
   assert.ok(await button(page, 'Read').isEnabled());
+  await button(page, /^Common SMG/).click();
+  assert.ok(await button(page, 'Equip').isDisabled());
 });
 
 atBothSizes('a tapped button still works while the screen updates', () => ({
@@ -338,7 +342,7 @@ atBothSizes('without BroadcastChannel the game still works', () => ({ init: () =
 
 atBothSizes('?speed=N speeds up time on this machine', () => ({ query: '?speed=60' }), async (page) => {
   await button(page, /^Go/).click();
-  await seen(page.getByText(/^Market blocks, [1-9]:/)); // a minute or more, within seconds
+  await seen(page.getByText(/^[1-9]:\d\d$/)); // a minute or more, within seconds
 });
 
 atBothSizes('an unreadable save is kept and the player is told', () => ({ state: '{broken' }), async (page) => {

@@ -5,12 +5,10 @@ import { definition, label, runnerStats } from '../sim/equipment.js';
 import { defaultLoadout, refill, saveLoadout, slotsFor } from '../sim/home.js';
 import { PACK_TYPES } from '../sim/loadout.js';
 import { RIG_TYPES } from '../sim/rig.js';
-import { LOCKED } from '../sim/storage.js';
 import { el, keyed, setText, show } from './dom.js';
 import { icon } from './icons.js';
-import { button, lockedLine, panel, ROUNDS_STEP, warning } from './parts.js';
+import { button, panel, ROUNDS_STEP, warning } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
-
 
 /** Stacks as one { id, n } per item. */
 function merged(stacks) {
@@ -49,28 +47,24 @@ function summary(ctx, onedit) {
   const missing = el('ul', { class: 'chips missing' });
   const short = el('div', { class: 'supplies' }, el('h3', { class: 'warning' }, icon('alert'), 'Missing'), missing);
   const note = warning();
-  const locked = lockedLine();
   const edit = button('Edit loadout', onedit);
   const fill = button('Refill', () => {
     const { ok, note: said } = ctx.act(refill);
     if (ok && !said) ctx.note('Loadout is complete.');
   });
-  const node = el('div', {}, about, rig, pack, short, note, locked, el('div', { class: 'actions' }, edit, fill));
+  const node = el('div', {}, about, rig, pack, short, note, el('div', { class: 'actions' }, edit, fill));
 
   node.update = (check) => {
-    const { loadout, run, equipped } = ctx.state;
+    const { loadout, equipped } = ctx.state;
     const gear = Object.values(loadout?.gear ?? {}).map(({ id }) => definition(id).name).join(', ');
-    setText(about, run ? 'Carried now.' : loadout ? `Your saved loadout${gear ? `, with ${gear}` : ''}.` : 'Picked for you. Edit it to save your own.');
+    setText(about, loadout ? `Your saved loadout${gear ? `, with ${gear}` : ''}.` : 'Picked for you. Edit it to save your own.');
     const { rigSlots, packSlots } = runnerStats(equipped);
-    rig.update(run?.rig.stacks ?? check.supplies?.rig ?? [], run?.rig.slots ?? rigSlots);
-    pack.update(run?.pack.stacks ?? check.supplies?.pack ?? [], run?.pack.slots ?? packSlots);
-    const lacks = run || check.note ? [] : check.missing; // the note lists them too
+    rig.update(check.supplies?.rig ?? [], rigSlots);
+    pack.update(check.supplies?.pack ?? [], packSlots);
+    const lacks = check.note ? [] : check.missing; // the note lists them too
     show(short, lacks.length);
     keyed(missing, lacks, ({ id, slot }) => slot ?? id, chip, (row, item) => row.update(item));
-    note.update(run ? null : check.note);
-    locked.update(run && LOCKED);
-    edit.disabled = Boolean(run);
-    fill.disabled = Boolean(run);
+    note.update(check.note);
     show(fill, loadout);
   };
   return node;
@@ -156,10 +150,6 @@ export function loadoutPanel(ctx) {
     view.querySelector('button').focus({ preventScroll: true });
   }
   node.update = (check) => {
-    if (editing && ctx.state.run) {
-      editing.remove(); // a run has started, so it can no longer be saved
-      editing = null;
-    }
     show(view, !editing);
     if (editing) editing.update();
     else view.update(check);

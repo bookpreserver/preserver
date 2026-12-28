@@ -1,0 +1,389 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stepRun } from '../../src/sim/run.js';
+import { anyRunning, equipped, fillPack, game, running } from './games.js';
+import { open, saved, SIZES } from './helpers.js';
+
+const LONG = 20000; // ms, for what takes a whole run at high speed
+const GOOD_SEED = 3; // a free kit run that gets out
+const BAD_SEED = 7; // and one that does not
+
+/** Runs a test at phone and desktop size, on a page that must end without any problems. */
+function atBothSizes(name, options, body) {
+  for (const size of SIZES) {
+    test(`${name} (${size.width}×${size.height})`, async () => {
+      const { page, close, problems } = await open({ ...size, ...options() });
+      try {
+        await body(page, size);
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
+    });
+  }
+}
+
+const button = (page, name) => page.getByRole('button', { name });
+const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
+const seen = (locator, timeout) => locator.waitFor({ state: 'visible', timeout });
+const runScreen = (page) => page.getByRole('group', { name: 'Run in progress' });
+const summary = (page) => page.getByRole('group', { name: 'Run summary' });
+const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
+const nowLine = (page) => page.getByTestId('now').textContent();
+
+/** Saves the game as it is this moment, and returns it. */
+async function snapshot(page) {
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+  return saved(page);
+}
+
+// Polls until the check holds, for things that change a moment later.
+async function eventually(check, what, tries = 100) {
+  for (let i = 0; i < tries; i++) {
+    if (await check()) return;
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
+  assert.fail(`never happened: ${what}`);
+}
+
+/** Collects what the map draws: each text, each camera position and where each figure stands. */
+function watchCanvas() {
+  window.drawn = { texts: new Set(), cameras: new Set(), places: new Set() };
+  const { fillText, setTransform, translate } = CanvasRenderingContext2D.prototype;
+  Object.assign(CanvasRenderingContext2D.prototype, {
+    fillText(text, ...rest) { window.drawn.texts.add(text); return fillText.call(this, text, ...rest); },
+    setTransform(...matrix) { window.drawn.cameras.add(matrix.map((n) => n.toFixed(1)).join()); return setTransform.apply(this, matrix); },
+    translate(x, y) { window.drawn.places.add(`${x.toFixed(1)},${y.toFixed(1)}`); return translate.call(this, x, y); },
+  });
+}
+const drawn = (page, what) => page.evaluate((key) => [...window.drawn[key]], what);
+const clearDrawn = (page) => page.evaluate(() => { for (const set of Object.values(window.drawn)) set.clear(); });
+
+atBothSizes('a full run plays out with no input and ends in a summary', () => ({
+  state: game(() => {}, GOOD_SEED), query: '?speed=60',
+}), async (page) => {
+  await button(page, /^Go/).click();
+  await seen(runScreen(page));
+  assert.equal(await button(page, /^Go/).count(), 0, 'the run screen takes the place of home');
+  await seen(summary(page), LONG);
+  await seen(page.getByRole('heading', { name: 'Back safe' }));
+  assert.equal(await runScreen(page).isVisible(), false);
+
+  await summary(page).getByRole('button', { name: 'Back home' }).click();
+  await seen(page.getByRole('img', { name: 'Your runner' }));
+  await button(page, /^Go/).click();
+  await seen(runScreen(page));
+});
+
+atBothSizes('the run screen has no control that affects the run', () => ({
+  state: running(({ run }) => run.phase === 'open'),
+}), async (page) => {
+  await seen(runScreen(page));
+  const names = await page.locator('button, a, input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable]')
+    .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).map((node) => node.textContent.trim()));
+  assert.deepEqual(names, ['Runner', 'Storage', 'Shop', 'Run again Off']);
+
+  // Tapping everything there leaves the run exactly as if nobody had.
+  const start = await saved(page);
+  await page.getByRole('img', { name: /^Map/ }).click();
+  for (const tile of await page.locator('.tile').all()) await tile.click();
+  await button(page, /^Run again/).click();
+  const after = await snapshot(page);
+  while (start.run.t < after.run.t - 0.01) stepRun(start);
+  assert.deepEqual(after.run, start.run);
+  assert.equal(after.again, true);
+});
+
+atBothSizes('locked and dangerous areas are labelled', () => ({
+  // Level 4 with the free kit: the gallery and the depot are open but too much for a pistol.
+  state: running(({ run }) => run.phase === 'walk', (state) => { state.xp = 1200; }),
+  init: watchCanvas,
+}), async (page) => {
+  await seen(runScreen(page));
+  const { run: { skipped } } = await saved(page);
+  assert.deepEqual([skipped[2], skipped[3]], ['danger', 'level']);
+  const map = page.getByRole('img', { name: /^Map/ });
+  const described = await map.evaluate((node) => document.getElementById(node.getAttribute('aria-describedby')).textContent);
+  assert.match(described, /Ministry of Culture vaults: Opens at level 12/);
+  assert.match(described, /Ration Depot 7: Too dangerous with this gear/);
+  // On the map the words may be on more than one line.
+  await eventually(async () => {
+    const texts = (await drawn(page, 'texts')).join(' ');
+    return /Opens at.* level 12/.test(texts) && /Too dangerous.* gear/.test(texts);
+  }, 'both labels are drawn on the map');
+});
+
+atBothSizes('the Now line changes and always says why the runner is leaving', () => ({
+  state: running(({ run }) => run.phase === 'open', (state) => { state.again = false; }, GOOD_SEED), query: '?speed=20',
+}), async (page) => {
+  assert.match(await nowLine(page), /^Searching /);
+  const lines = new Set();
+  const unexplained = [];
+  await page.exposeFunction('sawLine', (now, why) => {
+    lines.add(now);
+    if (lines.has('left') && !`${now} ${why}`.includes('Heading out: low on ammo')) unexplained.push(now);
+    if (now.startsWith('Heading out')) lines.add('left');
+  });
+  await page.evaluate(() => {
+    const now = document.querySelector('[data-testid=now]');
+    const why = document.querySelector('[data-testid=why]');
+    new MutationObserver(() => window.sawLine(now.textContent, why.hidden ? '' : why.textContent))
+      .observe(now.parentNode, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  await seen(summary(page), LONG);
+  assert.ok(lines.size > 5, `only ${[...lines]}`);
+  assert.ok([...lines].some((line) => line.startsWith('Walking to')));
+  assert.ok(lines.has('Heading out: low on ammo'));
+  assert.deepEqual(unexplained, []);
+  await seen(summary(page).getByText('Headed out: low on ammo'));
+});
+
+atBothSizes('while something else happens on the way out, the reason stays on screen', () => ({
+  state: anyRunning(({ run }) => run.leaving && run.phase === 'fight'),
+}), async (page) => {
+  assert.match(await nowLine(page), /^Fighting /);
+  assert.match(await page.getByTestId('why').textContent(), /^Heading out: /);
+});
+
+atBothSizes('death summary shows cause, part and hint, then offers the kit', () => ({
+  state: running(({ run }) => run.t > 110, () => {}, BAD_SEED), query: '?speed=10',
+}), async (page) => {
+  await seen(page.getByRole('heading', { name: 'Your runner died' }), LONG);
+  const { last } = await saved(page);
+  assert.deepEqual(last.death, { cause: 'shot', part: 'chest', by: 'contractor', hint: 'No armor' });
+  const card = summary(page);
+  for (const text of ['Shot in the chest by a contractor', 'Chest', 'No armor']) await seen(card.getByText(text, { exact: true }));
+  await seen(card.getByText(/^Lost: everything they carried and everything they wore/));
+  await seen(card.getByText(/Common Pistol, Common Small backpack, Common Light boots/));
+  await card.getByRole('button', { name: 'Take the free kit' }).click();
+  assert.equal(await card.isVisible(), false);
+  await seen(button(page, /^Go/));
+  await seen(button(page, /Sidearm.*Common Pistol/));
+});
+
+atBothSizes('a death with no hint leaves it out, and offers Refill when a loadout is saved', () => {
+  const state = anyRunning(({ run }) => run.fight, (home) => {
+    equipped()(home);
+    home.loadout = { gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'm_light', n: 3 }], pack: [] };
+    home.items.m_light = 9;
+    home.equipment.push(structuredClone({ ...home.equipped.primary, uid: 900 }));
+  });
+  state.body.parts.chest.hp = 0.001; // the next hit there is the last
+  return { state, query: '?speed=10' };
+}, async (page) => {
+  await seen(page.getByRole('heading', { name: 'Your runner died' }), LONG);
+  assert.equal((await saved(page)).last.death.hint, null);
+  assert.equal(await summary(page).getByText('What went wrong').count(), 0);
+  assert.equal(await button(page, 'Take the free kit').isVisible(), false);
+  await summary(page).getByRole('button', { name: 'Refill' }).click();
+  await seen(button(page, /Primary.*Rare Assault rifle/));
+});
+
+/** About to finish a search. */
+const searching = (state) => state.run.phase === 'open' && state.run.timer < 1.5;
+
+atBothSizes('loot reveal never delays the run', () => ({
+  state: running((state, events) => {
+    if (!searching(state)) return false;
+    const [opened] = play(structuredClone(state), 20).filter(({ type }) => type === 'opened');
+    return opened?.items.length > 0;
+  }, () => {}, 2),
+}), async (page) => {
+  const before = await snapshot(page);
+  await seen(reveal(page).locator('.hero'));
+  await eventually(async () => !/^Searching/.test(await nowLine(page)), 'the runner moves on', 10);
+  const during = await snapshot(page);
+  // Every tenth of a second that passed was played, and nothing else happened.
+  assert.equal(Math.round((during.run.t - before.run.t) * 10), Math.round((during.at - before.at) / 100));
+  while (before.run.t < during.run.t - 0.01) stepRun(before);
+  assert.deepEqual(during.run, before.run);
+  const box = await reveal(page).boundingBox();
+  for (const other of [page.getByRole('img', { name: /^Map/ }), page.getByTestId('now')]) {
+    const { x, y, width, height } = await other.boundingBox();
+    assert.ok(x >= box.x + box.width || box.x >= x + width || y >= box.y + box.height || box.y >= y + height, 'the reveal covers nothing');
+  }
+});
+
+/** Plays some ticks and returns the events. */
+function play(state, ticks) {
+  const events = [];
+  for (let n = 0; n < ticks && state.run; n++) events.push(...stepRun(state));
+  return events;
+}
+
+atBothSizes('a swap names what was dropped and what was kept', () => {
+  const state = anyRunning((at) => {
+    if (!searching(at)) return false;
+    fillPack(at);
+    return play(structuredClone(at), 20).some(({ type }) => type === 'dropped');
+  });
+  return { state };
+}, async (page) => {
+  await seen(reveal(page).getByText(/^Swapped .+ for .+/));
+});
+
+atBothSizes('reduced motion turns off shake and bursts', () => ({
+  state: running(({ run }) => run.phase === 'walk' && run.t > 1), init: watchCanvas,
+}), async (page) => {
+  // What happens on the map, with motion and without.
+  const kinds = (reduced) => page.evaluate(async (still) => {
+    const { createFx, playEvents } = await import('/src/ui/mapFx.js');
+    const state = JSON.parse(localStorage.getItem('preserver.v2'));
+    const fx = createFx({ reduced: still });
+    const [{ id }] = state.run.containers;
+    playEvents(fx, state, [
+      { type: 'opened', container: id, kind: 'crate', items: [{ id: 'beans', n: 1, kept: 1 }], equipment: [], cash: 0, coins: 0 },
+      { type: 'fight', group: state.run.groups[0].id },
+      { type: 'shot', from: 0, to: 'runner', hit: true, crit: false, dmg: 14 },
+    ]);
+    return { kinds: [...new Set(fx.list.map(({ kind }) => kind))], shake: fx.shake };
+  }, reduced);
+  const lively = await kinds(false);
+  const calm = await kinds(true);
+  assert.ok(lively.shake > 0 && lively.kinds.includes('burst'));
+  assert.ok(calm.shake === 0 && !calm.kinds.includes('burst'));
+  assert.ok(calm.kinds.includes('number'), 'damage is still shown');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await clearDrawn(page);
+  await page.waitForTimeout(800);
+  assert.ok((await drawn(page, 'places')).length > 5, 'the runner still moves');
+});
+
+for (const reduced of [true, false]) {
+  atBothSizes(`the map ${reduced ? 'holds still' : 'shakes and zooms'} in a fight ${reduced ? 'with reduced motion' : 'otherwise'}`, () => ({
+    // Reduced: in a fight, where the runner stands still. Otherwise: about to walk into one.
+    state: anyRunning((state) => (reduced
+      ? state.run.fight?.t > 0.2
+      : state.run.phase === 'walk' && play(structuredClone(state), 6).some(({ type }) => type === 'fight'))),
+    init: watchCanvas,
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
+  }), async (page) => {
+    await seen(runScreen(page));
+    await clearDrawn(page);
+    await page.waitForTimeout(1500);
+    const { length } = await drawn(page, 'cameras');
+    // One camera for the map and one for what is drawn over it.
+    if (reduced) assert.ok(length <= 2, `${length} cameras`);
+    else assert.ok(length > 8, `${length} cameras`);
+  });
+}
+
+atBothSizes('a message says so when a run ends while another tab is open, and the summary waits', () => ({
+  state: running(({ run }) => run.target === 'exit' && run.timer < 3, () => {}, GOOD_SEED),
+}), async (page) => {
+  await tab(page, 'Shop');
+  await seen(page.getByRole('status').getByText(/^Your runner is back safe/));
+  await tab(page, 'Runner');
+  await seen(summary(page));
+});
+
+atBothSizes('a summary survives one reload, and an old one is not shown', () => ({
+  state: running(({ run }) => run.target === 'exit' && run.timer < 1, () => {}, GOOD_SEED),
+}), async (page) => {
+  await seen(summary(page));
+  await page.reload();
+  await seen(summary(page));
+  await summary(page).getByRole('button', { name: 'Back home' }).click();
+  await page.reload();
+  await seen(button(page, /^Go/));
+  assert.equal(await summary(page).isVisible(), false);
+});
+
+atBothSizes('with run again on, the summary is short and the next run takes over', () => ({
+  state: running(({ run }) => run.target === 'exit' && run.timer < 1, (state) => {
+    state.again = true;
+    state.orders.leaveAt = 0;
+    Object.assign(state.items, { medkit: 9, bandage: 9, tourniquet: 9, splint: 9, surgery: 9, painkiller: 9 });
+  }, GOOD_SEED),
+}), async (page) => {
+  await seen(page.getByText(/^Back safe/).first());
+  assert.equal(await page.getByRole('heading', { name: 'Back safe' }).isVisible(), false, 'no full summary');
+  await eventually(async () => (await snapshot(page)).run?.t > 0, 'the next run starts by itself');
+  await seen(runScreen(page));
+  await seen(reveal(page).getByText(/^Last run: back safe/));
+});
+
+atBothSizes('a run at very high speed leaves no backlog of effects', () => ({
+  state: game(() => {}, GOOD_SEED), query: '?speed=300',
+}), async (page) => {
+  const most = await page.evaluate(async () => {
+    const { createFx, playEvents } = await import('/src/ui/mapFx.js');
+    const { newState } = await import('/src/state/state.js');
+    const { go } = await import('/src/sim/home.js');
+    const { stepRun } = await import('/src/sim/run.js');
+    const state = newState(3, 0);
+    go(state, 'blocks');
+    const events = [];
+    while (events.length < 400) events.push(...Array.from({ length: 50 }, () => stepRun(state)).flat(), { type: 'shot', from: 'runner', to: 0, hit: true, dmg: 1 });
+    const fx = createFx({ reduced: false });
+    playEvents(fx, state, events);
+    return { count: fx.list.length, last: Math.max(...fx.list.map(({ at }) => at)) - performance.now() };
+  });
+  assert.ok(most.count <= 40, `${most.count} effects`);
+  assert.ok(most.last < 1000, `the last starts in ${most.last} ms`);
+  await button(page, /^Go/).click();
+  await seen(summary(page), LONG);
+});
+
+atBothSizes('nothing is drawn while another tab is open', () => ({
+  state: running(({ run }) => run.phase === 'open'), init: watchCanvas,
+}), async (page) => {
+  await seen(runScreen(page));
+  await eventually(async () => (await drawn(page, 'cameras')).length > 0, 'the map is drawn');
+  await tab(page, 'Storage');
+  await page.waitForTimeout(100);
+  await clearDrawn(page);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await drawn(page, 'cameras'), []);
+  await tab(page, 'Runner');
+  await eventually(async () => (await drawn(page, 'cameras')).length > 0, 'it starts again');
+});
+
+atBothSizes('the live region speaks up for a fight and not for every step', () => ({
+  state: running(({ run }) => run.t > 5, () => {}, GOOD_SEED), query: '?speed=20',
+}), async (page) => {
+  await page.evaluate(() => {
+    window.said = [];
+    const region = document.querySelector('#runner > [role=status]');
+    new MutationObserver(() => window.said.push(region.textContent)).observe(region, { subtree: true, childList: true, characterData: true });
+  });
+  await seen(summary(page), LONG);
+  const said = (await page.evaluate(() => window.said)).filter(Boolean);
+  assert.ok(said.some((text) => text.startsWith('Fighting ')), said.join(' | '));
+  assert.ok(said.includes('Heading out: low on ammo'), said.join(' | '));
+  assert.match(said.at(-1), /^Back safe/);
+  assert.ok(!said.some((text) => /^(Walking|Searching)/.test(text)));
+});
+
+/** A runner with every kind of injury, a full backpack of long names and a long fight ahead. */
+const crowded = () => {
+  const state = anyRunning(({ run }) => run.fight, equipped('ashotgun'));
+  fillPack(state);
+  const { parts } = state.body;
+  Object.assign(parts.armR, { hp: 0, zero: true, bleed: 2, broken: true });
+  Object.assign(parts.legL, { hp: 20, bleed: 1, broken: true });
+  Object.assign(state.run.found, { cash: 123456, coins: 12 });
+  state.run.leaving = 'supplies';
+  return state;
+};
+
+for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) {
+  test(`the run screen fits (${width} wide)`, async () => {
+    const { page, close, problems } = await open({ width, height: 800, state: crowded() });
+    try {
+      await seen(runScreen(page));
+      const { wide, cut } = await page.evaluate(() => ({
+        wide: document.documentElement.scrollWidth - innerWidth,
+        cut: [...document.querySelectorAll('.run *')]
+          .filter((node) => node.childElementCount === 0 && node.scrollWidth > node.clientWidth + 1 && node.clientWidth > 1)
+          .map((node) => node.textContent),
+      }));
+      assert.ok(wide <= 0, `${wide} px too wide`);
+      assert.deepEqual(cut, []);
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}

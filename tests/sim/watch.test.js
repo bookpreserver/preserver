@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import B from '../../src/data/balance.js';
+import { MAPS } from '../../src/data/maps.js';
+import { makeGun } from '../../src/sim/equipment.js';
+import { startFight } from '../../src/sim/fight.js';
+import { deathText } from '../../src/sim/nowText.js';
+import { beginRun, stepRun } from '../../src/sim/run.js';
+import { areaStatus, attackKind, gunInHand, progress, spareAmmo } from '../../src/sim/watch.js';
+import { kitSupplies, newState } from '../../src/state/state.js';
+
+function kitRun() {
+  const state = newState(1, 0);
+  beginRun(state, 'blocks', kitSupplies());
+  return state;
+}
+
+test('areaStatus says what is locked, too dangerous, finished and still to open', () => {
+  const { run } = kitRun();
+  run.skipped = { 1: 'danger', 3: 'level' };
+  const [opened, ...rest] = run.containers.filter(({ area }) => area === 0);
+  opened.open = true;
+  for (const box of run.containers) if (box.area === 2) box.open = true;
+  run.groups.find(({ area }) => area === 0).done = true;
+
+  const areas = areaStatus(run);
+  assert.deepEqual(areas.map(({ state }) => state), ['open', 'danger', 'done', 'level']);
+  assert.deepEqual(areas.map(({ text }) => text), [
+    `1 of ${rest.length + 1} opened`, 'Too dangerous with this gear', 'Everything opened', 'Opens at level 12',
+  ]);
+  assert.deepEqual(areas.map(({ name }) => name), MAPS.blocks.areas.map(({ name }) => name));
+  assert.equal(areas[0].groups, run.groups.filter(({ area }) => area === 0).length - 1);
+});
+
+test('gunInHand is the primary, or the sidearm without one, and the active gun in a fight', () => {
+  const state = kitRun();
+  const { sidearm } = state.equipped;
+  assert.equal(gunInHand(state), sidearm);
+  state.equipped.primary = makeGun(state, state, 'smg', 0);
+  assert.equal(gunInHand(state), state.equipped.primary);
+  state.run.fight = startFight(state.run.groups[0]);
+  assert.equal(gunInHand(state), state.equipped.primary, 'before the first shot');
+  state.run.fight.runner.active = 'sidearm';
+  assert.equal(gunInHand(state), sidearm);
+  state.run.fight.runner.active = 'fists';
+  assert.equal(gunInHand(state), null);
+});
+
+test('spareAmmo counts full, part-full and empty magazines and loose rounds for the gun', () => {
+  const state = newState(1, 0);
+  const rig = {
+    slots: 9,
+    stacks: [
+      { id: 'm_light', n: 3, rounds: [30, 11, 0] }, { id: 'm_light_x', n: 2, rounds: [60, 30] }, { id: 'm_heavy', n: 1, rounds: [10] },
+      { id: 'r_light', n: 60 }, { id: 'r_light', n: 5 }, { id: 'r_shell', n: 7 }, { id: 'bandage', n: 2 },
+    ],
+  };
+  const spares = (id) => spareAmmo(rig, makeGun(state, state, id, 0));
+  assert.deepEqual(spares('arifle'), { full: 2, part: 2, empty: 1, loose: 65 });
+  assert.deepEqual(spares('pump'), { full: 0, part: 0, empty: 0, loose: 7 });
+  assert.deepEqual(spares('lrifle'), { full: 0, part: 0, empty: 0, loose: 0 });
+});
+
+test('progress runs from 0 to 1 over a search, and is null while walking', () => {
+  const state = kitRun();
+  assert.equal(progress(state), null);
+  while (state.run.phase !== 'open') stepRun(state);
+  assert.equal(progress(state), 0);
+  let last = 0;
+  for (;;) {
+    stepRun(state);
+    if (state.run.phase !== 'open') break;
+    assert.ok(progress(state) > last && progress(state) <= 1);
+    last = progress(state);
+  }
+  assert.ok(last > 0.98, `${last}`);
+});
+
+test('progress covers treating, refilling, eating and waiting at the exit', () => {
+  const state = kitRun();
+  const { run } = state;
+  Object.assign(run, { phase: 'treat', doing: { med: 'medkit', part: 'chest' }, timer: (B.body.treatTime.medkit * run.stats.treat) / 2 });
+  assert.equal(progress(state), 0.5);
+  Object.assign(run, { phase: 'refill', timer: B.run.refill / 2 });
+  assert.equal(progress(state), 0.5);
+  Object.assign(run, { phase: 'eat', timer: B.run.eat / 4 });
+  assert.equal(progress(state), 0.75);
+  Object.assign(run, { phase: 'walk', target: 'exit', timer: B.run.exfil / 2 });
+  assert.equal(progress(state), 0.5);
+  run.pos = [20, 20];
+  assert.equal(progress(state), null);
+});
+
+test('attackKind follows what a guard fires', () => {
+  assert.deepEqual(['enforcer', 'riot', 'drone', 'hound'].map(attackKind), ['light', 'shell', 'cell', null]);
+});
+
+test('deathText says what did it, and where', () => {
+  assert.equal(deathText({ cause: 'shot', part: 'chest', by: 'enforcer' }), 'Shot in the chest by an enforcer');
+  assert.equal(deathText({ cause: 'shot', part: 'head', by: 'hound' }), 'Mauled by a hound');
+  assert.equal(deathText({ cause: 'bleed', part: 'chest', by: null }), 'Bled out from a chest wound');
+  assert.equal(deathText({ cause: 'starved', part: 'head', by: null }), 'Died of hunger or thirst');
+});

@@ -85,6 +85,9 @@ const ctx = {
   },
   note,
   redraw,
+  /** The game time now in ms, which state.at follows, and how many times faster than real time it goes. */
+  time: () => now(),
+  speed,
   /** Opens a tab by id. */
   go: openTab,
 };
@@ -107,8 +110,14 @@ function saveNow() {
 
 function passTime(open) {
   const to = now();
-  if (speed > 1 && open) while (to - state.at > MAX_STEP) advance(state, state.at + MAX_STEP, true);
-  advance(state, to, open);
+  const events = [];
+  if (speed > 1 && open) while (to - state.at > MAX_STEP) events.push(...advance(state, state.at + MAX_STEP, true));
+  events.push(...advance(state, to, open));
+  runnerView.play(events);
+  const end = events.findLast(({ type }) => type === 'finished');
+  if (!end) return;
+  saveNow();
+  if (current !== 'runner') note(end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.');
 }
 
 /** Reads the save, unless the game in memory is newer and could not be saved, and starts playing. */

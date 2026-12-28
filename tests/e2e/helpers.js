@@ -36,10 +36,10 @@ async function serve() {
  * when there is none yet, so it survives reloads and further tabs. `init` runs in every page first.
  * `problems` collects console errors, failed loads and requests to other sites.
  */
-export async function open({ width, height, state, query = '', init, scale = 1 }) {
+export async function open({ width, height, state, query = '', init, scale = 1, reducedMotion }) {
   const server = await serve();
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 600 });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: width < 600, reducedMotion });
   context.setDefaultTimeout(5000);
 
   const origin = `http://127.0.0.1:${server.address().port}`;

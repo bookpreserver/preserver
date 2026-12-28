@@ -1,5 +1,5 @@
-/* The Runner tab. */
-#runner {
+/* The Runner tab at home. */
+.home {
   display: grid;
   min-height: calc(100dvh - var(--header-height) - var(--bottom-bar)); /* so the dock is always at the bottom */
   grid-template-rows: auto auto 1fr auto;
@@ -118,24 +118,6 @@
   color: var(--pink-text);
   font-size: 13px;
   font-weight: 600;
-}
-
-.running {
-  display: grid;
-  margin-top: 8px;
-  padding: 10px 14px;
-  background: #0b2026;
-  border-left: 3px solid var(--cyan);
-}
-
-.running span {
-  color: var(--cyan);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.running b {
-  font-size: 17px;
 }
 
 .meters {
@@ -523,7 +505,7 @@ input[type='range']:disabled {
 }
 
 @media (min-width: 1000px) {
-  #runner {
+  .home {
     grid-template-areas: 'gear stage plans' 'gear dock plans';
     grid-template-columns: minmax(230px, 1fr) minmax(310px, 400px) minmax(230px, 1fr);
     min-height: 0;

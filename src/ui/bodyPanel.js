@@ -3,11 +3,10 @@
 
 import B, { PARTS } from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
-import { MAPS } from '../data/maps.js';
 import { restNeeded, total, treatments } from '../sim/body.js';
 import { use } from '../sim/home.js';
 import { el, keyed, setAttr, setText, show, svg } from './dom.js';
-import { duration, timeLeft } from './format.js';
+import { timeLeft } from './format.js';
 import { icon } from './icons.js';
 import { bar, button, PART_NAMES } from './parts.js';
 import { BODY } from './silhouettes.js';
@@ -53,7 +52,8 @@ function figure() {
   return node;
 }
 
-function readout(name) {
+/** A part's HP and injuries. */
+export function readout(name) {
   const hp = el('b');
   const level = bar();
   const wounds = el('span', { class: 'wounds' });
@@ -62,13 +62,14 @@ function readout(name) {
     setText(hp, `${Math.ceil(part.hp)}/${part.max}`);
     level.update(part.hp / part.max);
     const list = injuries(part);
-    if (show(wounds, list.length)) setText(wounds, list.join(', '));
+    if (show(wounds, list.length)) setText(wounds, list.join(', ').replace(/, [A-Z]/g, (start) => start.toLowerCase()));
     node.classList.toggle('hurt', part.zero || part.hp / part.max < HURT_BELOW);
   };
   return node;
 }
 
-function meter(name, art) {
+/** Food or water. */
+export function meter(name, art) {
   const value = el('b');
   const level = bar(name.toLowerCase());
   const node = el('div', { class: 'meter' }, icon(art), el('span', {}, name), value, level);
@@ -110,9 +111,6 @@ export function bodyPanel(ctx) {
   const food = meter('Food', 'bowl');
   const water = meter('Water', 'drop');
   const wounds = el('ul', { class: 'wound-list' });
-  const now = el('b');
-  const where = el('span');
-  const running = el('div', { class: 'running' }, where, now);
 
   const node = el('div', { class: 'stage' },
     el('p', { class: 'overall' }, el('span', {}, 'Health '), overall, rest),
@@ -120,30 +118,24 @@ export function bodyPanel(ctx) {
       el('ul', {}, LEFT.map((name) => readouts[name])),
       drawing,
       el('ul', {}, RIGHT.map((name) => readouts[name]))),
-    running,
     el('div', { class: 'meters' }, food, water),
     wounds);
 
   node.update = () => {
-    const { body, run, items } = ctx.state;
+    const { body, items } = ctx.state;
     drawing.update(body);
     for (const name of PARTS) readouts[name].update(body.parts[name]);
     setText(overall, `${Math.floor(total(body) * 100)}%`);
     const { heal, mend } = restNeeded(body);
     const longest = Math.max(heal, mend);
-    if (show(rest, longest && !run)) setText(rest, `Healed by rest in ${timeLeft(longest)}`);
+    if (show(rest, longest)) setText(rest, `Healed by rest in ${timeLeft(longest)}`);
     food.update(body.food);
     water.update(body.water);
 
     // Medkits and painkillers are only worth a line if there is one to use.
-    const list = run ? [] : treatments(body).filter(({ med, part }) => part || items[med]);
+    const list = treatments(body).filter(({ med, part }) => part || items[med]);
     show(wounds, list.length);
     keyed(wounds, list, ({ med, part }) => `${med} ${part}`, (wound) => woundRow(ctx, wound), (row) => row.update());
-
-    if (show(running, run)) {
-      setText(where, `${MAPS[run.map].name}, ${duration(run.t)}`);
-      setText(now, run.now);
-    }
   };
   return node;
 }

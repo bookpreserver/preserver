@@ -146,11 +146,15 @@ function noticedBy({ groups, pos: [x, y], skipped }) {
   ));
 }
 
-function startSearch({ run, body }) {
-  const container = targetContainer(run);
-  const { type } = container;
-  const time = RULES.search * CONTAINERS[type].search * run.stats.search[type] * penalties(body).search;
-  startPhase(run, 'open', text.searchingText(run.map, container), time);
+/** Seconds it takes to search the container the runner is at, from start to finish. */
+export function searchTime({ run, body }) {
+  const { type } = targetContainer(run);
+  return RULES.search * CONTAINERS[type].search * run.stats.search[type] * penalties(body).search;
+}
+
+function startSearch(state) {
+  const { run } = state;
+  startPhase(run, 'open', text.searchingText(run.map, targetContainer(run)), searchTime(state));
 }
 
 function openContainer(state, events) {

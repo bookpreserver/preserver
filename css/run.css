@@ -1,0 +1,707 @@
+/* The run screen and the summary after it. */
+.run {
+  display: grid;
+  padding: 8px 0 14px;
+  gap: 7px;
+}
+
+/* On one column the finds go above health. */
+.run-side { display: contents; }
+.loot { order: 1; }
+.gun { order: 2; }
+.vitals { order: 3; }
+.haul { order: 4; }
+.run-again { order: 5; }
+
+.run h2:focus,
+.summary h2:focus {
+  outline: none;
+}
+
+.run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.time {
+  flex: none;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.found {
+  margin-left: auto;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.found .coins {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.found .icon {
+  width: 16px;
+  height: 16px;
+  margin-bottom: -2px;
+}
+
+/* --- The map --- */
+
+.map-frame {
+  height: clamp(230px, 100dvh - var(--header-height) - var(--bottom-bar) - 428px, 420px);
+  margin: 0 calc(-1 * var(--side));
+  background: #0a0d0e;
+  border-block: 1px solid var(--line);
+}
+
+.map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Now --- */
+
+.now-box {
+  display: grid;
+  min-height: 44px;
+  align-content: center;
+  padding: 5px 12px;
+  background: #0b2026;
+  border-left: 3px solid var(--cyan);
+}
+
+.now {
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.why-leaving {
+  color: var(--lime);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.leaving .now-box {
+  background: #1d2a08;
+  border-color: var(--lime);
+}
+
+/* --- The lootbox --- */
+
+.loot {
+  display: grid;
+  min-height: 94px;
+}
+
+.loot-none {
+  display: grid;
+  align-content: center;
+  padding: 8px 14px;
+  border: 1px dashed var(--line);
+  color: var(--dim);
+}
+
+.loot-card {
+  --tint: color-mix(in srgb, var(--rarity) 15%, #0b0d0e);
+
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px 7px 10px;
+  background: linear-gradient(90deg, var(--tint), #0b0d0e 75%);
+  border: 1px solid var(--rarity);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  animation: loot-in 0.45s;
+}
+
+.loot-card.nothing {
+  border-color: var(--line);
+}
+
+.loot-card.good {
+  --tint: color-mix(in srgb, var(--rarity) 34%, #0b0d0e);
+
+  animation: loot-in 0.45s, loot-glow 1.3s 0.45s ease-out;
+}
+
+.loot-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.loot-art {
+  position: relative;
+  width: 52px;
+  overflow: visible;
+  fill: #14181a;
+  stroke: #cdd5d4;
+  stroke-width: 2.4;
+  animation: loot-shake 0.45s ease-in;
+}
+
+.loot-lid {
+  transform: translateY(-3px) rotate(-38deg);
+  transform-origin: 8px 24px;
+  animation: loot-lid 0.18s 0.45s ease-out backwards;
+}
+
+.loot-rays {
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  background: repeating-conic-gradient(var(--rarity) 0 7deg, transparent 7deg 24deg);
+  mask: radial-gradient(#000, transparent 66%);
+  opacity: 0.22;
+  animation: loot-rays 0.9s 0.45s ease-out backwards;
+}
+
+.good .loot-rays {
+  width: 210px;
+  height: 210px;
+  opacity: 0.45;
+}
+
+.nothing .loot-rays {
+  display: none;
+}
+
+.loot-text {
+  position: relative;
+  line-height: 1.25;
+}
+
+.loot-from {
+  display: flex;
+  gap: 9px;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.loot-from em {
+  animation: loot-hero 0.25s 0.55s ease-out backwards;
+  font-stretch: 115%;
+  font-style: normal;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 0 2px;
+  font-size: 17px;
+  animation: loot-hero 0.3s 0.5s ease-out backwards;
+}
+
+.hero b {
+  font-weight: 800;
+}
+
+.hero .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.good .hero {
+  font-size: 20px;
+  animation-duration: 0.5s;
+  animation-name: loot-hero-good;
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  animation: loot-hero 0.25s 0.7s ease-out backwards;
+}
+
+.others .dim {
+  font-size: 12.5px;
+}
+
+.swap {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  animation: loot-hero 0.25s 0.85s ease-out backwards;
+}
+
+/* The colour gives the find away, so it waits for the box to open. */
+@keyframes loot-in {
+  0%,
+  90% {
+    background: #0b0d0e;
+    border-color: var(--line);
+  }
+}
+
+@keyframes loot-glow {
+  20% {
+    box-shadow: inset 0 0 60px 12px var(--rarity);
+  }
+}
+
+@keyframes loot-shake {
+  20% { transform: rotate(-4deg); }
+  40% { transform: rotate(5deg); }
+  60% { transform: rotate(-7deg) scale(1.05); }
+  80% { transform: rotate(7deg) scale(1.1); }
+}
+
+@keyframes loot-lid {
+  from { transform: none; }
+}
+
+@keyframes loot-rays {
+  from { opacity: 0; transform: scale(0.2) rotate(-50deg); }
+  35% { opacity: 1; }
+}
+
+@keyframes loot-hero {
+  from { opacity: 0; transform: translateY(9px) scale(0.9); }
+}
+
+@keyframes loot-hero-good {
+  from { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.12); }
+}
+
+/* --- Health, gun and haul --- */
+
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px 14px;
+}
+
+.vitals .readout {
+  align-content: start;
+  gap: 2px 4px;
+  font-size: 13px;
+}
+
+.vitals .wounds {
+  font-size: 12.5px;
+  font-stretch: 85%;
+  line-height: 1.15;
+}
+
+.vitals .meter {
+  gap: 2px 5px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.vitals .meter .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.vitals .meter .bar {
+  height: 4px;
+}
+
+.gun {
+  display: grid;
+  grid-template-columns: 58px 1fr auto;
+  align-items: center;
+  gap: 1px 10px;
+  padding: 4px 10px 5px;
+  background: var(--panel);
+  line-height: 1.2;
+}
+
+.gun-pic {
+  grid-row: span 3;
+}
+
+.gun-pic .gun-art {
+  width: 58px;
+}
+
+.loaded {
+  font-size: 17px;
+}
+
+.gun .bar,
+.spare {
+  grid-column: 2 / -1;
+}
+
+.spare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.gun.low .loaded {
+  color: var(--pink-text);
+}
+
+.haul {
+  display: grid;
+  gap: 7px;
+}
+
+.haul-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--dim);
+}
+
+.haul-head b {
+  color: var(--text);
+}
+
+.haul-head b.full {
+  color: var(--lime);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 5px;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  height: 37px;
+  background: color-mix(in srgb, var(--rarity) 13%, var(--panel));
+  border-bottom: 3px solid var(--rarity);
+  place-items: center;
+}
+
+.tile:not(.vacant) {
+  animation: tile-in 0.35s ease-out;
+}
+
+.tile.vacant {
+  background: none;
+  border: 1px dashed #333b3d;
+}
+
+.tile .gun-art {
+  width: 40px;
+}
+
+.tile-n {
+  position: absolute;
+  right: 3px;
+  bottom: 0;
+  font-size: 12px;
+  font-weight: 750;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.tile-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@keyframes tile-in {
+  from { filter: brightness(2.6); transform: scale(0.5); }
+  60% { transform: scale(1.12); }
+}
+
+.meds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.meds li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.meds .icon {
+  width: 19px;
+  height: 19px;
+  color: var(--cyan);
+}
+
+.run-again {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* --- Summary --- */
+
+.summary {
+  display: grid;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 0;
+  gap: 14px;
+}
+
+.summary-head {
+  padding: 16px;
+  background: linear-gradient(90deg, #223008, transparent);
+  border-left: 5px solid var(--lime);
+}
+
+.summary h2 {
+  color: var(--lime);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.dead .summary-head {
+  background: linear-gradient(90deg, #3a0f20, transparent);
+  border-color: var(--pink);
+}
+
+.dead h2 {
+  color: var(--pink-text);
+}
+
+.summary-why {
+  margin-top: 5px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column-reverse;
+  flex: 1 1 40%;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+
+.result dt {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.result dd {
+  font-size: 19px;
+  font-stretch: 110%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.result.big dd {
+  font-size: 28px;
+}
+
+.result.coins dd {
+  color: var(--cyan);
+}
+
+.result.hint dd {
+  color: var(--cyan);
+}
+
+.losses {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: #2b0d19;
+}
+
+.losses .dim {
+  color: #d3bcc5;
+}
+
+.level-up {
+  padding: 10px 14px;
+  background: var(--lime);
+  color: #0a0b0b;
+  font-size: 18px;
+  font-stretch: 115%;
+  font-weight: 850;
+}
+
+.haul-list {
+  display: grid;
+  gap: 6px;
+}
+
+.haul-row {
+  padding: 8px 10px 10px;
+  background: var(--panel);
+  border-left: 4px solid var(--rarity);
+}
+
+.haul-row .chip .icon {
+  color: inherit;
+}
+
+.summary-note {
+  color: var(--pink-text);
+}
+
+.kept-xp {
+  color: var(--dim);
+}
+
+.summary-actions {
+  position: sticky;
+  bottom: var(--bottom-bar);
+  display: flex;
+  gap: 8px;
+  padding: 10px 0;
+  background: var(--bg);
+}
+
+.summary-actions .button {
+  min-height: 54px;
+  flex: 1;
+  font-size: 17px;
+}
+
+.short-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: #1d2a08;
+  border-left: 3px solid var(--lime);
+}
+
+.short-summary p {
+  flex: 1 1 260px;
+}
+
+/* --- Wider screens --- */
+
+@media (min-width: 720px) {
+  .vitals {
+    grid-template-columns: repeat(20, 1fr);
+    gap: 7px 16px;
+  }
+
+  .vitals li {
+    order: 1;
+    grid-column: span 5;
+  }
+
+  .vitals .supply,
+  .vitals li:nth-child(-n + 3) {
+    order: 0;
+    grid-column: span 4;
+  }
+
+  .result:not(.big) {
+    flex-basis: 20%;
+  }
+
+  .map-frame {
+    height: min(56vw, 100dvh - var(--header-height) - var(--bottom-bar) - 372px);
+    min-height: 300px;
+    margin: 0;
+    border: 1px solid var(--line);
+  }
+}
+
+@media (min-width: 1000px) {
+  .run {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 27vw, 330px);
+    grid-template-rows: auto auto auto auto 1fr;
+    align-items: start;
+    gap: 10px 20px;
+    padding-top: 14px;
+  }
+
+  .run-head,
+  .map-frame,
+  .now-box,
+  .vitals {
+    grid-column: 1;
+  }
+
+  .run-side {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    gap: 12px;
+  }
+
+  .run-head h2 {
+    font-size: 20px;
+  }
+
+  .map-frame {
+    height: clamp(300px, 100dvh - var(--header-height) - 250px, 600px);
+  }
+
+  .loot {
+    min-height: 126px;
+  }
+
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tile {
+    display: flex;
+    height: 36px;
+    align-items: center;
+    gap: 7px;
+    padding: 0 26px 0 7px;
+    border-bottom: 0;
+    border-left: 3px solid var(--rarity);
+  }
+
+  .tile.vacant {
+    height: 36px;
+  }
+
+  .tile-n {
+    right: 7px;
+    bottom: 9px;
+  }
+
+  .tile-name {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: 13px;
+    font-stretch: 85%;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .tile .icon,
+  .tile .gun-art {
+    width: 20px;
+  }
+}
