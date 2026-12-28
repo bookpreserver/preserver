@@ -9,9 +9,12 @@ import { RIG_TYPES } from './rig.js';
 import { add, isCount, refuse, take, unloadGun } from './storage.js';
 import { levelOf } from './xp.js';
 
+/** What the shop asks for one of an item. */
+export const itemPrice = (id) => ITEMS[id].value;
+
 // Everything ever sold, with the level it opens at.
 const CATALOGUE = [
-  ...B.shop.items.map((id) => ({ id, rarity: ITEMS[id].rarity, price: ITEMS[id].value, level: 1 })),
+  ...B.shop.items.map((id) => ({ id, rarity: ITEMS[id].rarity, price: itemPrice(id), level: 1 })),
   ...[...Object.values(GUNS), ...Object.values(GEAR)].flatMap(({ id, price, level }) => (
     B.shop.equipmentDelay.map((delay, rarity) => (
       { id, rarity, price: Math.round(price * B.rarity.price[rarity]), level: level + delay }

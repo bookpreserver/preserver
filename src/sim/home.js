@@ -4,14 +4,14 @@
 import B from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { applyTreatment, consume, nextMeal, nextTreatment, recover, shouldLeave, total, treatable } from './body.js';
+import { applyTreatment, consume, isWellDown, nextMeal, nextTreatment, recover, shouldLeave, total, treatable, treatments } from './body.js';
 import { carriedGuns, definition } from './equipment.js';
 import { go, waitingForCells } from './loadout.js';
 import { RIG_TYPES } from './rig.js';
 import { add, LOCKED, refuse, stow, take } from './storage.js';
 import { gainXp } from './xp.js';
 
-export { buy, confirmsSale, itemSellPrice, sellEquipment, sellItem, shopStock } from './shop.js';
+export { buy, confirmsSale, itemPrice, itemSellPrice, sellEquipment, sellItem, shopStock } from './shop.js';
 export { checkGo, defaultLoadout, go, kitOffered, refill, saveLoadout, slotsFor, takeKit } from './loadout.js';
 
 // Rounding slack, so that many small steps add up the same as one big one.
@@ -83,6 +83,30 @@ function treat(state, med, chosen) {
   take(state.items, med, 1);
   applyTreatment(state.body, med, part);
   return { ok: true };
+}
+
+/** Something to eat or drink that raises a meter: the smallest there is in storage, else the cheapest sold. */
+function mealFor({ items }, meter) {
+  const type = { food: 'food', water: 'drink' }[meter];
+  const those = (ids) => ids.filter((id) => ITEMS[id].type === type);
+  const [smallest] = those(Object.keys(items)).sort((a, b) => ITEMS[a][meter] - ITEMS[b][meter] || ITEMS[a].value - ITEMS[b].value);
+  const [cheapest] = those(B.shop.items).sort((a, b) => ITEMS[a].value - ITEMS[b].value);
+  return smallest ?? cheapest;
+}
+
+/**
+ * What to put right before the next run, most serious first: { id, part, meter }, where `id` is the item that
+ * does it, owned or not, and `part` or `meter` what it is for, or null. `turnsBack` is what checkGo said.
+ * Medkits and painkillers are only worth a line if there is one to use, but for a medkit that is needed.
+ */
+export function remedies(state, turnsBack) {
+  const { body, items } = state;
+  const needsMedkit = turnsBack === 'hurt' || isWellDown(body);
+  const wounds = treatments(body)
+    .filter(({ med, part }) => part || items[med] || (med === 'medkit' && needsMedkit))
+    .map(({ med, part }) => ({ id: med, part, meter: null }));
+  const low = ['food', 'water'].filter((meter) => [meter, 'supplies'].includes(turnsBack));
+  return [...wounds, ...low.map((meter) => ({ id: mealFor(state, meter), part: null, meter }))];
 }
 
 // --- Standing orders ---

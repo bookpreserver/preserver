@@ -6,8 +6,8 @@ import { checkGo, go, kitOffered, refill, takeKit } from '../sim/home.js';
 import { skillPoints } from '../sim/xp.js';
 import { againButton, whyOff } from './againButton.js';
 import { announcer } from './announcer.js';
-import { bodyPanel } from './bodyPanel.js';
-import { el, setText, show } from './dom.js';
+import { bodyPanel, remedyList } from './bodyPanel.js';
+import { el, setAttr, setText, show } from './dom.js';
 import { gearPanel } from './gearPanel.js';
 import { loadoutPanel } from './loadoutPanel.js';
 import { ordersPanel } from './ordersPanel.js';
@@ -17,9 +17,10 @@ import { showShortSummary, showSummary } from './summary.js';
 
 const MAP = MAPS.blocks; // the only one so far
 
-/** Go, or the free kit when there is nothing to go with, and run again. */
+/** Go, the free kit when it is offered, and run again, with why Go is refused or would come to nothing. */
 function dock(ctx) {
   const why = warning('why');
+  why.id = 'go-why';
   const goButton = el('button', { type: 'button', class: 'go', onclick: () => ctx.act(go, MAP.id) },
     el('b', {}, 'Go'), ' ', el('span', {}, MAP.name));
   const kit = button('Take the free kit', () => ctx.act(takeKit), 'go kit');
@@ -28,10 +29,15 @@ function dock(ctx) {
 
   node.update = (check) => {
     const offered = kitOffered(ctx.state);
-    why.update(check.why);
-    show(goButton, !offered);
+    const said = check.why ?? check.warning;
+    why.update(said);
+    // Without a gun to go with, the kit takes the place of Go.
+    show(goButton, check.ok || !offered);
     goButton.classList.toggle('blocked', !check.ok);
+    goButton.classList.toggle('risky', Boolean(check.warning));
+    setAttr(goButton, 'aria-describedby', said ? why.id : null);
     show(kit, offered);
+    node.classList.toggle('both', check.ok && offered);
     again.update();
   };
   return node;
@@ -39,6 +45,7 @@ function dock(ctx) {
 
 function homeView(ctx) {
   const stage = bodyPanel(ctx);
+  const cures = remedyList(ctx);
   const skills = el('b');
   const gear = gearPanel(ctx);
   const loadout = loadoutPanel(ctx);
@@ -46,6 +53,7 @@ function homeView(ctx) {
   const controls = dock(ctx);
   const node = el('div', { class: 'home' },
     stage,
+    cures,
     gear,
     el('div', { class: 'plans' }, loadout, orders, el('p', { class: 'skills' }, el('span', {}, 'Skills coming later'), skills)),
     controls);
@@ -53,6 +61,7 @@ function homeView(ctx) {
   node.update = () => {
     const check = checkGo(ctx.state, MAP.id);
     stage.update();
+    cures.update(check.turnsBack);
     gear.update();
     loadout.update(check);
     orders.update();

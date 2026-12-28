@@ -83,7 +83,7 @@ The same four areas as 1.0, with about 1.5 times the walking distance and contai
 - The runner goes to the hardest area they can handle first, then works down, nearest container first within an area. **(call, changed from easiest first during balancing: packs filled up before the harder areas were ever reached)**
 - **The runner skips an area whose guards badly outmatch their current gear and health.** The map labels it "Too dangerous with this gear". **(call)**
 - Containers and guards are placed afresh every run.
-- The eight 1.0 container types stay, with their item biases, cash and gear odds. Their noise values go.
+- The eight 1.0 container types stay, with their item biases, cash and gear odds. Their noise values go. The hidden cache isn't placed until step 3.
 - The lootbox reveal stays and never pauses the run.
 - **Ghost coins** are found in safes, on tougher guards and as streak rewards. They use no slots, are lost on death, can't be sold, and are saved up for step 2.
 
@@ -279,7 +279,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 
 - The runner returns home with every part at half HP and no injuries. **(call)**
 - The death summary shows what killed you, which part failed, and what would have helped ("Heavy bleed, no tourniquet" or "Ran out of light rounds"). **(call)**
-- **Free basic kit:** Common Pistol with one full magazine and 36 spare rounds, Small backpack, Light boots, one bandage, one water, one stale bread. Always offered when you have no gun you can load. It can't be sold or stored. **(call)**
+- **Free basic kit:** Common Pistol with one full magazine and 36 spare rounds, Small backpack, Light boots, one bandage, one water, one stale bread. Always offered when you have no gun you can load, and also when every gun you own would turn the runner straight back for ammo, even with everything you own, and your cash can't buy the missing rounds or magazine. Taking it puts the guns you wear in storage with their rounds. It can't be sold or stored. **(call)**
 
 ## 9. XP and levels
 
@@ -306,7 +306,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 - **Standing orders:** keep list and "head out when hurt".
 - **Storage:** everything you own, no limit. Sell, eat, drink, treat, read or study.
 - **Shop:** ammo, magazines, meds, food, water, and Common guns and gear. Uncommon versions open a few levels later. Rare and Epic only come from runs in this step. **(call)**
-- **Go**, and the **Run again** toggle.
+- **Go**, and the **Run again** toggle. If the runner would turn straight back (too hurt, too few rounds, no food or no water), a line beside Go says so and what fixes it. Go still works. **(call)**
 
 **Shop levels (call):** Pistol and SMG 1; Machine pistol and Pump shotgun 2; Assault rifle 3; Burst rifle and Laser pistol 4; Hand cannon and Heavy SMG 5; Battle rifle 7; Auto shotgun 8; Laser rifle 9; LMG 10; Sniper rifle 11; Beam rifle 13; Railgun 15. Gear size 1 at level 1, size 2 at 4, size 3 at 9.
 

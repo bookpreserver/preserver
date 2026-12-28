@@ -473,7 +473,7 @@ test('rounds of the player that refilled a kit gun come home, and only free ones
   assert.deepEqual([state.items.r_pistol, smg.loaded.rounds], [42, 18]);
 });
 
-test('takeKit fills only empty slots and stores a sidearm that cannot be loaded', () => {
+test('takeKit stores guns that cannot be loaded and otherwise fills only empty slots', () => {
   const state = owner(['hcannon', 'boots2']);
   load(state.equipped.sidearm, 0);
   const { sidearm, boots } = state.equipped;
@@ -504,8 +504,8 @@ test('an unloadable primary with no kit gun is offered the kit and can go after 
   assertRefused(state, (s) => go(s, 'blocks'), 'Your Assault rifle has no light rounds.');
   assert.equal(kitOffered(state), true);
   assert.ok(takeKit(state).ok);
-  assert.equal(state.equipped.primary.id, 'arifle');
-  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [], note: EMPTY_RIFLE });
+  assert.deepEqual([state.equipped.primary, state.equipment.map(({ id }) => id)], [null, ['arifle']]); // safe at home
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] });
   assert.deepEqual(state.run.brought.kit, KIT_SUPPLIES);
 });
 
@@ -513,6 +513,7 @@ test('an own gun cannot bring home the free kit rounds', () => {
   const state = owner(['smg']);
   load(state.equipped.primary, 0);
   takeKit(state);
+  equip(state, state.equipment[0].uid); // worn again, still empty
   go(state, 'blocks');
   state.run.rig.stacks[0].n = 36 - 18 + 5; // 18 went into the SMG and 5 were found
   load(state.equipped.primary, 18);
@@ -936,7 +937,7 @@ test('run again saves painkillers while it waits for a hurt head', () => {
 });
 
 test('go starts a runner who would turn straight back, but says so', () => {
-  const note = "You're badly hurt and may head straight home.";
+  const note = "Too hurt: they'll turn straight back. Use a medkit or rest.";
   const hurt = headHurt(0.2);
   const result = go(hurt, 'blocks');
   assert.deepEqual([result.ok, result.note], [true, note]);
@@ -1176,12 +1177,6 @@ test('checkGo says what go would, with the supplies, and changes nothing', () =>
     else assert.deepEqual(supplies.pack, []);
   }
   assert.equal(checkGo(cases[0], 'blocks').why, 'Already on a run.');
-});
-
-test('checkGo warns about a runner who may turn back', () => {
-  const state = newState(1, 0);
-  state.body.parts.chest.hp = 5;
-  assert.match(checkGo(state, 'blocks').note, /badly hurt/);
 });
 
 test('slotsFor counts a stack or part of one as a slot', () => {

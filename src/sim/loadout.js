@@ -6,11 +6,11 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { kitEquipment, kitSupplies } from '../state/state.js';
-import { shouldLeave } from './body.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
 import { lower } from './nowText.js';
 import { canLoad, reloadSize, RIG_TYPES } from './rig.js';
-import { beginRun, willFindDanger } from './run.js';
+import { beginRun, turnsBack, willFindDanger } from './run.js';
+import { itemPrice } from './shop.js';
 import { add, isCount, loadGun, LOCKED, refuse, stow, take } from './storage.js';
 import { levelOf } from './xp.js';
 
@@ -241,10 +241,25 @@ export function refill(state) {
 
 // --- Setting off ---
 
-const TURNS_BACK = "You're badly hurt and may head straight home.";
+const STRAIGHT_BACK = "they'll turn straight back.";
+const TURNS_BACK = {
+  hurt: () => `Too hurt: ${STRAIGHT_BACK} Use a medkit or rest.`,
+  food: () => `No food: ${STRAIGHT_BACK} Eat first or pack some.`,
+  water: () => `No water: ${STRAIGHT_BACK} Drink first or pack some.`,
+  supplies: () => `No food or water: ${STRAIGHT_BACK} Eat and drink first.`,
+  ammo: tooFew,
+};
 const ALL_DANGER = 'Every open area looks too dangerous right now.';
 
 const canFire = (gun) => gun.loaded?.rounds >= GUNS[gun.id].use;
+
+/** What a runner lacks who turns back for ammo, and the way out: buying more, or the kit if they cannot. */
+function tooFew(state) {
+  const { ammo } = GUNS[carriedGuns(state).find(({ kit }) => !kit).id];
+  const what = { shell: 'shells', cell: 'charged cells' }[ammo] ?? 'rounds';
+  const fix = kitOffered(state) ? 'Take the free kit.' : ammo === 'cell' ? 'Buy one or wait.' : 'Buy more.';
+  return `Too few ${what}: ${STRAIGHT_BACK} ${fix}`;
+}
 
 function whyEmpty(gun, items) {
   const { name, ammo } = GUNS[gun.id];
@@ -293,33 +308,39 @@ function whyClosed(state, mapId) {
   return levelOf(state.xp).level < opens ? `${name} opens at level ${opens}.` : null;
 }
 
-/** planRun for this map: refuses a closed one, and warns about a runner who may turn back. */
+/**
+ * planRun for this map: refuses a closed one. If the runner would turn straight back, `turnsBack` is why, as
+ * in run.js, and `warning` says so.
+ */
 function planFor(state, mapId, complete) {
   if (state.run) return refuse('Already on a run.');
   const plan = planRun(state, complete);
   const closed = whyClosed(state, mapId);
   if (closed) return { ...plan, ...refuse(closed) };
-  if (plan.ok && shouldLeave(state.body, state.orders.leaveAt)) plan.note = [plan.note, TURNS_BACK].filter(Boolean).join(' ');
-  return plan;
+  const why = plan.ok && turnsBack({ ...state, ...plan.home }, mapId, plan.supplies);
+  return why ? { ...plan, turnsBack: why, warning: TURNS_BACK[why](state) } : plan;
 }
 
 /**
  * What go would say now, and the `supplies` it would pack, as { rig, pack } stacks. Changes nothing.
+ * `turnsBack` and `warning` are there if the runner would turn straight back; the note leaves that out.
  * It cannot tell whether every area will be too dangerous, since the guards are not placed yet.
  */
 export function checkGo(state, mapId) {
-  const { ok, why, note, missing = [], supplies } = planFor(state, mapId, false);
-  return { ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }) };
+  const { ok, why, note, missing = [], supplies, turnsBack: reason, warning } = planFor(state, mapId, false);
+  return {
+    ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }), ...(reason && { turnsBack: reason, warning }),
+  };
 }
 
 /** Loads the guns, packs and starts a run. Never puts on gear. For `complete`, see planRun. */
 export function go(state, mapId, { complete = false } = {}) {
-  const { home, supplies, ...result } = planFor(state, mapId, complete);
-  if (!result.ok) return refuse(result.why);
+  const { home, supplies, ok, why, note, warning, missing } = planFor(state, mapId, complete);
+  if (!ok) return refuse(why);
   Object.assign(state, home);
   beginRun(state, mapId, supplies);
-  if (willFindDanger(state)) result.note = [result.note, ALL_DANGER].filter(Boolean).join(' ');
-  return result;
+  const notes = [note, warning, willFindDanger(state) && ALL_DANGER].filter(Boolean);
+  return { ok, missing, ...(notes.length && { note: notes.join(' ') }) };
 }
 
 /** Whether charged cells are all that run again is short of, and enough are charging. */
@@ -334,21 +355,50 @@ export function waitingForCells(state) {
 
 // --- The free kit ---
 
-/** Whether there is no gun, worn or stored, that is loaded or could be. A worn kit gun always could. */
-export function kitOffered(state) {
-  if (state.run) return false;
-  const guns = [...carriedGuns(state), ...state.equipment.filter(({ id }) => GUNS[id])];
-  return !guns.some((gun) => gun.kit || canLoad(gun, state.items));
+const isOwnGun = (inst) => Boolean(inst && GUNS[inst.id]) && !inst.kit;
+
+/** Whether the gun can get a full load out of everything in storage and what `cash` buys. Else it sends the runner back. */
+function canFill(gun, { items, cash }) {
+  const home = { items: { ...items }, cells: [] };
+  const trial = { ...gun, loaded: gun.loaded && { ...gun.loaded } };
+  let left = cash;
+  for (;;) {
+    const missing = Object.entries(loadGun(home, trial));
+    if (!missing.length) return true;
+    for (const [id, n] of missing) {
+      left -= n * itemPrice(id);
+      add(home.items, id, n);
+    }
+    if (left < 0) return false;
+  }
 }
 
-/** Fills empty slots with the kit. Its gun also takes the place of one that cannot be loaded. */
+/** Whether the worn kit gun has a full load left, with what is still in storage after loading the others. */
+function hasFullKitGun(state) {
+  if (!carriedGuns(state).some(({ kit }) => kit)) return false;
+  const home = draftOf(state);
+  loadGuns(home);
+  const { id, loaded } = carriedGuns(home).find(({ kit }) => kit);
+  return loaded.rounds + (home.items[`r_${GUNS[id].ammo}`] ?? 0) >= loaded.size;
+}
+
+/**
+ * Whether the player has no gun, worn or stored, to stay out with: none that is loaded or could be, or only
+ * ones that would turn the runner straight back for ammo, with too little cash for what is missing. A worn
+ * kit gun will do if it is filled up on the way out, or still has a full load.
+ */
+export function kitOffered(state) {
+  if (state.run || isKitRun(state)) return false;
+  if (hasFullKitGun(state)) return false;
+  const own = [...carriedGuns(state), ...state.equipment].filter(isOwnGun);
+  return !own.some((gun) => canLoad(gun, state.items)) || !own.some((gun) => canFill(gun, state));
+}
+
+/** Puts worn guns in storage as they are, and fills empty slots with the kit. */
 export function takeKit(state) {
   if (state.run) return refuse(LOCKED);
   if (!kitOffered(state)) return refuse('You already have a gun you can load.');
-  const kit = Object.entries(kitEquipment(state)).filter(([, inst]) => inst);
-  for (const [slot, inst] of kit) {
-    if (GUNS[inst.id]) stow(state, slot);
-    state.equipped[slot] ??= inst;
-  }
+  for (const slot of ['primary', 'sidearm']) stow(state, slot);
+  for (const [slot, inst] of Object.entries(kitEquipment(state))) state.equipped[slot] ??= inst;
   return { ok: true };
 }

@@ -258,6 +258,9 @@ export function applyTreatment(body, med, part) {
   if (!unmended(body).length) body.mend = 0;
 }
 
+/** Whether health is so low at home that it should be put right: the head or chest is critical, or the whole well down. */
+export const isWellDown = (body) => VITAL.some((name) => isCritical(body, name)) || total(body) < RULES.wellDown - EPSILON;
+
 /** Whether "head out when hurt" says to go. leaveAt is a percentage; 0 turns it off. */
 export function shouldLeave(body, leaveAt) {
   if (!leaveAt) return false;

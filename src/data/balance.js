@@ -61,6 +61,7 @@ export default {
     },
     critical: 0.5, // head or chest below this share of HP is treated early
     otherHp: 40, // missing HP, in total, before the rest is treated
+    wellDown: 0.75, // share of all HP below which home offers a medkit, even one still to be bought
     medkit: 100, // HP restored
     surgeryMax: 0.6, // share of the original max HP a repaired part has
     surgeryHp: 1,
@@ -124,6 +125,7 @@ export default {
     eatBelow: 40, // food or water
     leaveBelow: 20, // food or water, with nothing left that refills it
     dangerLimit: 1, // areas above this are skipped
+    straightBack: 5, // turning back within this much walking is straight back: nothing can be reached sooner
   },
   xp: {
     level: { base: 100, power: 1.4 }, // level N costs base x N^power

@@ -1,8 +1,8 @@
 /* The Runner tab at home. */
 .home {
-  display: grid;
+  display: flex;
   min-height: calc(100dvh - var(--header-height) - var(--bottom-bar)); /* so the dock is always at the bottom */
-  grid-template-rows: auto auto 1fr auto;
+  flex-direction: column;
   gap: 14px;
 }
 
@@ -152,7 +152,6 @@
 .wound-list {
   display: grid;
   gap: 6px;
-  margin-top: 14px;
 }
 
 .wound-list li {
@@ -170,6 +169,7 @@
 
 /* --- Go --- */
 
+/* On one column it stays at the bottom, so whatever comes and goes above Go never moves it. */
 .dock {
   position: sticky;
   z-index: 2;
@@ -188,6 +188,18 @@
 .dock-row {
   display: flex;
   gap: 8px;
+}
+
+/* The kit gets a line of its own when there is a choice. */
+.both .dock-row {
+  flex-wrap: wrap;
+}
+
+.both .go.kit {
+  min-height: 44px;
+  flex-basis: 100%;
+  order: -1;
+  font-size: 16px;
 }
 
 .go {
@@ -222,6 +234,22 @@
 .go.blocked {
   background: #4a5a16;
   color: #f1f7d8;
+}
+
+/* Allowed, but likely to come to nothing. */
+.go.risky {
+  background:
+    repeating-linear-gradient(-45deg, var(--lime) 0 9px, #0a0b0b 9px 18px) left / 14px 100% no-repeat,
+    #27390a;
+  color: var(--lime);
+}
+
+.go.risky:hover {
+  background-color: #34490f;
+}
+
+.go.risky:focus-visible {
+  outline-color: var(--cyan);
 }
 
 .go.kit,
@@ -357,6 +385,7 @@
 
 .plans {
   display: grid;
+  flex: 1;
   align-content: start;
   gap: 14px;
 }
@@ -506,10 +535,11 @@ input[type='range']:disabled {
 
 @media (min-width: 1000px) {
   .home {
-    grid-template-areas: 'gear stage plans' 'gear dock plans';
+    display: grid;
+    grid-template-areas: 'gear stage plans' 'gear dock plans' 'gear cures plans';
     grid-template-columns: minmax(230px, 1fr) minmax(310px, 400px) minmax(230px, 1fr);
     min-height: 0;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     gap: 0 20px;
     padding-top: 16px;
   }
@@ -531,11 +561,32 @@ input[type='range']:disabled {
 
   .dock {
     bottom: 0;
+    display: flex;
+    flex-direction: column;
     align-self: start;
     margin: 0;
     padding-inline: 0;
     border-top: 0;
     grid-area: dock;
+  }
+
+  /* Here Go stays below the runner instead, with what comes and goes under it. */
+  .dock .why {
+    margin: 8px 0 0;
+    order: 1;
+  }
+
+  .dock .again-reason {
+    order: 1;
+  }
+
+  .both .go.kit {
+    order: 1;
+  }
+
+  .wound-list {
+    align-self: start;
+    grid-area: cures;
   }
 
   .slots {

@@ -1,18 +1,20 @@
-// The runner: a figure that fills with their health, each part's HP and injuries, wounds to treat,
-// and food and water.
+// The runner: a figure that fills with their health, each part's HP and injuries, and food and water.
+// Apart from it, the list of what to put right before the next run.
 
 import B, { PARTS } from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
-import { restNeeded, total, treatments } from '../sim/body.js';
-import { use } from '../sim/home.js';
+import { restNeeded, total } from '../sim/body.js';
+import { buy, itemPrice, remedies, use } from '../sim/home.js';
+import { lower } from '../sim/nowText.js';
 import { el, keyed, setAttr, setText, show, svg } from './dom.js';
-import { timeLeft } from './format.js';
+import { money, timeLeft } from './format.js';
 import { icon } from './icons.js';
 import { bar, button, PART_NAMES } from './parts.js';
 import { BODY } from './silhouettes.js';
 
 const LEFT = ['head', 'armR', 'legR'];
 const RIGHT = ['chest', 'stomach', 'armL', 'legL'];
+const METER_ICONS = { food: 'bowl', water: 'drop' };
 const HURT_BELOW = B.body.critical; // share of HP drawn as badly hurt
 
 /** The injuries of a part, in words. */
@@ -87,18 +89,32 @@ const WOUNDS = {
   medkit: () => 'Lost health',
   painkiller: () => 'In pain',
 };
+const LACKS = { food: 'Hungry', water: 'Thirsty' };
+const USE = { food: 'Eat', drink: 'Drink', med: 'Use' };
 
-/** A wound that can be treated at home. `update({ med, part })`. */
-function woundRow(ctx, { med, part }) {
-  const { name } = ITEMS[med];
+/** Something to put right, with one button that uses the item for it, or buys it first. `update(remedy)`. */
+function remedyRow(ctx, { id: first, part, meter }) {
+  let id = first;
+  const have = () => ctx.state.items[id] ?? 0;
   const text = el('span');
-  const treat = button(text, () => ctx.act(use, med, part ?? undefined));
-  const shop = button(`Buy ${name.toLowerCase()}`, () => ctx.go('shop'));
-  const node = el('li', {}, icon(ITEMS[med].icon), el('span', {}, WOUNDS[med](part)), treat, shop);
-  node.update = () => {
-    const have = ctx.state.items[med] ?? 0;
-    show(shop, !have);
-    if (show(treat, have)) setText(text, `Use ${name.toLowerCase()} (${have})`);
+  const act = button(text, () => (have() ? ctx.act(use, id, part ?? undefined) : ctx.act(buy, id, 1)));
+  const art = icon(meter ? METER_ICONS[meter] : ITEMS[id].icon);
+  const node = el('li', {}, art, el('span', {}, meter ? LACKS[meter] : WOUNDS[id](part)), act);
+  node.update = (remedy) => {
+    id = remedy.id;
+    const { name, type } = ITEMS[id];
+    setText(text, have() ? `${USE[type]} ${lower(name)} (${have()})` : `Buy ${lower(name)} for ${money(itemPrice(id))}`);
+  };
+  return node;
+}
+
+/** What to put right before the next run. `update(turnsBack)` takes what checkGo said. */
+export function remedyList(ctx) {
+  const node = el('ul', { class: 'wound-list' });
+  node.update = (turnsBack) => {
+    const list = remedies(ctx.state, turnsBack);
+    show(node, list.length);
+    keyed(node, list, ({ id, part, meter }) => `${meter ?? id} ${part}`, (remedy) => remedyRow(ctx, remedy), (row, remedy) => row.update(remedy));
   };
   return node;
 }
@@ -108,9 +124,8 @@ export function bodyPanel(ctx) {
   const drawing = figure();
   const overall = el('b');
   const rest = el('span');
-  const food = meter('Food', 'bowl');
-  const water = meter('Water', 'drop');
-  const wounds = el('ul', { class: 'wound-list' });
+  const food = meter('Food', METER_ICONS.food);
+  const water = meter('Water', METER_ICONS.water);
 
   const node = el('div', { class: 'stage' },
     el('p', { class: 'overall' }, el('span', {}, 'Health '), overall, rest),
@@ -118,11 +133,10 @@ export function bodyPanel(ctx) {
       el('ul', {}, LEFT.map((name) => readouts[name])),
       drawing,
       el('ul', {}, RIGHT.map((name) => readouts[name]))),
-    el('div', { class: 'meters' }, food, water),
-    wounds);
+    el('div', { class: 'meters' }, food, water));
 
   node.update = () => {
-    const { body, items } = ctx.state;
+    const { body } = ctx.state;
     drawing.update(body);
     for (const name of PARTS) readouts[name].update(body.parts[name]);
     setText(overall, `${Math.floor(total(body) * 100)}%`);
@@ -131,11 +145,6 @@ export function bodyPanel(ctx) {
     if (show(rest, longest)) setText(rest, `Healed by rest in ${timeLeft(longest)}`);
     food.update(body.food);
     water.update(body.water);
-
-    // Medkits and painkillers are only worth a line if there is one to use.
-    const list = treatments(body).filter(({ med, part }) => part || items[med]);
-    show(wounds, list.length);
-    keyed(wounds, list, ({ med, part }) => `${med} ${part}`, (wound) => woundRow(ctx, wound), (row) => row.update());
   };
   return node;
 }

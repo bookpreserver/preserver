@@ -31,7 +31,11 @@ const targetContainer = (run) => run.containers.find(({ id }) => id === run.targ
 
 /** Starts a run with the equipped gear. Does nothing if one is active. `supplies` is { pack, rig, kit? }. */
 export function beginRun(state, mapId, supplies) {
-  if (state.run) return;
+  if (!state.run) setOut(state, mapId, supplies, buildWorld);
+}
+
+/** Puts the runner at the exit of the world that `build(run, mapId)` makes. */
+function setOut(state, mapId, supplies, build) {
   const stats = runnerStats(state.equipped); // gear cannot change during a run
   const brought = structuredClone(supplies);
   const { pack, rig } = structuredClone(supplies);
@@ -60,9 +64,35 @@ export function beginRun(state, mapId, supplies) {
     now: 'Setting off',
     tally: { kills: 0, xp: 0, hurtBy: null }, // hurtBy: the guard kind that last did damage
   };
-  Object.assign(run, buildWorld(run, mapId));
+  Object.assign(run, build(run, mapId));
   state.run = run;
   updateSkipped(state);
+}
+
+/** A world with one thing to walk to, in the first area to open, much too far away to reach. */
+function farAway(run, mapId) {
+  const { areas, exit: [x, y] } = MAPS[mapId];
+  const levels = areas.map(({ level }) => level);
+  const area = levels.indexOf(Math.min(...levels));
+  return { containers: [{ id: 1, area, type: 'crate', x: x + 1e6, y, open: false }], groups: [] };
+}
+
+/**
+ * Why a runner who set out with these supplies would turn straight back: 'hurt', 'ammo', 'food', 'water',
+ * 'supplies' for both of those, or null. Plays the first steps on a copy, where they treat themselves,
+ * reload and eat as on any run. No layout is needed, since nothing can be reached that soon.
+ */
+export function turnsBack(state, mapId, supplies) {
+  const trial = { ...state, run: null, body: structuredClone(state.body), equipped: structuredClone(state.equipped) };
+  setOut(trial, mapId, supplies, farAway);
+  for (let left = RULES.straightBack / B.tick; left > 0 && trial.run && !trial.run.leaving;) {
+    stepRun(trial);
+    if (trial.run?.phase === 'walk') left -= 1;
+  }
+  const reason = trial.run?.leaving ?? null;
+  if (reason !== 'supplies') return reason;
+  const out = ['food', 'water'].filter((meter) => isOut(trial, meter));
+  return out.length === 1 ? out[0] : reason;
 }
 
 /** Whether a run that is about to start is sure to turn back at once, with every open area too dangerous. */
@@ -279,13 +309,15 @@ function finishMeal({ run, body }, events) {
 
 // --- Leaving ---
 
+/** Whether food or water is too low, with nothing in the pack that raises it. */
+const isOut = ({ run, body }, meter) => body[meter] < RULES.leaveBelow && !refillsFor(run, meter).length;
+
 function reasonToLeave(state) {
   const { run, body, orders } = state;
   if (run.leaving) return null;
   if (shouldLeave(body, orders.leaveAt)) return 'hurt';
   if (lowAmmo(run.rig, carriedGuns(state))) return 'ammo';
-  const isOut = (meter) => body[meter] < RULES.leaveBelow && !refillsFor(run, meter).length;
-  return isOut('food') || isOut('water') ? 'supplies' : null;
+  return isOut(state, 'food') || isOut(state, 'water') ? 'supplies' : null;
 }
 
 /** Heads for the exit. Only the first reason counts. */
