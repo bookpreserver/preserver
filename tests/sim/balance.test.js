@@ -57,6 +57,6 @@ test('gunfire is the largest cause of death with the free kit and with level 1 g
 });
 
 test('every gun is the cheapest choice somewhere its level can go', () => {
-  const wins = winsByGun(compareGuns(3000, 1));
+  const wins = winsByGun(compareGuns(5000, 1));
   assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].length), []);
 });

@@ -6,7 +6,7 @@ import { compareGuns, winsByGun } from './guns.js';
 import { AREAS, SCENARIOS, simulate } from './simulate.js';
 
 const CAREERS = 200;
-const FIGHTS = 3000; // for each gun and situation
+const FIGHTS = 5000; // for each gun and situation
 
 const seed = Number(process.argv[2] ?? 1);
 const runs = Number(process.argv[3] ?? 5000);
