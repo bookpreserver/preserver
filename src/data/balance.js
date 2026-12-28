@@ -133,11 +133,30 @@ export default {
     extract: 20,
     streak: 0.1, // added share of the extraction XP per run in a row
     streakMax: 2, // most the streak can multiply it by
+    read: 3, // times a book's XP for reading it at home
+    study: 4.5, // the same for art and relics
   },
   streakCoins: { every: 3, coins: 1 }, // ghost coins paid each time the streak reaches a multiple of `every`
   cellCharge: 600, // seconds to charge an empty cell
   deathHp: 0.5, // share of full HP the runner comes home with
   start: { cash: 50, leaveAt: 35 },
+  leaveAtMax: 90, // highest "head out when hurt" setting, a percentage
+  againHealth: 0.7, // share of all HP needed before running again
+  shop: {
+    equipmentDelay: [0, 3], // levels after an item's own that each rarity opens at, from Common
+    items: [
+      'r_pistol', 'r_light', 'r_heavy', 'r_shell',
+      'm_pistol', 'm_light', 'm_heavy', 'm_pistol_x', 'm_light_x', 'm_heavy_x', 'cell',
+      'bandage', 'tourniquet', 'splint', 'medkit', 'painkiller', 'surgery',
+      'water', 'juice', 'canteen', 'bread', 'beans', 'sardines',
+    ],
+  },
+  // What is packed when no loadout is saved.
+  defaultLoadout: {
+    spareMags: 2, // per gun
+    roundStacks: 1, // of loose rounds, per kind
+    meds: ['tourniquet', 'medkit', 'bandage', 'splint', 'painkiller', 'surgery'], // one of each, in this order
+  },
   // The free kit: Common equipment by slot, and how many of each supply.
   kit: {
     guns: { sidearm: 'pistol' },

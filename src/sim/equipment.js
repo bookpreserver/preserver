@@ -19,7 +19,9 @@ const PENALTIES = { walk: (n) => n < 1, reload: (n) => n > 1, searchAll: (n) => 
 
 const penalties = (stats) => Object.keys(PENALTIES).filter((key) => key in stats && PENALTIES[key](stats[key]));
 
-const definition = (id) => GUNS[id] ?? GEAR[id];
+export const definition = (id) => GUNS[id] ?? GEAR[id];
+
+export const carriedGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
 
 function rollPerks(src, offered, count) {
   const left = [...offered];

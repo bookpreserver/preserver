@@ -1,16 +1,23 @@
 // The rig: ammo, magazines and meds, and how rounds get into guns.
 
+import B from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
 import { GUNS } from '../data/guns.js';
+
+/** The item types the rig holds. The backpack holds everything else. */
+export const RIG_TYPES = ['ammo', 'mag', 'med'];
 
 const ammoOf = (gun) => GUNS[gun.id].ammo;
 const holds = (id, ammo) => ITEMS[id].type === 'mag' && ITEMS[id].ammo === ammo;
 
-// The item that is a gun's magazine of this size. Cells come in one size.
-function magId(ammo, size) {
+/** The item that is a gun's magazine of this size. Cells come in one size. */
+export function magId(ammo, size) {
   if (ammo === 'cell') return 'cell';
   return size === ITEMS[`m_${ammo}`].rounds ? `m_${ammo}` : `m_${ammo}_x`;
 }
+
+/** Seconds until a cell with this many rounds left is charged. */
+export const chargeTime = (rounds) => B.cellCharge * (1 - rounds / ITEMS.cell.rounds);
 
 const openStack = (rig, id) => rig.stacks.find((stack) => stack.id === id && stack.n < ITEMS[id].stack);
 
@@ -190,10 +197,10 @@ export function lowAmmo(rig, guns) {
   return guns.every((gun) => countRounds(rig, [gun])[ammoOf(gun)] < reloadSize(gun));
 }
 
-/** Whether home storage (item id to count) can arm the gun, or it already has rounds. */
+/** Whether home storage (item id to count) can arm the gun, or it can already fire. */
 export function canLoad(gun, items) {
   const ammo = ammoOf(gun);
-  if (gun.loaded?.rounds > 0) return true;
+  if (gun.loaded?.rounds >= GUNS[gun.id].use) return true;
   if (ammo === 'cell') return items.cell > 0;
   if (ammo === 'shell') return items.r_shell > 0;
   const hasMag = Boolean(gun.loaded) || items[`m_${ammo}`] > 0 || items[`m_${ammo}_x`] > 0;

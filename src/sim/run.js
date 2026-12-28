@@ -6,13 +6,13 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, MAPS } from '../data/maps.js';
-import { applyTreatment, consume, deathCause, nextTreatment, penalties, shouldLeave, tickBody } from './body.js';
-import { runnerStats } from './equipment.js';
+import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody } from './body.js';
+import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
 import { finishRun } from './finish.js';
 import * as text from './nowText.js';
 import { addToPack, takeFromPack } from './pack.js';
-import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, useMed } from './rig.js';
+import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { gainXp, levelOf } from './xp.js';
@@ -20,13 +20,11 @@ import { gainXp, levelOf } from './xp.js';
 export { finishRun };
 
 const { run: RULES, xp: XP } = B;
-const RIG_TYPES = ['ammo', 'mag', 'med'];
 const LOOK_TICKS = Math.round(RULES.look / B.tick);
 
 // Rounding slack for timers.
 const EPSILON = 1e-6;
 
-const carriedGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
 const areasOf = (run) => MAPS[run.map].areas;
 const spot = ({ x, y }) => [x, y];
 const targetContainer = (run) => run.containers.find(({ id }) => id === run.target);
@@ -52,6 +50,7 @@ export function beginRun(state, mapId, supplies) {
     rig: { slots: stats.rigSlots, stacks: rig },
     found: { cash: 0, coins: 0, equipment: [] },
     brought,
+    startXp: state.xp,
     stats,
     fight: null,
     timer: 0, // seconds left of what the runner is doing
@@ -246,20 +245,10 @@ function finishRefill(state) {
   else while (loadShell(rig, gun));
 }
 
-/** The smallest item in the pack that raises a low meter. */
-function nextMeal({ run, body }) {
-  for (const meter of ['water', 'food']) {
-    if (body[meter] >= RULES.eatBelow) continue;
-    const [smallest] = refillsFor(run, meter).sort((a, b) => a[meter] - b[meter] || a.value - b.value);
-    if (smallest) return smallest.id;
-  }
-  return null;
-}
-
 const refillsFor = (run, meter) => run.pack.stacks.map(({ id }) => ITEMS[id]).filter((item) => item[meter]);
 
 function startMeal(state) {
-  const id = nextMeal(state);
+  const id = nextMeal(state.body, state.run.pack.stacks.map((stack) => stack.id));
   if (!id) return false;
   startPhase(state.run, 'eat', text.eatingText(id), RULES.eat, { id });
   return true;
@@ -319,7 +308,7 @@ function areaDanger({ run, body, equipped }, area) {
 /** Marks the areas to stay out of. One with nothing left to open is not being skipped. */
 function updateSkipped(state) {
   const { run } = state;
-  const { level } = levelOf(state.xp);
+  const { level } = levelOf(run.startXp + run.tally.xp); // not XP earned at home meanwhile
   run.skipped = {};
   areasOf(run).forEach((area, index) => {
     if (area.level > level) run.skipped[index] = 'level';

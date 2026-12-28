@@ -274,6 +274,7 @@ test('canLoad says whether home storage can arm a gun', () => {
   assert.equal(canLoad(gunOf('pump', 0, 6), { r_shell: 1 }), true);
   assert.equal(canLoad(gunOf('lrifle', 0, 20), {}), false);
   assert.equal(canLoad(gunOf('lrifle', null), { cell: 1 }), true);
+  assert.equal(canLoad(gunOf('rail', 1, 20), {}), false); // it uses 2 per shot
 });
 
 test('canReload needs a spare that lets the gun fire, or a shell and room for it', () => {

@@ -10,7 +10,7 @@ test('a new state has the shared shape, $50, full health and the free kit equipp
     version: 1, uid: 4, rng: 7, at: 1234, cash: 50, coins: 0, xp: 0, streak: 0, seen: {},
     body: newBody(), items: {}, equipment: [], cells: [],
     loadout: null, orders: { keep: { ids: [], types: [] }, leaveAt: 35 },
-    again: false, run: null, last: null,
+    again: false, againOff: null, run: null, last: null,
   });
   const common = { rarity: 0, perks: [], bonus: null, kit: true };
   assert.deepEqual(equipped, {

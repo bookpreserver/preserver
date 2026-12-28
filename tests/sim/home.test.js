@@ -1,0 +1,801 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import B from '../../src/data/balance.js';
+import { GEAR } from '../../src/data/gear.js';
+import { GUNS } from '../../src/data/guns.js';
+import { ITEMS } from '../../src/data/items.js';
+import { MAPS } from '../../src/data/maps.js';
+import { total } from '../../src/sim/body.js';
+import { makeGear, makeGun, sellPrice } from '../../src/sim/equipment.js';
+import {
+  buy, defaultLoadout, equip, go, itemSellPrice, kitOffered, recoverHome, refill, saveLoadout, sellEquipment,
+  sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, tryAgain, unequip, use,
+} from '../../src/sim/home.js';
+import { finishRun, stepRun } from '../../src/sim/run.js';
+import { levelOf, xpToNext } from '../../src/sim/xp.js';
+import { newState } from '../../src/state/state.js';
+
+const LOCKED = 'You cannot change that during a run.';
+const refused = (why) => ({ ok: false, why });
+
+/** An action that must be refused with this reason and change nothing. */
+function assertRefused(state, action, why) {
+  const before = structuredClone(state);
+  assert.deepEqual(action(state), refused(why));
+  assert.deepEqual(state, before);
+}
+
+/** A runner with these guns and gear (no kit) and these items in storage. */
+function owner(ids = [], items = {}) {
+  const state = newState(1, 0);
+  for (const slot of Object.keys(state.equipped)) state.equipped[slot] = null;
+  for (const id of ids) wear(state, id);
+  Object.assign(state.items, items);
+  return state;
+}
+
+function wear(state, id, rarity = 0) {
+  const inst = GUNS[id] ? makeGun(state, state, id, rarity) : makeGear(state, state, id, rarity);
+  state.equipped[(GUNS[id] ?? GEAR[id]).slot] = inst;
+  return inst;
+}
+
+function store(state, id, rarity = 0) {
+  const inst = GUNS[id] ? makeGun(state, state, id, rarity) : makeGear(state, state, id, rarity);
+  state.equipment.push(inst);
+  return inst;
+}
+
+function atLevel(state, level) {
+  state.xp = 0;
+  for (let n = 1; n < level; n++) state.xp += xpToNext(n);
+  assert.equal(levelOf(state.xp).level, level);
+  return state;
+}
+
+const load = (gun, rounds, size = gun.loaded.size) => { gun.loaded = { size, rounds }; };
+const packed = ({ stacks }) => stacks;
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
+
+// --- Go ---
+
+test('new game can go straight away', () => {
+  const state = newState(1, 0);
+  assert.ok(go(state, 'blocks').ok);
+  assert.deepEqual(packed(state.run.rig), [{ id: 'r_pistol', n: 36 }, { id: 'bandage', n: 1 }]);
+  assert.deepEqual(packed(state.run.pack), [{ id: 'water', n: 1 }, { id: 'bread', n: 1 }]);
+  assert.deepEqual(state.run.brought.kit, { r_pistol: 36, bandage: 1, water: 1, bread: 1 });
+});
+
+test('go refuses a gun with no usable ammo and says what is missing', () => {
+  const cases = [
+    ['arifle', { m_light: 2 }, 'Your Assault rifle has no light rounds.'],
+    ['arifle', { r_light: 9 }, 'Your Assault rifle has no light magazine.'],
+    ['pistol', {}, 'Your Pistol has no pistol rounds.'],
+    ['pump', {}, 'Your Pump shotgun has no shells.'],
+    ['lrifle', {}, 'Your Laser rifle has no charged cells.'],
+  ];
+  for (const [id, items, why] of cases) {
+    const state = owner([id], items);
+    const gun = state.equipped[GUNS[id].slot];
+    gun.loaded = id === 'pump' ? { size: 6, rounds: 0 } : null;
+    assertRefused(state, (s) => go(s, 'blocks'), why);
+  }
+});
+
+test('a railgun with one round left cannot fire, so it counts as empty', () => {
+  const state = owner(['rail']);
+  load(state.equipped.primary, 1);
+  assertRefused(state, (s) => go(s, 'blocks'), 'Your Railgun has no charged cells.');
+  assert.equal(kitOffered(state), true);
+});
+
+test('go refuses with no gun, and on an unknown or locked map', () => {
+  assertRefused(owner(['armor1']), (s) => go(s, 'blocks'), 'You have no gun equipped.');
+  for (const id of ['nowhere', 'toString', undefined]) {
+    assertRefused(newState(1, 0), (s) => go(s, id), 'There is no such map.');
+  }
+  MAPS.far = { ...MAPS.blocks, id: 'far', name: 'Far blocks', areas: MAPS.blocks.areas.slice(1) };
+  try {
+    assertRefused(newState(1, 0), (s) => go(s, 'far'), 'Far blocks opens at level 2.');
+    assert.ok(go(atLevel(newState(1, 0), 2), 'far').ok);
+  } finally {
+    delete MAPS.far;
+  }
+});
+
+test('one empty gun is only a note when the other works', () => {
+  const state = owner(['arifle', 'pistol']);
+  load(state.equipped.sidearm, 0);
+  const result = go(state, 'blocks');
+  assert.ok(result.ok);
+  assert.match(result.note, /^Your Pistol has no pistol rounds\./);
+  assert.deepEqual(result.missing, [{ id: 'r_pistol', n: 18 }]);
+});
+
+test('a second go while running does nothing', () => {
+  const state = newState(1, 0);
+  go(state, 'blocks');
+  assertRefused(state, (s) => go(s, 'blocks'), 'Already on a run.');
+});
+
+test('go never puts on gear, but says what the loadout lacks', () => {
+  const state = owner(['arifle', 'helmet1']);
+  saveLoadout(state, [], []);
+  unequip(state, 'helmet');
+  const result = go(state, 'blocks');
+  assert.equal(state.equipped.helmet, null);
+  assert.deepEqual(result.missing, [{ slot: 'helmet', id: 'helmet1', rarity: 0 }]);
+  assert.equal(result.note, 'Short of Common Level 1 helmet.');
+});
+
+// --- Locks ---
+
+test('equipment, treatment, keep list and leave setting are locked during a run; buying and selling are not', () => {
+  const state = newState(1, 0);
+  const spare = store(state, 'smg');
+  const spare2 = store(state, 'helmet1');
+  Object.assign(state.items, { bandage: 1, beans: 1, poetry: 1, oil: 1, water: 1 });
+  state.body.food = 10;
+  state.body.parts.armL.bleed = 1;
+  go(state, 'blocks');
+  const locked = [
+    (s) => equip(s, spare.uid), (s) => unequip(s, 'sidearm'), (s) => use(s, 'beans'), (s) => use(s, 'water'),
+    (s) => use(s, 'bandage', 'armL'), (s) => setKeep(s, 'id', 'beans', true), (s) => setLeaveAt(s, 50),
+    (s) => saveLoadout(s, [], []), refill, takeKit,
+  ];
+  for (const action of locked) assertRefused(state, action, LOCKED);
+
+  assert.ok(buy(state, 'bandage', 1).ok);
+  assert.ok(sellItem(state, 'beans', 1).ok);
+  assert.ok(sellEquipment(state, spare2.uid).ok);
+  assert.ok(use(state, 'poetry').ok);
+  assert.ok(use(state, 'oil').ok);
+  assert.ok(setAgain(state, true).ok);
+});
+
+test('levelling up by reading during a run does not open areas on that run', () => {
+  const state = newState(3, 0);
+  state.items.gutenberg = 200;
+  go(state, 'blocks');
+  while (state.items.gutenberg) use(state, 'gutenberg');
+  assert.ok(levelOf(state.xp).level >= 12);
+  const { run } = state;
+  for (const box of run.containers) box.open = box.area === 0; // time to choose the next area
+  stepRun(state);
+  assert.deepEqual(run.skipped, { 1: 'level', 2: 'level', 3: 'level' });
+  assert.equal(run.leaving, 'clear');
+});
+
+// --- Refill and packing ---
+
+test('refill loads magazines from loose rounds and conserves them', () => {
+  const state = owner(['arifle', 'rig1'], { r_light: 100, m_light: 3 });
+  load(state.equipped.primary, 12);
+  saveLoadout(state, [{ id: 'm_light', n: 2 }, { id: 'r_light', n: 10 }], []);
+  assert.deepEqual(refill(state), { ok: true, missing: [] });
+  assert.deepEqual(state.equipped.primary.loaded, { size: 30, rounds: 30 });
+  assert.deepEqual(state.items, { r_light: 82, m_light: 3 }); // supplies stay in storage until go
+
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] });
+  assert.deepEqual(packed(state.run.rig), [{ id: 'm_light', n: 2, rounds: [30, 30] }, { id: 'r_light', n: 10 }]);
+  assert.deepEqual(state.items, { r_light: 12, m_light: 1 });
+});
+
+test('loading takes the largest magazine, shells and charged cells, and puts a used cell on charge', () => {
+  const state = owner(['arifle'], { r_light: 70, m_light: 1, m_light_x: 1 });
+  state.equipped.primary.loaded = null;
+  saveLoadout(state, [], []);
+  refill(state);
+  assert.deepEqual(state.equipped.primary.loaded, { size: 60, rounds: 60 });
+  assert.deepEqual(state.items, { r_light: 10, m_light: 1 });
+
+  const pump = owner(['pump'], { r_shell: 10 });
+  load(pump.equipped.primary, 2);
+  saveLoadout(pump, [], []);
+  refill(pump);
+  assert.equal(pump.equipped.primary.loaded.rounds, 6);
+  assert.deepEqual(pump.items, { r_shell: 6 });
+
+  const laser = owner(['lrifle'], { cell: 1 });
+  load(laser.equipped.primary, 5);
+  saveLoadout(laser, [], []);
+  refill(laser);
+  assert.deepEqual(laser.equipped.primary.loaded, { size: 20, rounds: 20 });
+  assert.deepEqual([laser.items, laser.cells], [{}, [450]]);
+});
+
+test('refill replaces lost gear with the same item: same rarity first, then the lowest', () => {
+  const state = owner(['arifle']);
+  wear(state, 'helmet1', 1);
+  wear(state, 'boots1', 2);
+  saveLoadout(state, [], []);
+  state.equipped.helmet = null;
+  state.equipped.boots = null;
+  store(state, 'helmet1', 0);
+  const sameHelmet = store(state, 'helmet1', 1);
+  store(state, 'boots1', 3);
+  const lowBoots = store(state, 'boots1', 1);
+  store(state, 'boots2', 0);
+  const result = refill(state);
+  assert.equal(state.equipped.helmet, sameHelmet);
+  assert.equal(state.equipped.boots, lowBoots);
+  assert.equal(state.equipment.length, 3);
+  assert.deepEqual(result, { ok: true, missing: [], note: 'Put on Uncommon Light boots instead of Rare.' });
+});
+
+test('refill never replaces gear already worn, and needs a saved loadout', () => {
+  assertRefused(owner(['arifle']), refill, 'Save a loadout first.');
+  const state = owner(['arifle']);
+  saveLoadout(state, [], []);
+  const smg = wear(state, 'smg');
+  store(state, 'arifle');
+  assert.deepEqual(refill(state), { ok: true, missing: [] });
+  assert.equal(state.equipped.primary, smg);
+});
+
+test('refill that is short lists what is missing and still packs the rest', () => {
+  const state = owner(['arifle', 'helmet1'], { r_light: 40, m_light: 2, bandage: 1, beans: 1 });
+  saveLoadout(state, [{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }, { id: 'medkit', n: 1 }], [{ id: 'beans', n: 3 }]);
+  state.equipped.helmet = null;
+  const missing = [
+    { slot: 'helmet', id: 'helmet1', rarity: 0 }, { id: 'm_light', n: 1 }, { id: 'r_light', n: 20 },
+    { id: 'bandage', n: 1 }, { id: 'medkit', n: 1 }, { id: 'beans', n: 2 },
+  ];
+  const note = 'Short of Common Level 1 helmet, light magazine ×1, light rounds ×20, bandage ×1, medkit ×1 and canned beans ×2.';
+  assert.deepEqual(refill(state), { ok: true, missing, note });
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing, note });
+  assert.deepEqual(packed(state.run.rig), [{ id: 'm_light', n: 2, rounds: [30, 10] }, { id: 'bandage', n: 1 }]);
+  assert.deepEqual(packed(state.run.pack), [{ id: 'beans', n: 1 }]);
+  assert.deepEqual(state.items, {});
+});
+
+test('a smaller rig than the loadout needs packs what fits and says so', () => {
+  const state = owner(['arifle', 'rig1'], { r_light: 500, m_light: 6, bandage: 9 });
+  saveLoadout(state, [{ id: 'bandage', n: 9 }, { id: 'r_light', n: 120 }, { id: 'm_light', n: 6 }], []);
+  unequip(state, 'rig');
+  state.loadout.gear = {};
+  const result = go(state, 'blocks');
+  assert.deepEqual(result, { ok: true, missing: [], note: 'Your rig is too small for light rounds ×60.' });
+  assert.deepEqual(packed(state.run.rig), [
+    { id: 'm_light', n: 3, rounds: [30, 30, 30] }, { id: 'm_light', n: 3, rounds: [30, 30, 30] },
+    { id: 'bandage', n: 3 }, { id: 'bandage', n: 3 }, { id: 'bandage', n: 3 }, { id: 'r_light', n: 60 },
+  ]);
+  assert.deepEqual(state.items, { r_light: 260 });
+});
+
+test('saveLoadout stores ids and rarities without the kit, and checks the lists', () => {
+  const state = newState(1, 0);
+  wear(state, 'arifle', 2);
+  const twice = [{ id: 'bandage', n: 1 }, { id: 'bandage', n: 2 }];
+  assert.ok(saveLoadout(state, twice, [{ id: 'beans', n: 50 }]).ok);
+  assert.deepEqual(state.loadout, {
+    gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'bandage', n: 3 }], pack: [{ id: 'beans', n: 50 }],
+  });
+  const cases = [
+    [[{ id: 'beans', n: 1 }], [], 'Only ammo, magazines and meds go in the rig.'],
+    [[], [{ id: 'bandage', n: 1 }], 'Only food and drink go in the backpack.'],
+    [[], [{ id: 'oil', n: 1 }], 'Only food and drink go in the backpack.'],
+    [[{ id: 'bandage', n: 19 }], [], 'That does not fit in your rig.'],
+    [[], [{ id: 'beans', n: 51 }], 'That does not fit in your backpack.'],
+    [[{ id: 'nothing', n: 1 }], [], 'There is no such item.'],
+    [[{ id: 'bandage', n: 0 }], [], 'Choose how many of each to pack.'],
+    [[{ id: 'bandage', n: 1.5 }], [], 'Choose how many of each to pack.'],
+    [[], [{ id: 'beans', n: NaN }], 'Choose how many of each to pack.'],
+  ];
+  for (const [rig, pack, why] of cases) assertRefused(state, (s) => saveLoadout(s, rig, pack), why);
+});
+
+test('with no saved loadout, go packs the sensible default', () => {
+  const state = owner(['arifle', 'lpistol', 'rig3'], {
+    r_light: 200, m_light: 1, m_light_x: 1, m_pistol: 4, r_pistol: 50, cell: 3,
+    bandage: 5, medkit: 2, bread: 4, whisky: 1, water: 3, coffee: 1, oil: 2,
+  });
+  const wanted = {
+    rig: [
+      { id: 'm_light_x', n: 1 }, { id: 'm_light', n: 1 }, { id: 'cell', n: 2 }, { id: 'r_light', n: 60 },
+      { id: 'medkit', n: 1 }, { id: 'bandage', n: 1 },
+    ],
+    pack: [{ id: 'water', n: 1 }, { id: 'bread', n: 1 }],
+  };
+  assert.deepEqual(defaultLoadout(state), wanted);
+  assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] });
+  assert.deepEqual(packed(state.run.rig)[0], { id: 'm_light_x', n: 1, rounds: [60] });
+  assert.deepEqual(packed(state.run.rig)[2], { id: 'cell', n: 2, rounds: [20, 20] });
+  assert.deepEqual(packed(state.run.pack), wanted.pack);
+});
+
+test('the default is never short and stops at the slots', () => {
+  const few = owner(['arifle'], { r_light: 40, m_light: 5 });
+  assert.deepEqual(defaultLoadout(few), { rig: [{ id: 'm_light', n: 2 }], pack: [] });
+  assert.deepEqual(go(few, 'blocks'), { ok: true, missing: [] });
+  assert.deepEqual(packed(few.run.rig), [{ id: 'm_light', n: 2, rounds: [30, 10] }]);
+
+  const full = owner(['arifle'], {
+    r_light: 400, m_light: 5, bandage: 1, tourniquet: 1, medkit: 1, splint: 1, painkiller: 1, surgery: 1,
+  });
+  assert.equal(defaultLoadout(full).rig.length, B.slots.rig);
+  assert.deepEqual(go(full, 'blocks'), { ok: true, missing: [] });
+});
+
+// --- The kit ---
+
+test('kit is offered only with no loadable gun; it cannot be sold, stored or farmed', () => {
+  const state = newState(1, 0);
+  assert.equal(kitOffered(state), false);
+  assertRefused(state, takeKit, 'You already have a gun you can load.');
+  assertRefused(state, (s) => sellEquipment(s, s.equipped.sidearm.uid), 'The free kit cannot be sold.');
+
+  for (const slot of ['sidearm', 'backpack', 'boots']) assert.ok(unequip(state, slot).ok);
+  assert.deepEqual([state.equipment, state.items], [[], {}]);
+  assert.equal(kitOffered(state), true);
+  const stored = store(state, 'smg');
+  assert.equal(kitOffered(state), false);
+  load(stored, 0);
+  assert.equal(kitOffered(state), true);
+  state.items.r_pistol = 1;
+  assert.equal(kitOffered(state), false);
+
+  // Take the kit and get out without firing, 10 times: only finds may be left.
+  const farmer = owner();
+  for (let i = 1; i <= 10; i++) {
+    const saved = farmer.items; // set aside, as rounds make the kit unavailable
+    farmer.items = {};
+    assert.ok(takeKit(farmer).ok);
+    farmer.items = saved;
+    assert.ok(go(farmer, 'blocks').ok);
+    farmer.run.rig.stacks[0].n += 3; // found on the run
+    finishRun(farmer, 'out');
+    for (const slot of ['sidearm', 'backpack', 'boots']) unequip(farmer, slot);
+    assert.deepEqual([farmer.items, farmer.equipment], [{ r_pistol: 3 * i }, []]);
+  }
+});
+
+test('a kit gun is topped up for free only while it is the only gun', () => {
+  const state = newState(1, 0);
+  state.items = { r_pistol: 5, bandage: 4 };
+  saveLoadout(state, [{ id: 'bandage', n: 4 }], []);
+  load(state.equipped.sidearm, 2);
+  const result = go(state, 'blocks');
+  assert.deepEqual(result, { ok: true, missing: [], note: 'The free kit brings its own supplies. Your loadout stays in storage.' });
+  assert.equal(state.equipped.sidearm.loaded.rounds, 18);
+  assert.deepEqual(state.items, { r_pistol: 5, bandage: 4 });
+
+  const both = newState(1, 0);
+  wear(both, 'arifle');
+  both.items = { r_pistol: 5 };
+  load(both.equipped.sidearm, 2);
+  assert.deepEqual(go(both, 'blocks'), { ok: true, missing: [] }); // a kit gun is no part of the loadout
+  assert.equal(both.equipped.sidearm.loaded.rounds, 7);
+  assert.deepEqual([both.run.brought.kit, both.items], [undefined, {}]);
+});
+
+test('takeKit fills only empty slots and stores a sidearm that cannot be loaded', () => {
+  const state = owner(['hcannon', 'boots2']);
+  load(state.equipped.sidearm, 0);
+  const { sidearm, boots } = state.equipped;
+  assert.ok(takeKit(state).ok);
+  assert.deepEqual(state.equipment, [sidearm]);
+  assert.equal(state.equipped.boots, boots);
+  assert.deepEqual([state.equipped.sidearm.kit, state.equipped.backpack.kit], [true, true]);
+});
+
+test('an empty gun next to an empty kit gun says how to use the kit', () => {
+  const state = owner(['arifle']);
+  load(state.equipped.primary, 0);
+  takeKit(state);
+  load(state.equipped.sidearm, 0);
+  assertRefused(state, (s) => go(s, 'blocks'),
+    'Your Assault rifle has no light rounds. Take it off to use the free kit.');
+  unequip(state, 'primary');
+  assert.ok(go(state, 'blocks').ok);
+});
+
+test('no dead ends: after any death a player with nothing can take the kit and go', () => {
+  const state = newState(9, 0);
+  state.cash = 0;
+  for (const cause of ['shot', 'bleed', 'starved']) {
+    assert.ok(go(state, 'blocks').ok);
+    Object.assign(state.body, { food: 0, water: 0 });
+    Object.assign(state.body.parts.chest, { hp: 0, zero: true, last: cause });
+    stepRun(state);
+    assert.equal(state.last.out, false);
+    assert.deepEqual([state.items, state.equipment], [{}, []]);
+    assert.equal(kitOffered(state), true);
+    assert.ok(takeKit(state).ok);
+  }
+  assert.ok(go(state, 'blocks').ok);
+});
+
+// --- Equipment ---
+
+test('equip swaps with storage; unequip stores; kit items disappear', () => {
+  const state = newState(1, 0);
+  const pistol = store(state, 'pistol');
+  const smg = store(state, 'smg');
+  assert.ok(equip(state, pistol.uid).ok);
+  assert.equal(state.equipped.sidearm, pistol);
+  assert.deepEqual(state.equipment, [smg]);
+  equip(state, smg.uid);
+  const other = store(state, 'arifle');
+  equip(state, other.uid);
+  assert.deepEqual(state.equipment, [smg]);
+  unequip(state, 'primary');
+  assert.deepEqual(state.equipment, [smg, other]);
+  assert.equal(state.equipped.primary, null);
+  assertRefused(state, (s) => unequip(s, 'primary'), 'There is nothing to take off.');
+  assertRefused(state, (s) => unequip(s, 'toString'), 'There is nothing to take off.');
+  assertRefused(state, (s) => equip(s, 999), 'That is not in storage.');
+});
+
+// --- Shop ---
+
+test('shop: Common by its level, Uncommon three levels later, never Rare or better', () => {
+  const equipmentIds = [...Object.keys(GUNS), ...Object.keys(GEAR)];
+  for (const level of [1, 4, 18]) {
+    const state = atLevel(newState(1, 0), level);
+    const stock = shopStock(state);
+    for (const id of equipmentIds) {
+      const { level: opens, price } = GUNS[id] ?? GEAR[id];
+      const lock = (at) => (at > level ? at : null);
+      assert.deepEqual(stock.filter((entry) => entry.id === id), [
+        { id, rarity: 0, price, locked: lock(opens) },
+        { id, rarity: 1, price: Math.round(price * 1.6), locked: lock(opens + 3) },
+      ]);
+    }
+    const supplies = stock.filter(({ id }) => ITEMS[id]);
+    for (const id of ['r_shell', 'm_heavy_x', 'cell', 'surgery', 'water', 'bread']) {
+      assert.deepEqual(supplies.find((entry) => entry.id === id),
+        { id, rarity: ITEMS[id].rarity, price: ITEMS[id].value, locked: null });
+    }
+    for (const { id } of supplies) {
+      assert.ok(['ammo', 'mag', 'med', 'food', 'drink'].includes(ITEMS[id].type), id);
+    }
+  }
+});
+
+test('buying takes the cash and puts it in storage; a gun comes loaded', () => {
+  const state = newState(1, 0);
+  state.cash = 1000;
+  assert.ok(buy(state, 'r_light', 60).ok);
+  assert.deepEqual([state.cash, state.items], [880, { r_light: 60 }]);
+  assert.ok(buy(state, 'smg', 2).ok);
+  assert.equal(state.cash, 580);
+  assert.deepEqual(state.equipment.map(({ id, rarity, loaded, kit }) => ({ id, rarity, loaded, kit })),
+    Array(2).fill({ id: 'smg', rarity: 0, loaded: { size: 18, rounds: 18 }, kit: false }));
+
+  assertRefused(state, (s) => buy(s, 'smg', 1, 1), 'That opens at level 4.');
+  assertRefused(state, (s) => buy(s, 'arifle', 1), 'That opens at level 3.');
+  assertRefused(state, (s) => buy(s, 'smg', 1, 2), 'The shop does not sell that.');
+  assertRefused(state, (s) => buy(s, 'whisky', 1), 'The shop does not sell that.');
+  assertRefused(state, (s) => buy(s, 'medkit', 13), 'You need $5 more.');
+  for (const n of [0, -1, 1.5, NaN, Infinity, '2']) {
+    assertRefused(state, (s) => buy(s, 'bandage', n), 'Choose how many to buy.');
+  }
+  atLevel(state, 4);
+  assert.ok(buy(state, 'smg', 1, 1).ok);
+  assert.equal(state.equipment.at(-1).rarity, 1);
+  assert.equal(state.cash, 340);
+});
+
+test('selling: loot at full value, supplies at half, and a gun gives back its magazine and rounds', () => {
+  const state = owner([], { oil: 2, r_light: 5, r_pistol: 3, bandage: 1 });
+  sellItem(state, 'oil', 1);
+  assert.equal(state.cash, 50 + 20);
+  sellItem(state, 'r_light', 5);
+  sellItem(state, 'bandage', 1);
+  assert.equal(state.cash, 70 + 5 + 4);
+  assert.deepEqual(state.items, { oil: 1, r_pistol: 3 });
+  assert.equal(itemSellPrice('r_pistol', 3), 1);
+  assertRefused(state, (s) => sellItem(s, 'r_pistol', 1), 'That is too few to be worth anything.');
+  assertRefused(state, (s) => sellItem(s, 'oil', 2), 'You do not have that many.');
+  assertRefused(state, (s) => sellItem(s, 'toString', 1), 'You do not have that many.');
+  assertRefused(state, (s) => sellItem(s, 'oil', 0.5), 'Choose how many to sell.');
+
+  state.items = {};
+  const sell = (id, rounds, size) => {
+    const gun = store(state, id);
+    load(gun, rounds, size);
+    assert.ok(sellEquipment(state, gun.uid).ok);
+  };
+  sell('arifle', 40, 60);
+  sell('pump', 4);
+  sell('lrifle', 20);
+  sell('lrifle', 5);
+  assert.deepEqual(state.items, { m_light_x: 1, r_light: 40, r_shell: 4, cell: 1 });
+  assert.deepEqual(state.cells, [450]);
+  assert.equal(state.cash, 79 + 210 + 150 + 525 * 2);
+
+  const worn = wear(state, 'smg');
+  assertRefused(state, (s) => sellEquipment(s, worn.uid), 'Take it off first.');
+  assertRefused(state, (s) => sellEquipment(s, 999), 'That is not in storage.');
+});
+
+test('buying then selling never makes money', () => {
+  const state = atLevel(newState(1, 0), 30);
+  for (const { id, rarity, price } of shopStock(state)) {
+    if (ITEMS[id]) {
+      for (let n = 1; n <= 25; n++) assert.ok(itemSellPrice(id, n) <= price * n, `${n} ${id}`);
+      continue;
+    }
+    state.cash = price;
+    state.items = {};
+    assert.ok(buy(state, id, 1, rarity).ok);
+    const inst = state.equipment.at(-1);
+    assert.equal(state.cash, 0);
+    sellEquipment(state, inst.uid);
+    for (const [item, n] of Object.entries(state.items)) sellItem(state, item, n);
+    assert.ok(state.cash >= sellPrice(inst) && state.cash < price, `${id} sold for ${state.cash} of ${price}`);
+  }
+});
+
+// --- Using items ---
+
+test('reading gives 3× item XP, studying 4.5×, and uses the item up', () => {
+  const state = owner([], { poetry: 2, sketch: 1, vinyl: 1, history: 1, scrapm: 1 });
+  assert.deepEqual(use(state, 'poetry'), { ok: true, xp: 15, level: null });
+  assert.deepEqual(use(state, 'sketch'), { ok: true, xp: 9, level: null });
+  assert.deepEqual(use(state, 'vinyl'), { ok: true, xp: 23, level: null }); // 22.5, rounded
+  state.xp = 90;
+  assert.deepEqual(use(state, 'history'), { ok: true, xp: 36, level: 2 });
+  assert.equal(state.xp, 126);
+  assert.deepEqual(state.items, { poetry: 1, scrapm: 1 });
+  assertRefused(state, (s) => use(s, 'scrapm'), 'You cannot use that.');
+  assertRefused(state, (s) => use(s, 'history'), 'You have none of those.');
+  assertRefused(state, (s) => use(s, 'toString'), 'You have none of those.');
+});
+
+test('eating and drinking raise the meters and are refused when full', () => {
+  const state = owner([], { beans: 1, water: 1, juice: 2 });
+  assertRefused(state, (s) => use(s, 'beans'), 'You are not hungry.');
+  assertRefused(state, (s) => use(s, 'water'), 'You are not thirsty.');
+  assertRefused(state, (s) => use(s, 'juice'), 'You are not thirsty.');
+  Object.assign(state.body, { food: 95, water: 30 });
+  use(state, 'beans');
+  use(state, 'water');
+  assert.deepEqual([state.body.food, state.body.water], [100, 75]);
+  state.body.food = 50;
+  state.body.water = 100;
+  assert.ok(use(state, 'juice').ok);
+  assert.deepEqual([state.body.food, state.items], [60, { juice: 1 }]);
+});
+
+test('each med treats its injury, on the chosen part, and is refused if it would do nothing', () => {
+  const meds = ['bandage', 'tourniquet', 'splint', 'medkit', 'painkiller', 'surgery'];
+  const state = owner([], Object.fromEntries(meds.map((id) => [id, 1])));
+  const { parts } = state.body;
+  for (const id of meds) {
+    assertRefused(state, (s) => use(s, id), id === 'painkiller' ? 'You are not in pain.' : 'There is nothing to treat with that.');
+  }
+  Object.assign(parts.stomach, { hp: 0, zero: true });
+  assertRefused(state, (s) => use(s, 'medkit'), 'There is nothing to treat with that.');
+
+  parts.armL.bleed = 1;
+  parts.legL.bleed = 1;
+  parts.armR.bleed = 2;
+  parts.legR.broken = true;
+  assertRefused(state, (s) => use(s, 'bandage', 'armR'), 'There is nothing to treat with that.');
+  assertRefused(state, (s) => use(s, 'bandage', 'toString'), 'There is nothing to treat with that.');
+  use(state, 'bandage', 'legL');
+  assert.deepEqual([parts.armL.bleed, parts.legL.bleed], [1, 0]);
+  use(state, 'tourniquet');
+  assert.equal(parts.armR.bleed, 0);
+  use(state, 'painkiller');
+  assert.equal(state.body.painkiller, 240);
+  use(state, 'splint');
+  assert.equal(parts.legR.broken, false);
+  use(state, 'surgery', 'stomach');
+  assert.equal(parts.stomach.zero, false);
+  parts.chest.hp -= 1; // a medkit works at home on any missing HP
+  use(state, 'medkit');
+  assert.equal(parts.chest.hp, parts.chest.max);
+  assert.deepEqual(state.items, {});
+});
+
+// --- Standing orders ---
+
+test('setKeep adds and removes ids and types once; setLeaveAt takes 0 to 90', () => {
+  const state = newState(1, 0);
+  setKeep(state, 'id', 'oil', true);
+  setKeep(state, 'id', 'oil', true);
+  setKeep(state, 'type', 'book', true);
+  assert.deepEqual(state.orders.keep, { ids: ['oil'], types: ['book'] });
+  setKeep(state, 'id', 'oil', false);
+  assert.deepEqual(state.orders.keep, { ids: [], types: ['book'] });
+  assertRefused(state, (s) => setKeep(s, 'id', 'book', true), 'There is no such item.');
+  assertRefused(state, (s) => setKeep(s, 'type', 'oil', true), 'There is no such type of item.');
+  assertRefused(state, (s) => setKeep(s, 'ids', 'oil', true), 'You can keep items or types of item.');
+
+  for (const n of [0, 90, 35]) {
+    assert.ok(setLeaveAt(state, n).ok);
+    assert.equal(state.orders.leaveAt, n);
+  }
+  for (const n of [-1, 91, NaN, '50']) assertRefused(state, (s) => setLeaveAt(s, n), 'Choose a number from 0 to 90.');
+});
+
+// --- Recovery ---
+
+test('cells recharge 10 minutes each in proportion to what was used', () => {
+  const state = owner(['lrifle'], { cell: 1 });
+  load(state.equipped.primary, 20);
+  saveLoadout(state, [{ id: 'cell', n: 1 }], []);
+  go(state, 'blocks');
+  state.run.rig.stacks[0].rounds[0] = 15; // a quarter used
+  finishRun(state, 'out');
+  state.cells.push(600);
+  recoverHome(state, 149);
+  assert.deepEqual([state.cells, state.items], [[1, 451], {}]);
+  recoverHome(state, 1);
+  assert.deepEqual([state.cells, state.items], [[450], { cell: 1 }]);
+  recoverHome(state, 1e9);
+  assert.deepEqual([state.cells, state.items], [[], { cell: 2 }]);
+});
+
+test('a cell left in a gun charges in place, worn or stored', () => {
+  const state = owner(['lrifle']);
+  const stored = store(state, 'lpistol');
+  load(state.equipped.primary, 0);
+  load(stored, 19);
+  recoverHome(state, 45);
+  assert.equal(state.equipped.primary.loaded.rounds, 1);
+  assert.deepEqual(stored.loaded, { size: 20, rounds: 20 });
+  sellEquipmentAfterStoring(state);
+  near(state.cells[0], 600 - 45);
+});
+
+function sellEquipmentAfterStoring(state) {
+  const { uid } = state.equipped.primary;
+  unequip(state, 'primary');
+  sellEquipment(state, uid);
+}
+
+test('one long recovery equals many short ones, and nothing recovers during a run', () => {
+  const hurt = () => {
+    const state = owner(['lrifle', 'arifle']);
+    const laser = wear(state, 'lrifle');
+    load(laser, 3);
+    state.cells = [100, 450, 600];
+    Object.assign(state.body, { food: 5, water: 20 });
+    state.body.parts.legL = { hp: 0, max: 39, bleed: 0, broken: true, zero: true };
+    state.body.parts.chest.hp = 10;
+    return state;
+  };
+  const long = hurt();
+  const short = hurt();
+  recoverHome(long, 500);
+  for (let i = 0; i < 5000; i++) recoverHome(short, 0.1);
+  assert.deepEqual(short.items, long.items);
+  assert.equal(short.cells.length, 1);
+  near(short.cells[0], long.cells[0]);
+  assert.equal(short.equipped.primary.loaded.rounds, long.equipped.primary.loaded.rounds);
+  near(total(short.body), total(long.body));
+  near(short.body.mend, long.body.mend);
+  near(short.body.food, long.body.food);
+
+  const running = hurt();
+  load(running.equipped.primary, 20);
+  go(running, 'blocks');
+  const before = structuredClone(running);
+  recoverHome(running, 1e6);
+  assert.deepEqual(running, before);
+  for (const seconds of [-5, NaN]) {
+    const state = hurt();
+    recoverHome(state, seconds);
+    assert.deepEqual(state, hurt());
+  }
+});
+
+test('bleeding stops on getting home', () => {
+  const state = newState(1, 0);
+  go(state, 'blocks');
+  state.body.parts.legL.bleed = 2;
+  finishRun(state, 'out');
+  assert.equal(state.body.parts.legL.bleed, 0);
+});
+
+// --- Run again ---
+
+/** A runner back from a successful run, with run again on. */
+function returned(items = { r_light: 90 }) {
+  const state = owner(['arifle'], items);
+  saveLoadout(state, [{ id: 'r_light', n: 30 }], []);
+  assert.ok(go(state, 'blocks').ok);
+  finishRun(state, 'out');
+  setAgain(state, true);
+  return state;
+}
+
+const setHealth = ({ body }, share) => { for (const part of Object.values(body.parts)) part.hp = part.max * share; };
+
+test('run again waits for 70% health, restarts after success, and switches off after death or a short refill', () => {
+  const state = returned();
+  setHealth(state, 0.69);
+  assert.equal(tryAgain(state), false);
+  assert.deepEqual([state.again, state.run], [true, null]);
+  setHealth(state, 0.7);
+  assert.equal(tryAgain(state), true);
+  assert.equal(state.run.map, 'blocks');
+  assert.equal(tryAgain(state), false);
+
+  state.body.parts.head.hp = 0;
+  stepRun(state);
+  assert.equal(state.again, false);
+  assert.equal(state.againOff, 'Run again is off because you died.');
+  assert.equal(tryAgain(state), false);
+
+  const short = returned();
+  short.items.r_light = 10;
+  assert.equal(tryAgain(short), false);
+  assert.deepEqual([short.again, short.run], [false, null]);
+  assert.equal(short.againOff, 'Run again is off. Short of light rounds ×20.');
+  assert.deepEqual(short.items, { r_light: 10 });
+  setAgain(short, true);
+  assert.deepEqual([short.again, short.againOff], [true, null]);
+});
+
+test('run again needs a success first, and turning it on after a death waits for the player', () => {
+  const state = newState(1, 0);
+  setAgain(state, true);
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.again, true);
+  go(state, 'blocks');
+  finishRun(state, 'dead');
+  setAgain(state, true);
+  takeKit(state);
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.again, true);
+
+  const off = returned();
+  setAgain(off, false);
+  assert.equal(tryAgain(off), false);
+  assert.equal(off.run, null);
+});
+
+test('run again never puts on gear, and stops with a gun it cannot load', () => {
+  const state = returned();
+  store(state, 'arifle');
+  state.equipped.primary = null;
+  wear(state, 'pistol');
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.equipped.primary, null);
+  assert.equal(state.againOff, 'Run again is off. Short of Common Assault rifle.');
+
+  const empty = returned({ r_light: 30 });
+  load(empty.equipped.primary, 0);
+  empty.items = {};
+  assert.equal(tryAgain(empty), false);
+  assert.equal(empty.againOff, 'Run again is off. Your Assault rifle has no light rounds.');
+});
+
+test('run again treats, eats and drinks from storage first', () => {
+  const state = returned({ r_light: 90, medkit: 3, splint: 1, painkiller: 2, water: 2, bread: 4, whisky: 1 });
+  setHealth(state, 0.4);
+  Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+  state.body.parts.armL.broken = true;
+  Object.assign(state.body, { food: 10, water: 39 });
+  tryAgain(state);
+  assert.equal(state.body.parts.armL.broken, false);
+  assert.ok(total(state.body) >= 0.7);
+  assert.ok(state.run);
+  assert.deepEqual([state.body.food, state.body.water], [50, 84]);
+  assert.deepEqual([state.items.bread, state.items.water, state.items.whisky], [2, 1, 1]);
+  assert.equal(state.items.painkiller, 1); // for the zeroed leg, taken once
+});
+
+test('painkillers are not wasted while waiting for health', () => {
+  const state = returned({ r_light: 90, painkiller: 3 });
+  setHealth(state, 0.2);
+  Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.items.painkiller, 3);
+});
+
+test('run again keeps going with the free kit', () => {
+  const state = newState(2, 0);
+  setAgain(state, true);
+  go(state, 'blocks');
+  for (let i = 0; i < 5; i++) {
+    finishRun(state, 'out');
+    assert.equal(tryAgain(state), true);
+  }
+});

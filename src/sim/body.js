@@ -1,6 +1,7 @@
 // The runner's body: part HP, injuries, treatment, food and water.
 
 import B, { PARTS } from '../data/balance.js';
+import { ITEMS } from '../data/items.js';
 import { chance, weighted } from './rng.js';
 
 const { body: RULES } = B;
@@ -96,6 +97,17 @@ export function consume(body, { food = 0, water = 0 }) {
   body.water = Math.min(RULES.meter, body.water + water);
 }
 
+/** The smallest of these items that raises a low meter, or null. */
+export function nextMeal(body, ids) {
+  for (const meter of ['water', 'food']) {
+    if (body[meter] >= B.run.eatBelow) continue;
+    const [smallest] = ids.map((id) => ITEMS[id]).filter((item) => item[meter])
+      .sort((a, b) => a[meter] - b[meter] || a.value - b.value);
+    if (smallest) return smallest.id;
+  }
+  return null;
+}
+
 /** Null while alive, otherwise the fatal part and what last damaged it. */
 export function deathCause(body) {
   const part = VITAL.find((name) => body.parts[name].hp <= 0);
@@ -176,6 +188,24 @@ export function nextTreatment(body, meds) {
     if (part !== undefined) return { med, part, time: RULES.treatTime[med] };
   }
   return null;
+}
+
+// The injury each med for a single part is for.
+const TREATS = {
+  tourniquet: (part) => part.bleed === 2,
+  bandage: (part) => part.bleed === 1,
+  splint: (part) => part.broken,
+  surgery: (part) => part.zero,
+};
+
+/**
+ * What a med would treat if used now: a part, null for the whole body, or undefined if it would do
+ * nothing. `chosen` limits it to one part. Medkits and painkillers always work on the whole body.
+ */
+export function treatable(body, med, chosen) {
+  if (med === 'medkit') return healable(body).length ? null : undefined;
+  if (med === 'painkiller') return inPain(body) ? null : undefined;
+  return PARTS.find((name) => (chosen ?? name) === name && TREATS[med](body.parts[name]));
 }
 
 const EFFECTS = {

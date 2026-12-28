@@ -26,7 +26,7 @@ const LEAVING = {
   clear: 'nothing left to open',
 };
 
-const lower = (text) => text[0].toLowerCase() + text.slice(1);
+export const lower = (text) => text[0].toLowerCase() + text.slice(1);
 const withArticle = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 const plural = (name) => (name.endsWith('man') ? name.replace(/man$/, 'men') : `${name}s`);
 

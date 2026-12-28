@@ -597,7 +597,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   assert.equal(state.last, summary);
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
-    out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
+    map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
     value: 2 + 20 + 60 + 3 * 60 + 120, xp: 28, kills: 0, seconds: 0, leaving: null, death: null,
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');

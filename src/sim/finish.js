@@ -3,12 +3,11 @@
 import B from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { deathCause, newBody } from './body.js';
+import { deathCause, newBody, recover } from './body.js';
 import { sellPrice } from './equipment.js';
-import { countRounds } from './rig.js';
+import { chargeTime, countRounds } from './rig.js';
+import { add } from './storage.js';
 import { gainXp } from './xp.js';
-
-const add = (counts, id, n) => { counts[id] = (counts[id] ?? 0) + n; };
 
 /** Item counts in the pack and rig with magazines unloaded into loose rounds, and the rounds in each cell. */
 function unpack(packStacks, rigStacks) {
@@ -36,7 +35,7 @@ function bank(state) {
 
   const { rounds: size } = ITEMS.cell;
   const used = cells.filter((rounds) => rounds < size);
-  state.cells.push(...used.map((rounds) => B.cellCharge * (1 - rounds / size)));
+  state.cells.push(...used.map(chargeTime));
   if (used.length) items.cell -= used.length;
 
   for (const [id, n] of Object.entries(items)) if (n) add(state.items, id, n);
@@ -114,15 +113,17 @@ export function finishRun(state, how) {
   let reward = { xp: 0, streakCoins: 0 };
   if (out) {
     bank(state);
+    recover(state.body, 0); // bleeding stops on arrival
     if (achieved(run)) reward = rewardExtraction(state);
   } else {
     loseEverything(state);
     state.streak = 0;
+    if (state.again) Object.assign(state, { again: false, againOff: 'Run again is off because you died.' });
   }
 
   state.run = null;
   state.last = {
-    out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
+    map: run.map, out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
     kills: run.tally.kills, seconds: run.t, leaving: run.leaving, death,
   };
   return state.last;

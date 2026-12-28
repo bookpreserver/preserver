@@ -43,6 +43,7 @@ export function newState(seed, now) {
     loadout: null,
     orders: { keep: { ids: [], types: [] }, leaveAt: B.start.leaveAt },
     again: false,
+    againOff: null, // why run again switched itself off
     run: null,
     last: null, // the latest run's summary
   };
