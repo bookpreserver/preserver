@@ -1,0 +1,214 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import B from '../../src/data/balance.js';
+import { MAPS } from '../../src/data/maps.js';
+import { makeGun } from '../../src/sim/equipment.js';
+import { go } from '../../src/sim/home.js';
+import { stepRun } from '../../src/sim/run.js';
+import { advance } from '../../src/state/clock.js';
+import { load, save } from '../../src/state/save.js';
+import { newState } from '../../src/state/state.js';
+
+const NOW = 1_800_000_000_000;
+const SECOND = 1000;
+const HOUR = 3600 * SECOND;
+const DAY = 24 * HOUR;
+
+function onRun(seed = 1) {
+  const state = newState(seed, NOW);
+  assert.ok(go(state, 'blocks').ok);
+  return state;
+}
+
+/** Home after a successful run, hurt, with run again on. */
+function resting(hp = 0.69) {
+  const state = newState(1, NOW);
+  state.again = true;
+  state.last = { map: 'blocks', out: true };
+  for (const part of Object.values(state.body.parts)) part.hp = part.max * hp;
+  return state;
+}
+
+/** Advances in an open tab, in calls of the given sizes, repeated until `ms` has passed. */
+function play(state, ms, sizes) {
+  const end = state.at + ms;
+  const events = [];
+  let now = state.at;
+  for (let i = 0; now < end; i++) {
+    now = Math.min(end, now + sizes[i % sizes.length]);
+    events.push(...advance(state, now, true));
+  }
+  return events;
+}
+
+const withoutTime = ({ at, ...state }) => JSON.parse(JSON.stringify(state));
+
+test('open tab: a 60 second gap plays 60 seconds of run', () => {
+  const state = onRun();
+  const twin = structuredClone(state);
+  const events = advance(state, NOW + 60 * SECOND, true);
+  const expected = [];
+  for (let i = 0; i < 600; i++) expected.push(...stepRun(twin));
+  assert.ok(state.run, 'the run should outlast the gap');
+  assert.ok(Math.abs(state.run.t - 60) < 1e-6);
+  assert.equal(state.at, NOW + 60 * SECOND);
+  assert.deepEqual(events, expected);
+  assert.deepEqual(withoutTime(state), withoutTime(twin));
+});
+
+test('open tab: what is left over from a tick carries to the next call', () => {
+  const state = onRun();
+  advance(state, NOW + 99, true);
+  assert.deepEqual([state.at, state.run.t], [NOW, 0]);
+  advance(state, NOW + 250, true);
+  assert.equal(state.at, NOW + 200);
+  assert.ok(Math.abs(state.run.t - 0.2) < 1e-9);
+});
+
+test('a gap of 90 seconds is still played, and a longer one is not', () => {
+  const awake = onRun();
+  advance(awake, NOW + 90 * SECOND, true);
+  assert.ok((awake.run?.t ?? awake.last.seconds) > 60, 'the run should have gone on');
+
+  const asleep = onRun();
+  advance(asleep, NOW + 90 * SECOND + 1, true);
+  assert.equal(asleep.run.t, 0);
+  assert.equal(asleep.at, NOW + 90 * SECOND + 1);
+});
+
+test('phone locked for an hour mid-run: the run has not moved', () => {
+  for (const open of [true, false]) {
+    const state = onRun();
+    advance(state, NOW + 30 * SECOND, true);
+    const before = structuredClone(state);
+    assert.deepEqual(advance(state, NOW + HOUR, open), []);
+    assert.deepEqual(state, { ...before, at: NOW + HOUR });
+  }
+});
+
+test('closed for a day at home: healed, cells charged, food and water at 50', () => {
+  const state = newState(1, NOW);
+  const { parts } = state.body;
+  Object.assign(parts.head, { hp: 1, bleed: 2 });
+  Object.assign(parts.legL, { hp: 0, zero: true, broken: true });
+  Object.assign(state.body, { food: 0, water: 10 });
+  state.cells = [B.cellCharge, 30];
+  state.equipped.primary = makeGun(state, state, 'lrifle', 0);
+  state.equipped.primary.loaded = { size: 20, rounds: 0 };
+
+  advance(state, NOW + DAY, false);
+
+  for (const part of Object.values(state.body.parts)) {
+    assert.deepEqual([part.hp, part.bleed, part.zero, part.broken], [part.max, 0, false, false]);
+  }
+  assert.deepEqual([state.body.food, state.body.water], [50, 50]);
+  assert.deepEqual([state.cells, state.items.cell, state.equipped.primary.loaded.rounds], [[], 2, 20]);
+  assert.deepEqual([state.run, state.at], [null, NOW + DAY]);
+});
+
+test('closed: run again does not start a run', () => {
+  const state = resting(1);
+  advance(state, NOW + DAY, false);
+  assert.equal(state.run, null);
+});
+
+test('an open tab asleep at home only rests', () => {
+  const state = resting(1);
+  advance(state, NOW + HOUR, true);
+  assert.deepEqual([state.run, state.at], [null, NOW + HOUR]);
+});
+
+test('open tab at home: rests, then run again starts and the rest of the gap is played', () => {
+  const state = resting();
+  advance(state, NOW + 60 * SECOND, true);
+  assert.ok(state.run, 'a run should have started');
+  // 1% of HP rests in 27 s, and the run takes the rest of the minute.
+  assert.ok(state.run.t > 25 && state.run.t < 40, `played ${state.run.t}`);
+});
+
+test('a run that ends in the middle of a gap leaves the rest of it as time at home', () => {
+  const state = onRun();
+  play(state, 30 * SECOND, [100]);
+  const { exit } = MAPS[state.run.map];
+  Object.assign(state.run, { phase: 'walk', target: 'exit', pos: [...exit], timer: 20, groups: [] });
+  state.cells = [500];
+  const twin = structuredClone(state);
+  let ticks = 0;
+  while (twin.run) {
+    stepRun(twin);
+    ticks += 1;
+    assert.ok(ticks < 900, 'the run should end within the gap');
+  }
+  const events = advance(state, state.at + 90 * SECOND, true);
+  assert.equal(state.run, null);
+  assert.equal(events.at(-1).type, 'finished');
+  assert.ok(Math.abs(state.cells[0] - (500 - (90 - ticks * B.tick))) < 1e-6, `${state.cells[0]}`);
+});
+
+test('however open time is split into calls, the result is the same', () => {
+  const starts = [onRun(2), resting(), Object.assign(resting(), { cells: [3, 40] })];
+  for (const start of starts) {
+    const [once, ...others] = [[90 * SECOND], [100], [37], [999, 1, 2500]].map((sizes) => {
+      const state = structuredClone(start);
+      const events = [];
+      for (let i = 0; i < 4; i++) events.push(...play(state, 90 * SECOND, sizes));
+      return { state, events };
+    });
+    for (const other of others) assert.deepEqual(other, once);
+  }
+});
+
+test('clock goes back a week: nothing changes and time restarts from there', () => {
+  for (const state of [onRun(), resting()]) {
+    const before = structuredClone(state);
+    for (const open of [true, false]) {
+      assert.deepEqual(advance(state, NOW - 7 * DAY, open), []);
+      assert.deepEqual(state, { ...before, at: NOW - 7 * DAY });
+    }
+    advance(state, state.at + SECOND, true);
+    assert.equal(state.at, NOW - 7 * DAY + SECOND);
+  }
+});
+
+test('a time that is not a number changes nothing', () => {
+  const state = resting();
+  const before = structuredClone(state);
+  for (const now of [NaN, Infinity, -Infinity, undefined]) {
+    for (const open of [true, false]) assert.deepEqual(advance(state, now, open), []);
+  }
+  assert.deepEqual(state, before);
+});
+
+test('clock jumps ten years: finishes in under 50 ms', () => {
+  for (const open of [true, false]) {
+    for (const state of [onRun(), resting()]) {
+      const later = NOW + 3650 * DAY;
+      const start = performance.now();
+      advance(state, later, open);
+      assert.ok(performance.now() - start < 50);
+      assert.equal(state.at, later);
+      assert.ok(Object.values(state.body.parts).every(({ hp, max }) => hp >= 0 && hp <= max));
+    }
+  }
+});
+
+test('closing and reopening mid-run gives the same result as never closing', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const stayed = onRun(seed);
+    const closed = structuredClone(stayed);
+    play(stayed, 40 * SECOND, [100]);
+    play(closed, 40 * SECOND, [100]);
+
+    const data = new Map();
+    const store = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+    assert.ok(save(store, closed));
+    const { state: reopened } = load(store, NOW + DAY);
+    advance(reopened, NOW + DAY, false);
+
+    for (let i = 0; i < 20 && stayed.run; i++) play(stayed, 60 * SECOND, [100]);
+    for (let i = 0; i < 20 && reopened.run; i++) play(reopened, 60 * SECOND, [100]);
+    assert.equal(stayed.run, null, 'the run should have ended');
+    // Time at home after the run is the same in both.
+    assert.deepEqual(withoutTime(reopened), withoutTime(stayed));
+  }
+});

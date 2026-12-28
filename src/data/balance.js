@@ -151,6 +151,13 @@ export default {
       'water', 'juice', 'canteen', 'bread', 'beans', 'sardines',
     ],
   },
+  // Passing real time. Times are in seconds.
+  clock: {
+    maxOpenGap: 90, // a longer gap in an open tab means the device was asleep
+    maxAway: 7 * 24 * 3600, // the most rest one gap gives
+    againEvery: 1, // how often run again is tried at home
+  },
+  badSaves: 5, // unreadable saves kept before the last is replaced
   // What is packed when no loadout is saved.
   defaultLoadout: {
     spareMags: 2, // per gun
