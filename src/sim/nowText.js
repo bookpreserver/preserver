@@ -36,7 +36,20 @@ function placeOf(mapId, { type, area }) {
 
 export const walkingText = (mapId, container) => `Walking to ${placeOf(mapId, container)}`;
 export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, container)}`;
-export const leavingText = (reason) => `Heading out: ${LEAVING[reason]}`;
+
+/** Whether the runner leaves with something still to open, but only in open areas that are too dangerous. */
+export const isTooDangerous = ({ leaving, containers, skipped }) => (
+  leaving === 'clear' && containers.some(({ open, area }) => !open && skipped[area] === 'danger')
+);
+/** Why the runner is leaving. `tooDangerous` is what isTooDangerous says of the run. */
+export const leavingText = (reason, tooDangerous = false) => (
+  `Heading out: ${tooDangerous ? 'every open area left is too dangerous' : LEAVING[reason]}`
+);
+/** The same for a run that is over. */
+export const leftText = (reason, tooDangerous = false) => (
+  `Headed out: ${tooDangerous ? 'every open area left was too dangerous' : LEAVING[reason]}`
+);
+
 export const REFILLING = 'Refilling magazines';
 export const treatingText = (med, part) => TREATING[med](PART_NAMES[part]);
 export const eatingText = (id) => `${ITEMS[id].type === 'drink' ? 'Drinking' : 'Eating'}: ${lower(ITEMS[id].name)}`;

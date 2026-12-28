@@ -65,6 +65,13 @@ export function beginRun(state, mapId, supplies) {
   updateSkipped(state);
 }
 
+/** Whether a run that is about to start is sure to turn back at once, with every open area too dangerous. */
+export function willFindDanger(state) {
+  const trial = structuredClone(state); // the run's randomness is in it, so this is what will happen
+  while (trial.run && !trial.run.leaving && !trial.run.target) stepRun(trial);
+  return Boolean(trial.run) && text.isTooDangerous(trial.run);
+}
+
 /** Advances the run by one tick and returns what happened, for the screen. */
 export function stepRun(state) {
   const { run, body } = state;
@@ -213,7 +220,9 @@ function decide(state, events) {
     leave(run, 'clear', events);
     run.target = 'exit';
   }
-  const now = run.leaving ? text.leavingText(run.leaving) : text.walkingText(run.map, targetContainer(run));
+  const now = run.leaving
+    ? text.leavingText(run.leaving, text.isTooDangerous(run))
+    : text.walkingText(run.map, targetContainer(run));
   startPhase(run, 'walk', now, run.target === 'exit' ? RULES.exfil : 0);
 }
 

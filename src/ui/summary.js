@@ -3,7 +3,7 @@
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { label, rarityName } from '../sim/equipment.js';
-import { deathText, leavingText } from '../sim/nowText.js';
+import { deathText, leftText } from '../sim/nowText.js';
 import { el } from './dom.js';
 import { duration, money, number } from './format.js';
 import { icon } from './icons.js';
@@ -81,8 +81,8 @@ function died(summary) {
  * `offer` for the main button: { label, act }, where act returns whether it worked.
  */
 export function showSummary(root, summary, onClose) {
-  const { out, map, leaving, seconds, death, note, offer } = summary;
-  const why = out ? leaving && leavingText(leaving).replace('Heading', 'Headed') : deathText(death);
+  const { out, map, leaving, tooDangerous, seconds, death, note, offer } = summary;
+  const why = out ? leaving && leftText(leaving, tooDangerous) : deathText(death);
   const accept = offer && button(offer.label, () => { if (offer.act()) onClose(); }, 'main');
   root.replaceChildren(el('div', { class: `summary ${out ? 'safe' : 'dead'}` },
     el('div', { class: 'summary-head' },

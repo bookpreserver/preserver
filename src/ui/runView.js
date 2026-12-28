@@ -2,7 +2,7 @@
 // here but run again, since the runner decides everything.
 
 import { MAPS } from '../data/maps.js';
-import { leavingText } from '../sim/nowText.js';
+import { isTooDangerous, leavingText } from '../sim/nowText.js';
 import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
 import { el, setText, show } from './dom.js';
@@ -118,7 +118,7 @@ export function runView(ctx) {
     setText(coins, number(run.found.coins));
     map.update();
     setText(now, run.now);
-    const reason = run.leaving && leavingText(run.leaving);
+    const reason = run.leaving && leavingText(run.leaving, isTooDangerous(run));
     node.classList.toggle('leaving', Boolean(reason));
     if (show(why, reason && run.now !== reason)) setText(why, reason);
     body.update(state);

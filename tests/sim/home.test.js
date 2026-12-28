@@ -952,6 +952,27 @@ test('go starts a runner who would turn straight back, but says so', () => {
   assert.equal(go(headHurt(0.5), 'blocks').note, undefined);
 });
 
+test('go says so when the runner is certain to find every open area too dangerous', () => {
+  const note = 'Every open area looks too dangerous right now.';
+  const worn = newState(1, 0); // hurt, but not enough to head home for it
+  worn.body.parts.chest.hp = 30;
+  worn.body.parts.head.hp = 13;
+  assert.equal(shouldLeave(worn.body, worn.orders.leaveAt), false);
+  const result = go(worn, 'blocks');
+  assert.deepEqual([result.ok, result.note], [true, note]);
+  const { run } = worn;
+  while (worn.run) stepRun(worn);
+  assert.deepEqual([worn.last.leaving, worn.last.tooDangerous], ['clear', true]);
+  assert.ok(run.containers.every(({ open }) => !open));
+
+  // Not certain with a medkit that they will use first, nor for a healthy runner.
+  const treated = owner(['pistol'], { r_pistol: 60, m_pistol: 1, medkit: 1 });
+  treated.body.parts.chest.hp = 30;
+  treated.body.parts.head.hp = 13;
+  assert.equal(go(treated, 'blocks').note, undefined);
+  assert.equal(go(newState(1, 0), 'blocks').note, undefined);
+});
+
 test('run again never puts on gear, and stops with a gun it cannot load', () => {
   const state = returned();
   store(state, 'arifle');

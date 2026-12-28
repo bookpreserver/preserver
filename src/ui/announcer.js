@@ -1,6 +1,6 @@
 // What the Runner tab says aloud about a run: only what is worth interrupting for.
 
-import { deathText, leavingText } from '../sim/nowText.js';
+import { deathText, isTooDangerous, leavingText } from '../sim/nowText.js';
 import { el } from './dom.js';
 import { PART_NAMES } from './parts.js';
 
@@ -12,7 +12,7 @@ function newsOf(events, { run, last }) {
   const latest = (type) => events.findLast((event) => event.type === type);
   const end = latest('finished');
   if (end) return { text: end.out ? 'Back safe.' : `Your runner died. ${deathText(last.death)}.`, repeats: true };
-  if (latest('leaving')) return { text: leavingText(latest('leaving').reason), repeats: true };
+  if (latest('leaving')) return { text: leavingText(latest('leaving').reason, isTooDangerous(run)), repeats: true };
   if (latest('fight') && run.fight) return { text: run.now, repeats: true };
   const wound = events.findLast(({ type, injuries }) => type === 'hurt' && injuries.length);
   if (!wound) return null;

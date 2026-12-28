@@ -10,7 +10,7 @@ import { shouldLeave } from './body.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
 import { lower } from './nowText.js';
 import { canLoad, reloadSize, RIG_TYPES } from './rig.js';
-import { beginRun } from './run.js';
+import { beginRun, willFindDanger } from './run.js';
 import { add, isCount, loadGun, LOCKED, refuse, stow, take } from './storage.js';
 import { levelOf } from './xp.js';
 
@@ -242,6 +242,7 @@ export function refill(state) {
 // --- Setting off ---
 
 const TURNS_BACK = "You're badly hurt and may head straight home.";
+const ALL_DANGER = 'Every open area looks too dangerous right now.';
 
 const canFire = (gun) => gun.loaded?.rounds >= GUNS[gun.id].use;
 
@@ -302,7 +303,10 @@ function planFor(state, mapId, complete) {
   return plan;
 }
 
-/** What go would say now, and the `supplies` it would pack, as { rig, pack } stacks. Changes nothing. */
+/**
+ * What go would say now, and the `supplies` it would pack, as { rig, pack } stacks. Changes nothing.
+ * It cannot tell whether every area will be too dangerous, since the guards are not placed yet.
+ */
 export function checkGo(state, mapId) {
   const { ok, why, note, missing = [], supplies } = planFor(state, mapId, false);
   return { ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }) };
@@ -314,6 +318,7 @@ export function go(state, mapId, { complete = false } = {}) {
   if (!result.ok) return refuse(result.why);
   Object.assign(state, home);
   beginRun(state, mapId, supplies);
+  if (willFindDanger(state)) result.note = [result.note, ALL_DANGER].filter(Boolean).join(' ');
   return result;
 }
 

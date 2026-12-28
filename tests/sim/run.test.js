@@ -6,7 +6,7 @@ import { ITEMS } from '../../src/data/items.js';
 import { GEAR } from '../../src/data/gear.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
 import { beginRun, finishRun, stepRun } from '../../src/sim/run.js';
-import { leavingText } from '../../src/sim/nowText.js';
+import { leavingText, leftText } from '../../src/sim/nowText.js';
 import { makeGear, makeGun } from '../../src/sim/equipment.js';
 import { pathOffset } from '../../src/sim/world.js';
 import { xpToNext } from '../../src/sim/xp.js';
@@ -417,10 +417,31 @@ test('the Now line says who is being fought and why the runner is leaving', () =
     pack: 'backpack full', hurt: 'badly hurt', ammo: 'low on ammo', supplies: 'out of food or water', clear: 'nothing left to open',
   };
   for (const [reason, words] of Object.entries(reasons)) assert.equal(leavingText(reason), `Heading out: ${words}`);
+  assert.equal(leavingText('clear', true), 'Heading out: every open area left is too dangerous');
+  assert.equal(leftText('pack'), 'Headed out: backpack full');
+  assert.equal(leftText('clear', true), 'Headed out: every open area left was too dangerous');
   const hurt = crafted();
   hurt.body.parts.chest.hp = 10;
   play(hurt, () => hurt.run.leaving);
   assert.equal(hurt.run.now, 'Heading out: badly hurt');
+});
+
+test('leaving open areas because of the danger is not called nothing left to open', () => {
+  const brutes = { id: 90, area: 1, x: 140, y: 8, done: false, guards: [{ kind: 'riot', hp: 90 }, { kind: 'riot', hp: 90 }] };
+  const leavingWith = (containers, groups, xp = 100) => {
+    const state = crafted({ containers, groups, change: (s) => { s.xp = xp; } });
+    play(state, () => state.run.leaving && state.run.target === 'exit');
+    const { now } = state.run;
+    play(state);
+    return [state.last.leaving, now, state.last.tooDangerous];
+  };
+  const gallery = { area: 1, x: 90, y: 20 };
+  const tooDangerous = ['clear', 'Heading out: every open area left is too dangerous', true];
+  const cleared = ['clear', 'Heading out: nothing left to open', false];
+  assert.deepEqual(leavingWith([gallery], [brutes]), tooDangerous);
+  assert.deepEqual(leavingWith([{ x: 25, y: 20 }, gallery], [brutes]), tooDangerous, 'also after clearing the rest');
+  assert.deepEqual(leavingWith([{ x: 25, y: 20 }, { ...gallery, open: true }], [brutes]), cleared, 'nothing was left there');
+  assert.deepEqual(leavingWith([{ x: 25, y: 20 }, gallery], [brutes], 0), cleared, 'a locked area is not an open one');
 });
 
 // --- Finds ---
@@ -628,7 +649,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
-    value: 2 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, death: null,
+    value: 2 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, tooDangerous: false, death: null,
     level: null, streak: 4, lost: [],
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');
