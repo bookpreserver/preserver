@@ -247,6 +247,15 @@ function outAndStocked(seed) {
 // Buying a gun takes a uid, so the guns found later have others. That is all that may differ.
 const withoutUids = (value) => JSON.parse(JSON.stringify(value, (key, inner) => (key === 'uid' ? undefined : inner)));
 
+/** How much there is of everything at home: cash, items, and guns, gear and cells by what they are like. */
+function stock({ cash, items, cells, equipment }) {
+  const count = { cash, ...items };
+  const add = (key) => { count[key] = (count[key] ?? 0) + 1; };
+  for (const cell of cells) add(`cell ${JSON.stringify(cell)}`);
+  for (const inst of equipment) add(JSON.stringify(withoutUids(inst)));
+  return count;
+}
+
 test('nothing the player does during a run changes how it goes or what it brings home', () => {
   const done = {};
   const endings = new Set();
@@ -254,10 +263,14 @@ test('nothing the player does during a run changes how it goes or what it brings
     const left = outAndStocked(seed); // left alone
     const busy = structuredClone(left);
     const src = { rng: seed };
+    const own = {}; // what the busy player added at home, or took if negative
     for (let tick = 0; left.run || busy.run; tick++) {
       if (busy.run && tick % 7 === 0) {
         const name = pick(src, Object.keys(ACTIONS));
+        const before = stock(busy);
         const [{ ok }] = ACTIONS[name](busy, src);
+        const added = change(before, stock(busy));
+        for (const [key, n] of Object.entries(added)) own[key] = (own[key] ?? 0) + n;
         if (ok) done[name] = (done[name] ?? 0) + 1;
       }
       // The finds, wounds, fights and choices are the same, tick for tick.
@@ -268,6 +281,8 @@ test('nothing the player does during a run changes how it goes or what it brings
     // XP from books adds to the level reached, but not to the run's own.
     const result = ({ last: { level, ...last }, body, equipped, streak, coins }) => withoutUids({ last, body, equipped, streak, coins });
     assert.deepEqual(result(busy), result(left), `seed ${seed}`);
+    // Apart from that, the same is in storage: what was there, and what the runner brought back.
+    assert.deepEqual(change(own, stock(busy)), change({}, stock(left)), `seed ${seed}`);
     endings.add(left.last.out);
   }
   // Only what Storage and Shop allow during a run was done, and all of it was.
