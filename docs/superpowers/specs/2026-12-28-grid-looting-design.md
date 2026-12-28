@@ -1,6 +1,6 @@
 # Grid looting
 
-Status: written, waiting for approval. Changes step 1, [the run](2026-12-28-the-run-design.md). Where the two differ, this one wins. **(call)** marks a choice made for you.
+Status: approved, being built. Changes step 1, [the run](2026-12-28-the-run-design.md). Where the two differ, this one wins. **(call)** marks a choice made for you.
 
 ## 1. Why
 
@@ -138,7 +138,7 @@ Blueprints (step 2) and keys (step 3) are 1×1. Attachments get their sizes when
 - A typical container takes 5 to 10 seconds, and nothing is ever longer than 3 seconds without a reveal for a healthy runner while searching.
 - Searching is no more than 45% of a typical run.
 - Nothing ever overlaps, sticks out of a grid, or is lost or doubled when moved, in thousands of simulated runs.
-- No find is left behind if it could fit after rearranging.
+- No find is left behind if it could fit after rearranging, checked against an exhaustive search.
 - The runner never drops anything as rare as, or rarer than, the find it makes room for.
 - Closing and reopening mid-search gives the same result.
 - Squares are readable and nothing jumps at 360 px, 375 px and 1280 px wide.
