@@ -80,7 +80,7 @@ The same four areas as 1.0, with about 1.5 times the walking distance and contai
 | Ministry of Culture vaults | Directorate | 12 | Groups of 3-4, adding marksmen and field medics |
 
 - Locked areas are visible and labelled "Opens at level N".
-- The runner visits areas from easiest to hardest, nearest container first within an area. **(call)**
+- The runner goes to the hardest area they can handle first, then works down, nearest container first within an area. **(call, changed from easiest first during balancing: packs filled up before the harder areas were ever reached)**
 - **The runner skips an area whose guards badly outmatch their current gear and health.** The map labels it "Too dangerous with this gear". **(call)**
 - Containers and guards are placed afresh every run.
 - The eight 1.0 container types stay, with their item biases, cash and gear odds. Their noise values go.
@@ -318,7 +318,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 ### Run again
 While the game is open, the runner treats themselves from storage, refills the loadout and goes again after each successful run.
 - They wait until overall health is at least 70%. **(call)**
-- It switches off if the loadout can't be refilled, or after a death. It never puts on replacement gear by itself.
+- It switches off if the loadout can't be refilled, after a death, or after a run where every open area was too dangerous to enter. It never puts on replacement gear by itself.
 
 ## 11. How it's made
 
