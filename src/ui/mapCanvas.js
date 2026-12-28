@@ -261,13 +261,14 @@ export function drawMap(canvas, state, fx) {
   drawContainers(x, run, areas);
   at(x, ...map.exit, () => drawExit(x, still, Boolean(run.leaving)));
 
+  drawWay(x, run, map, fx.runner, still);
+  for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
+
   x.setTransform(ratio, 0, 0, ratio, 0, 0);
   const steady = (point) => project(point).map((n, i) => n - [sx, sy][i]); // shaking would make names come and go
   const labels = areas.map((area) => drawLabel(x, area, steady, width, height)).filter(Boolean);
 
   x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
-  drawWay(x, run, map, fx.runner, still);
-  for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
   drawTheRunner(x, fx, state, now);
   drawEffects(x, fx, now);
 

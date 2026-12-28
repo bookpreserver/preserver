@@ -250,6 +250,38 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
   assert.match(text, /Cloth scraps Common, left behind/);
 });
 
+atBothSizes('names of areas are drawn over guards and containers in a zoomed fight, and under the runner', () => ({
+  state: anyRunning(({ run }) => run.fight),
+}), async (page) => {
+  const order = await page.evaluate(async () => {
+    const { drawMap } = await import('/src/ui/mapCanvas.js');
+    const { createFx, guardSpot, trackRunner } = await import('/src/ui/mapFx.js');
+    const state = JSON.parse(localStorage.getItem('preserver.v2'));
+    const { run } = state;
+    const canvas = Object.assign(document.createElement('canvas'), { width: innerWidth, height: 400, ratio: 1 });
+    const x = canvas.getContext('2d');
+    const steps = [];
+    const { translate, fillText } = x;
+    x.translate = (...at) => { steps.push(at.join()); translate.apply(x, at); };
+    x.fillText = (...args) => { steps.push('name'); fillText.apply(x, args); };
+    const fx = createFx({ reduced: false, clock: () => state.at });
+    trackRunner(fx, state.at, run.pos);
+    drawMap(canvas, state, fx);
+    const places = (list) => list.map((at) => steps.indexOf(at.join()));
+    const names = steps.flatMap((step, i) => (step === 'name' ? [i] : []));
+    return {
+      containers: places(run.containers.map(({ x: left, y }) => [left, y])),
+      guards: places(run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(group, i)))),
+      names,
+      runner: steps.lastIndexOf(run.pos.join()),
+    };
+  });
+  assert.ok(order.names.length > 0 && order.guards.length > 0);
+  assert.ok(![...order.containers, ...order.guards, order.runner].includes(-1), 'everything is drawn');
+  assert.ok(Math.min(...order.names) > Math.max(...order.containers, ...order.guards), JSON.stringify(order));
+  assert.ok(order.runner > Math.max(...order.names));
+});
+
 atBothSizes('reduced motion turns off shake and bursts', () => ({
   state: running(({ run }) => run.phase === 'walk' && run.t > 1), init: watchCanvas,
 }), async (page) => {
