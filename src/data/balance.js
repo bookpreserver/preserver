@@ -20,6 +20,7 @@ export default {
   confirmSale: 2, // items this rare or rarer ask before they are sold
   // Slots before any gear.
   slots: { pack: 6, rig: 6 },
+  packSteps: 10000, // the most squares tried when rearranging a bag; up to 6x6 never needs 700
   perk: {
     fast: 0.75, // reload time multiplier
     ap: 0.2, // added armor piercing

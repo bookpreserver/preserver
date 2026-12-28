@@ -5,6 +5,7 @@ import { GUNS, GUN_PERKS } from '../../src/data/guns.js';
 import { GEAR, GEAR_PERKS } from '../../src/data/gear.js';
 import { GUARDS } from '../../src/data/guards.js';
 import { MAPS, CONTAINERS } from '../../src/data/maps.js';
+import { SHAPES, shapeOf } from '../../src/data/shapes.js';
 import B from '../../src/data/balance.js';
 
 const SLOTS = ['helmet', 'armor', 'rig', 'backpack', 'boots', 'tool'];
@@ -340,5 +341,27 @@ test('stack limits follow type, and Epic or better never stacks', () => {
   for (const item of Object.values(ITEMS)) {
     const limit = item.rarity >= 3 ? 1 : item.type === 'ammo' ? rounds[item.ammo] : byType[item.type];
     assert.equal(item.stack, limit, item.id);
+  }
+});
+
+test('every item, gun and piece of gear has a size from the spec', () => {
+  assert.deepEqual(ids(SHAPES), [ITEMS, GUNS, GEAR].flatMap(Object.keys).sort());
+  const sizes = words('1x1 1x2 2x1 2x2 2x3 3x2 4x2 5x2');
+  for (const id of ids(SHAPES)) assert.ok(sizes.includes(shapeOf(id).join('x')), `${id} is ${shapeOf(id)}`);
+});
+
+test('things have the size the spec gives their kind', () => {
+  const expected = {
+    '1x1': `beans choc cseed coin dcore spring r_pistol r_light r_heavy r_shell cell bandage tourniquet painkiller`,
+    '1x2': `water wine whisky history poetry m_pistol m_light m_heavy m_pistol_x m_light_x m_heavy_x splint sketch`,
+    '2x1': 'pistol mpistol hcannon lpistol tool1 tool2',
+    '2x2': 'rice medkit surgery bust laptop helmet1 helmet2 helmet3 boots1 boots2 boots3 rig1 backpack1',
+    '2x3': 'oil master sunflower armor1 armor2 armor3 rig2 rig3 backpack2 backpack3',
+    '3x2': 'smg hsmg',
+    '4x2': 'arifle burst lmg brifle lrifle beam pump ashotgun',
+    '5x2': 'sniper rail',
+  };
+  for (const [size, list] of Object.entries(expected)) {
+    for (const id of words(list)) assert.equal(shapeOf(id).join('x'), size, id);
   }
 });
