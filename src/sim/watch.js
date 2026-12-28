@@ -7,25 +7,31 @@ import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { searchTime } from './run.js';
 import { pathLength } from './world.js';
+import { levelOf } from './xp.js';
 
 const AREA_TEXT = {
   level: ({ level }) => `Opens at level ${level}`,
+  unlocked: () => 'Unlocked',
   danger: () => 'Too dangerous with this gear',
   done: () => 'Everything opened',
   open: ({ opened, total }) => `${opened} of ${total} opened`,
 };
 
 /**
- * Each area of the run's map: { name, side, rect, level, state, text, opened, total, groups }. `state` is
- * 'level' or 'danger' if the runner stays out, 'done' if nothing is left to open, else 'open'. `groups` is
- * how many guard groups still stand.
+ * Each area of the run's map: { name, side, rect, level, state, isOut, text, opened, total, groups }.
+ * `state` is 'level' or 'danger' if the runner stays out, which `isOut` tells too. It is 'unlocked' if
+ * the level was reached since they last chose an area, 'done' if nothing is left to open, else 'open'.
+ * `groups` is how many guard groups still stand.
  */
-export function areaStatus({ map, containers, groups, skipped }) {
+export function areaStatus({ xp, run: { map, containers, groups, skipped } }) {
+  const reached = levelOf(xp).level;
   return MAPS[map].areas.map(({ name, side, rect, level }, index) => {
     const boxes = containers.filter(({ area }) => area === index);
     const opened = boxes.filter(({ open }) => open).length;
-    const state = skipped[index] ?? (opened === boxes.length ? 'done' : 'open');
-    const status = { name, side, rect, level, state, opened, total: boxes.length };
+    const skip = skipped[index] === 'level' && reached >= level ? 'unlocked' : skipped[index];
+    const state = skip ?? (opened === boxes.length ? 'done' : 'open');
+    const isOut = state === 'level' || state === 'danger';
+    const status = { name, side, rect, level, state, isOut, opened, total: boxes.length };
     const standing = groups.filter(({ area, done }) => area === index && !done).length;
     return { ...status, text: AREA_TEXT[state](status), groups: standing };
   });

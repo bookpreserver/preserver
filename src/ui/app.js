@@ -88,6 +88,11 @@ const ctx = {
   /** The game time now in ms, which state.at follows, and how many times faster than real time it goes. */
   time: () => now(),
   speed,
+  /** Scrolls the open tab to its top, for when it shows another screen, and forgets where it was. */
+  toTop() {
+    delete scrolls[current];
+    scrollTo(0, 0);
+  },
   /** Opens a tab by id. */
   go: openTab,
 };

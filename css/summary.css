@@ -1,0 +1,160 @@
+/* The summary after a run. */
+
+.summary {
+  display: grid;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 0;
+  gap: 14px;
+}
+
+.summary-head {
+  padding: 16px;
+  background: linear-gradient(90deg, #223008, transparent);
+  border-left: 5px solid var(--lime);
+}
+
+.summary h2 {
+  color: var(--lime);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.summary h2:focus {
+  outline: none;
+}
+
+.dead .summary-head {
+  background: linear-gradient(90deg, #3a0f20, transparent);
+  border-color: var(--pink);
+}
+
+.dead h2 {
+  color: var(--pink-text);
+}
+
+.summary-why {
+  margin-top: 5px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column-reverse;
+  flex: 1 1 40%;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+
+.result dt {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.result dd {
+  font-size: 19px;
+  font-stretch: 110%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.result.big dd {
+  font-size: 28px;
+}
+
+.result.coins dd {
+  color: var(--cyan);
+}
+
+.result.hint dd {
+  color: var(--cyan);
+}
+
+.losses {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: #2b0d19;
+}
+
+.losses .dim {
+  color: #d3bcc5;
+}
+
+.level-up {
+  padding: 10px 14px;
+  background: var(--lime);
+  color: #0a0b0b;
+  font-size: 18px;
+  font-stretch: 115%;
+  font-weight: 850;
+}
+
+.haul-list {
+  display: grid;
+  gap: 6px;
+}
+
+.haul-row {
+  padding: 8px 10px 10px;
+  background: var(--panel);
+  border-left: 4px solid var(--rarity);
+}
+
+.haul-row .chip .icon {
+  color: inherit;
+}
+
+.summary-note {
+  color: var(--pink-text);
+}
+
+.kept-xp {
+  color: var(--dim);
+}
+
+.summary-actions {
+  position: sticky;
+  bottom: var(--bottom-bar);
+  display: flex;
+  gap: 8px;
+  padding: 10px 0;
+  background: var(--bg);
+}
+
+.summary-actions .button {
+  min-height: 54px;
+  flex: 1;
+  font-size: 17px;
+}
+
+.short-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: #1d2a08;
+  border-left: 3px solid var(--lime);
+}
+
+.short-summary p {
+  flex: 1 1 260px;
+}
+
+@media (min-width: 720px) {
+  .result:not(.big) {
+    flex-basis: 20%;
+  }
+}

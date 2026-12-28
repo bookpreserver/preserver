@@ -25,10 +25,10 @@ function mapPanel(ctx) {
   const clock = () => ctx.time() - BEHIND * ctx.speed;
   let fx = createFx({ reduced: REDUCED.matches, clock });
   REDUCED.addEventListener('change', () => { fx = createFx({ reduced: REDUCED.matches, clock }); });
-  fitCanvas(canvas);
+  const isWatched = () => Boolean(ctx.state.run) && !document.hidden && !canvas.closest('[hidden]');
+  fitCanvas(canvas, () => { if (isWatched()) drawMap(canvas, ctx.state, fx); });
 
   let isDrawing = false;
-  const isWatched = () => Boolean(ctx.state.run) && !document.hidden && !canvas.closest('[hidden]');
   function frame() {
     isDrawing = isWatched();
     if (!isDrawing) return;
@@ -44,7 +44,7 @@ function mapPanel(ctx) {
     const { run } = ctx.state;
     if (!fx.samples.length) node.play([]);
     canvas.setAttribute('aria-label', `Map of ${MAPS[run.map].name}`);
-    const lines = areaStatus(run).map(({ name, text, groups }) => `${name}: ${text}. Guard groups left: ${groups}.`);
+    const lines = areaStatus(ctx.state).map(({ name, text, groups }) => `${name}: ${text}. Guard groups left: ${groups}.`);
     lines.push('The exit is in the middle, between the four areas.');
     if (facts.childElementCount !== lines.length) facts.replaceChildren(...lines.map(() => el('li')));
     lines.forEach((line, i) => setText(facts.children[i], line));

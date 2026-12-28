@@ -3,15 +3,15 @@
 
 import { MAPS } from '../data/maps.js';
 import { checkGo, go, kitOffered, refill, takeKit } from '../sim/home.js';
-import { deathText, leavingText } from '../sim/nowText.js';
 import { skillPoints } from '../sim/xp.js';
 import { againButton, whyOff } from './againButton.js';
+import { announcer } from './announcer.js';
 import { bodyPanel } from './bodyPanel.js';
 import { el, setText, show } from './dom.js';
 import { gearPanel } from './gearPanel.js';
 import { loadoutPanel } from './loadoutPanel.js';
 import { ordersPanel } from './ordersPanel.js';
-import { button, PART_NAMES, warning } from './parts.js';
+import { button, warning } from './parts.js';
 import { runView } from './runView.js';
 import { showShortSummary, showSummary } from './summary.js';
 
@@ -65,19 +65,23 @@ function homeView(ctx) {
 
 // --- The summary that is still to be closed ---
 
-// Marks that this browser tab has one open, so that a reload shows it once more.
+// Holds the summary this browser tab has open, so that a reload shows that one once more.
 const MARK = 'preserver.summary';
 
-function mark(on) {
+/** What tells one run's summary from another's, also after it was saved and loaded. */
+const idOf = (summary) => JSON.stringify(summary);
+
+/** Remembers the summary, or forgets it if there is none. */
+function mark(summary) {
   try {
-    if (on) sessionStorage.setItem(MARK, '1');
+    if (summary) sessionStorage.setItem(MARK, idOf(summary));
     else sessionStorage.removeItem(MARK);
   } catch { /* without storage it is not shown again */ }
 }
 
-function isMarked() {
+function isMarked(summary) {
   try {
-    return sessionStorage.getItem(MARK) !== null;
+    return sessionStorage.getItem(MARK) === idOf(summary);
   } catch {
     return false;
   }
@@ -93,43 +97,32 @@ function withOffer(ctx, summary) {
   return { ...summary, offer, note: !state.again && state.againOff ? whyOff(state.againOff) : null };
 }
 
-// --- What is said aloud ---
-
-const INJURIES = { heavyBleed: 'heavy bleed', lightBleed: 'light bleed', fracture: 'fracture' };
-
-/** The one thing among these events worth interrupting for, or null. */
-function newsOf(events, { run, last }) {
-  const latest = (type) => events.findLast((event) => event.type === type);
-  const end = latest('finished');
-  if (end) return end.out ? 'Back safe.' : `Your runner died. ${deathText(last.death)}.`;
-  if (latest('leaving')) return leavingText(latest('leaving').reason);
-  if (latest('fight') && run.fight) return run.now;
-  const wound = events.findLast(({ type, injuries }) => type === 'hurt' && injuries.length);
-  return wound ? `Hurt: ${wound.injuries.map((name) => INJURIES[name]).join(' and ')}, ${PART_NAMES[wound.part].toLowerCase()}` : null;
-}
-
 // --- The tab ---
 
 let refresh;
 let playAll;
 
 export function mount(root, ctx) {
-  const news = el('p', { class: 'hidden-text', role: 'status' });
+  const { region, say } = announcer();
   const home = homeView(ctx);
   const run = runView(ctx);
   const ending = el('div', { role: 'group', 'aria-label': 'Run summary' });
   const brief = el('div');
-  root.append(news, brief, home, run, ending);
+  root.append(region, brief, home, run, ending);
 
   let ended = null; // the summary to show: a run that ended while this page was open
   let isBrief = false; // run again is on, so home stays usable below it
-  let drawn = null; // the summary now in `ending` or `brief`
+  let drawn = null; // what `ending` or `brief` now shows, as text
   let screen = null;
   let isFirst = true;
 
-  function close() {
+  function forget() {
     ended = null;
-    mark(false);
+    mark(null);
+  }
+
+  function close() {
+    forget();
     ctx.redraw();
   }
 
@@ -149,8 +142,8 @@ export function mount(root, ctx) {
   /** Shows the summary from before a reload, once. */
   function restore() {
     const { run: isOut, last } = ctx.state;
-    if (isMarked() && last && !isOut) open(last);
-    mark(false);
+    if (last && !isOut && isMarked(last)) open(last);
+    mark(null);
   }
 
   playAll = (events) => {
@@ -159,32 +152,35 @@ export function mount(root, ctx) {
     const { state } = ctx;
     if (events.some(({ type }) => type === 'finished')) {
       open(state.last);
-      mark(true);
+      mark(state.last);
     }
     run.play(events, ended?.out ? ended : null);
-    if (state.run && ended) {
-      ended = null;
-      mark(false);
-    }
-    const text = newsOf(events, state);
-    if (text) setText(news, text);
+    if (state.run && ended) forget();
+    say(events, state);
   };
 
+  /** Shows the summary, and again if what to do next has changed. */
   function draw() {
-    if (drawn === ended) return;
-    drawn = ended;
+    const summary = withOffer(ctx, ended);
+    const wanted = `${isBrief} ${summary.offer?.label} ${summary.note}`;
+    if (drawn === wanted) return;
+    drawn = wanted;
+    const hadFocus = ending.contains(document.activeElement);
     const expand = () => {
       isBrief = false;
-      drawn = null;
       ctx.redraw();
     };
     if (isBrief) showShortSummary(brief, ended, expand, close);
-    else showSummary(ending, withOffer(ctx, ended), close);
+    else showSummary(ending, summary, close);
+    if (hadFocus) FOCUS.summary()?.focus({ preventScroll: true });
   }
 
   refresh = () => {
     const { state } = ctx;
-    if (ended !== state.last) ended = null; // another tab has played since
+    if (ended && ended !== state.last) { // the game was open in another browser tab
+      if (idOf(ended) === idOf(state.last)) ended = state.last;
+      else forget();
+    }
     const next = state.run ? 'run' : ended && !isBrief ? 'summary' : 'home';
     if (ended) draw();
     const hadFocus = root.contains(document.activeElement);
@@ -193,7 +189,7 @@ export function mount(root, ctx) {
     show(home, next === 'home');
     show(brief, next === 'home' && ended);
     if (screen !== null && next !== screen) {
-      scrollTo(0, 0);
+      ctx.toTop();
       if (hadFocus) FOCUS[next]().focus({ preventScroll: true });
     }
     screen = next;

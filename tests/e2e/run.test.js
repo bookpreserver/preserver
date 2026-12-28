@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stepRun } from '../../src/sim/run.js';
-import { anyRunning, equipped, fillPack, game, running } from './games.js';
-import { open, saved, SIZES } from './helpers.js';
+import { anyRunning, equipped, fillPack, game, levelXp, running } from './games.js';
+import { KEY, open, saved, SIZES } from './helpers.js';
 
 const LONG = 20000; // ms, for what takes a whole run at high speed
 const GOOD_SEED = 3; // a free kit run that gets out
@@ -111,6 +111,18 @@ atBothSizes('locked and dangerous areas are labelled', () => ({
     const texts = (await drawn(page, 'texts')).join(' ');
     return /Opens at.* level 12/.test(texts) && /Too dangerous.* gear/.test(texts);
   }, 'both labels are drawn on the map');
+});
+
+atBothSizes('an area whose level was reached during the run says so', () => ({
+  state: anyRunning(({ run, xp }) => run.skipped[1] === 'level' && run.phase === 'walk' && xp >= levelXp(2)),
+  init: watchCanvas,
+}), async (page) => {
+  await seen(page.getByText('Level 2', { exact: true }));
+  await seen(runScreen(page));
+  const facts = await page.locator('#map-facts').textContent();
+  assert.match(facts, /Shuttered gallery: Unlocked/);
+  assert.match(facts, /Ration Depot 7: Opens at level 4/);
+  assert.ok(!(await drawn(page, 'texts')).join(' ').includes('level 2'));
 });
 
 atBothSizes('the Now line changes and always says why the runner is leaving', () => ({
@@ -222,6 +234,22 @@ atBothSizes('a swap names what was dropped and what was kept', () => {
   await seen(reveal(page).getByText(/^Swapped .+ for .+/));
 });
 
+atBothSizes('the reveal names every item dropped and what was left of a stack', () => ({}), async (page) => {
+  const text = await page.evaluate(async () => {
+    const { showLoot } = await import('/src/ui/lootbox.js');
+    const node = document.createElement('div');
+    showLoot(node, {
+      type: 'opened', kind: 'crate', equipment: [], cash: 0, coins: 0,
+      items: [{ id: 'vinyl', n: 2, kept: 2 }, { id: 'badge', n: 5, kept: 2 }, { id: 'cloth', n: 1, kept: 0 }],
+      dropped: [{ id: 'beans', n: 1, kept: 'vinyl' }, { id: 'scrapm', n: 3, kept: 'vinyl' }],
+    });
+    return node.textContent;
+  });
+  assert.match(text, /Swapped Canned beans and Scrap metal ×3 for Vinyl record/);
+  assert.match(text, /Enforcer badge ×2 Common, 3 left behind/);
+  assert.match(text, /Cloth scraps Common, left behind/);
+});
+
 atBothSizes('reduced motion turns off shake and bursts', () => ({
   state: running(({ run }) => run.phase === 'walk' && run.t > 1), init: watchCanvas,
 }), async (page) => {
@@ -276,6 +304,121 @@ atBothSizes('a message says so when a run ends while another tab is open, and th
   await seen(page.getByRole('status').getByText(/^Your runner is back safe/));
   await tab(page, 'Runner');
   await seen(summary(page));
+});
+
+atBothSizes('a summary that came up while another tab was open starts at its top', () => ({
+  state: running(({ run }) => run.target === 'exit' && run.timer < 3, () => {}, GOOD_SEED),
+}), async (page, { width }) => {
+  await seen(runScreen(page));
+  await page.setViewportSize({ width, height: 600 }); // short enough to scroll at both sizes
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  assert.ok(await page.evaluate(() => scrollY) > 0, 'the run screen can scroll');
+  await tab(page, 'Shop');
+  await seen(page.getByRole('status').getByText(/^Your runner is back safe/));
+  await tab(page, 'Runner');
+  const { y } = await page.getByRole('heading', { name: 'Back safe' }).boundingBox();
+  const header = await page.locator('#status').boundingBox();
+  assert.ok(y >= header.y + header.height, `the heading is at ${y}, under the header`);
+  assert.ok(y < 200, `the heading is at ${y}`);
+});
+
+atBothSizes('the offer after a death follows what was bought since', () => ({
+  state: running(({ run }) => run.t > 110, (state) => {
+    state.cash = 9000;
+    state.items.r_pistol = 60;
+  }, BAD_SEED),
+  query: '?speed=10',
+}), async (page) => {
+  await seen(page.getByRole('heading', { name: 'Your runner died' }), LONG);
+  await seen(button(page, 'Take the free kit').last());
+  await tab(page, 'Shop');
+  await button(page, /^Buy 1 Common Pistol for/).click();
+  await tab(page, 'Runner');
+  await seen(page.getByRole('heading', { name: 'Your runner died' }));
+  assert.equal(await summary(page).getByRole('button', { name: 'Take the free kit' }).count(), 0);
+  await summary(page).getByRole('button', { name: 'Back home' }).click();
+  await seen(button(page, /^Go/));
+});
+
+/** Notes whether the map is blank whenever it was resized, just before the screen shows it. */
+function watchBlanks() {
+  window.blanks = [];
+  document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    const canvas = document.querySelector('canvas.map');
+    new ResizeObserver(() => { // made after the game's own, so it runs after it
+      if (!canvas.clientWidth) return;
+      const [, , , alpha] = canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+      window.blanks.push(alpha === 0);
+    }).observe(canvas);
+  }, 300));
+}
+
+atBothSizes('the map is never blank after a resize or on coming back to the tab', () => ({
+  state: running(({ run }) => run.phase === 'open'), init: watchBlanks,
+}), async (page, { width, height }) => {
+  await seen(runScreen(page));
+  await eventually(() => page.evaluate(() => window.blanks.length > 0), 'the map is watched');
+  await page.evaluate(() => { window.blanks = []; });
+  for (const [w, h] of [[width + 40, height], [width, height - 60], [width, height]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(80);
+  }
+  await tab(page, 'Storage');
+  await page.waitForTimeout(80);
+  await tab(page, 'Runner');
+  await page.waitForTimeout(80);
+  const blanks = await page.evaluate(() => window.blanks);
+  assert.ok(blanks.length >= 3, `${blanks.length} resizes`);
+  assert.ok(!blanks.includes(true), blanks.join());
+});
+
+const MARK = 'preserver.summary';
+const markOf = (page) => page.evaluate((key) => sessionStorage.getItem(key), MARK);
+
+/** Opens the game in a second browser tab, which takes it over, and closes that again. */
+async function playElsewhere(page) {
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await seen(second.getByRole('navigation'));
+  await seen(page.locator('#elsewhere'));
+  await second.close();
+}
+
+atBothSizes('a summary is still there after the game was open in another browser tab', () => ({
+  state: running(({ run }) => run.target === 'exit' && run.timer < 1, () => {}, GOOD_SEED),
+}), async (page) => {
+  await seen(summary(page));
+  await playElsewhere(page);
+  await page.locator('#elsewhere').click();
+  await page.waitForTimeout(250);
+  assert.ok(await summary(page).isVisible());
+  await summary(page).getByRole('button', { name: 'Back home' }).click();
+  assert.equal(await markOf(page), null);
+});
+
+atBothSizes('a summary goes, for good, if another browser tab has played a run since', () => ({
+  state: running(({ run }) => run.target === 'exit' && run.timer < 1, () => {}, GOOD_SEED),
+}), async (page) => {
+  await seen(summary(page));
+  const mark = await markOf(page);
+  assert.ok(mark);
+  await playElsewhere(page);
+  const playMore = () => page.evaluate((key) => {
+    const state = JSON.parse(localStorage.getItem(key));
+    state.last.seconds += 7;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, KEY);
+  await playMore();
+  await page.locator('#elsewhere').click();
+  await seen(button(page, /^Go/));
+  assert.equal(await summary(page).isVisible(), false);
+  assert.equal(await markOf(page), null, 'nothing is left to show');
+
+  // A mark left for another run does not bring this one up.
+  await page.evaluate(([key, value]) => sessionStorage.setItem(key, value), [MARK, mark]);
+  await page.reload();
+  await seen(button(page, /^Go/));
+  assert.equal(await summary(page).isVisible(), false);
 });
 
 atBothSizes('a summary survives one reload, and an old one is not shown', () => ({
@@ -356,6 +499,24 @@ atBothSizes('the live region speaks up for a fight and not for every step', () =
   assert.ok(!said.some((text) => /^(Walking|Searching)/.test(text)));
 });
 
+atBothSizes('the live region speaks again when the next fight sounds the same', () => ({}), async (page) => {
+  const said = await page.evaluate(async () => {
+    const { announcer } = await import('/src/ui/announcer.js');
+    const { region, say } = announcer();
+    const changes = [];
+    new MutationObserver(() => changes.push(region.textContent.trim())).observe(region, { subtree: true, childList: true, characterData: true });
+    const state = { run: { now: 'Fighting a scanner drone', fight: {} }, last: null };
+    const hurt = { type: 'hurt', part: 'chest', injuries: ['lightBleed'] };
+    for (const events of [[{ type: 'fight' }], [], [{ type: 'fight' }], [hurt], [hurt], [{ type: 'hurt', part: 'chest', injuries: [] }], [{ type: 'fight' }]]) {
+      say(events, state);
+      await new Promise((resolve) => { setTimeout(resolve); });
+    }
+    return changes;
+  });
+  const fight = 'Fighting a scanner drone';
+  assert.deepEqual(said, [fight, fight, 'Hurt: light bleed, chest', fight]);
+});
+
 /** A runner with every kind of injury, a full backpack of long names and a long fight ahead. */
 const crowded = () => {
   const state = anyRunning(({ run }) => run.fight, equipped('ashotgun'));
@@ -381,6 +542,26 @@ for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) 
       }));
       assert.ok(wide <= 0, `${wide} px too wide`);
       assert.deepEqual(cut, []);
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+for (const [width, height] of [[812, 375], [667, 375], [568, 320]]) {
+  test(`the map, the Now line and the gun fit on a phone held sideways (${width}×${height})`, async () => {
+    const { page, close, problems } = await open({ width, height, state: crowded() });
+    try {
+      await seen(runScreen(page));
+      const top = await page.locator('#status').evaluate((node) => node.getBoundingClientRect().bottom);
+      const bottom = await page.locator('#tabs').evaluate((node) => node.getBoundingClientRect().top);
+      for (const part of ['.map-frame', '.now-box', '.gun']) {
+        const box = await page.locator(part).boundingBox();
+        assert.ok(box.y >= top && box.y + box.height <= bottom, `${part} is from ${box.y} to ${box.y + box.height}, not within ${top} to ${bottom}`);
+      }
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(wide <= 0, `${wide} px too wide`);
       assert.deepEqual(problems, []);
     } finally {
       await close();

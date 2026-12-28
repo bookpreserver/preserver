@@ -18,10 +18,10 @@ const BOX = `
 
 const times = (n) => (n > 1 ? ` ×${n}` : '');
 
-/** Everything in an event, best first: { art, name, rarity, kept }. Money has no rarity. */
+/** Everything in an event, best first: { art, name, rarity, kept, left }. Money has no rarity. `left` is how many did not fit. */
 function findsOf({ items, equipment, cash, coins }) {
   const loot = items.map(({ id, n, kept }) => ({
-    art: icon(ITEMS[id].icon), name: ITEMS[id].name + times(kept || n), rarity: ITEMS[id].rarity, kept: kept > 0,
+    art: icon(ITEMS[id].icon), name: ITEMS[id].name + times(kept || n), rarity: ITEMS[id].rarity, kept: kept > 0, left: n - kept,
   }));
   const gear = equipment.map((inst) => ({ art: equipmentArt(inst.id), name: label(inst), rarity: inst.rarity, named: true, kept: true }));
   const funds = [
@@ -36,13 +36,22 @@ function findsOf({ items, equipment, cash, coins }) {
  * A find's name in its rarity's colour, with the rarity in words. A gun's name already has it, and
  * so does a line that is `isTagged`.
  */
-function nameOf({ name, rarity, named, kept }, tag, isTagged = false) {
+function nameOf({ name, rarity, named, kept, left }, tag, isTagged = false) {
   const isLoot = rarity !== undefined;
-  const words = [isLoot && !named && !isTagged && rarityName(rarity), !kept && 'left behind'].filter(Boolean).join(', ');
+  const words = [isLoot && !named && !isTagged && rarityName(rarity), !kept ? 'left behind' : left > 0 && `${left} left behind`].filter(Boolean).join(', ');
   return [el(tag, { class: isLoot ? `rarity-${rarity}` : '' }, name), words && el('span', { class: 'dim' }, ` ${words}`)];
 }
 
-const swapText = ({ id, n, kept }) => `Swapped ${ITEMS[id].name}${times(n)} for ${ITEMS[kept].name}`;
+/** What was given up for each find: "Swapped Canned beans and Wire ×3 for Vinyl record, Fuel can for Bronze bust". */
+function swapText(dropped) {
+  const swaps = new Map(); // names of what was dropped, by what was kept
+  for (const { id, n, kept } of dropped) swaps.set(kept, [...(swaps.get(kept) ?? []), ITEMS[id].name + times(n)]);
+  const each = [...swaps].map(([kept, names]) => {
+    const last = names.pop();
+    return `${names.length ? `${names.join(', ')} and ` : ''}${last} for ${ITEMS[kept].name}`;
+  });
+  return `Swapped ${each.join(', ')}`;
+}
 
 /**
  * Shows what an 'opened' or 'looted' event found, in place of the last one. `event.dropped` lists the
@@ -63,6 +72,6 @@ export function showLoot(node, event) {
       others.length > 0 && el('ul', { class: 'others' },
         others.slice(0, MAX_OTHERS).map((find) => el('li', {}, nameOf(find, 'span'))),
         hidden > 0 && el('li', { class: 'dim' }, `and ${hidden} more`)),
-      event.dropped?.length > 0 && el('p', { class: 'swap' }, swapText(event.dropped.at(-1)))));
+      event.dropped?.length > 0 && el('p', { class: 'swap' }, swapText(event.dropped))));
   node.replaceChildren(card);
 }

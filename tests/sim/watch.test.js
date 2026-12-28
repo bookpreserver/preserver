@@ -7,6 +7,7 @@ import { startFight } from '../../src/sim/fight.js';
 import { deathText } from '../../src/sim/nowText.js';
 import { beginRun, stepRun } from '../../src/sim/run.js';
 import { areaStatus, attackKind, gunInHand, progress, spareAmmo } from '../../src/sim/watch.js';
+import { xpToNext } from '../../src/sim/xp.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
 
 function kitRun() {
@@ -16,20 +17,35 @@ function kitRun() {
 }
 
 test('areaStatus says what is locked, too dangerous, finished and still to open', () => {
-  const { run } = kitRun();
+  const state = kitRun();
+  const { run } = state;
   run.skipped = { 1: 'danger', 3: 'level' };
   const [opened, ...rest] = run.containers.filter(({ area }) => area === 0);
   opened.open = true;
   for (const box of run.containers) if (box.area === 2) box.open = true;
   run.groups.find(({ area }) => area === 0).done = true;
 
-  const areas = areaStatus(run);
-  assert.deepEqual(areas.map(({ state }) => state), ['open', 'danger', 'done', 'level']);
+  const areas = areaStatus(state);
+  assert.deepEqual(areas.map((area) => area.state), ['open', 'danger', 'done', 'level']);
+  assert.deepEqual(areas.map(({ isOut }) => isOut), [false, true, false, true]);
   assert.deepEqual(areas.map(({ text }) => text), [
     `1 of ${rest.length + 1} opened`, 'Too dangerous with this gear', 'Everything opened', 'Opens at level 12',
   ]);
   assert.deepEqual(areas.map(({ name }) => name), MAPS.blocks.areas.map(({ name }) => name));
   assert.equal(areas[0].groups, run.groups.filter(({ area }) => area === 0).length - 1);
+});
+
+test('areaStatus says Unlocked once the level is reached, though the run has not chosen again yet', () => {
+  const state = kitRun();
+  state.run.skipped = { 1: 'level', 2: 'danger', 3: 'level' };
+  state.xp = xpToNext(1) - 1;
+  assert.equal(areaStatus(state)[1].text, 'Opens at level 2');
+  state.xp += 1;
+  const [, gallery, depot, vaults] = areaStatus(state);
+  assert.deepEqual([gallery.state, gallery.text, gallery.isOut], ['unlocked', 'Unlocked', false]);
+  assert.deepEqual([depot.text, depot.isOut], ['Too dangerous with this gear', true]);
+  assert.deepEqual([vaults.text, vaults.isOut], ['Opens at level 12', true]);
+  assert.deepEqual(state.run.skipped, { 1: 'level', 2: 'danger', 3: 'level' }, 'the run is not touched');
 });
 
 test('gunInHand is the primary, or the sidearm without one, and the active gun in a fight', () => {

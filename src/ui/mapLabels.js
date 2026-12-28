@@ -22,7 +22,7 @@ function wrap(x, text, width) {
  * An area's name and state above its top edge, or inside the part of it that is in view.
  * Returns the box it takes as [left, top, right, bottom], or null if there is no room for it.
  */
-export function drawLabel(x, { name, side, rect, state, text }, project, width, height) {
+export function drawLabel(x, { name, side, rect, isOut, text }, project, width, height) {
   const [left, top] = project([rect[0], rect[1]]);
   const [right, bottom] = project([rect[0] + rect[2], rect[1] + rect[3]]);
   const from = Math.max(left, 6);
@@ -46,7 +46,6 @@ export function drawLabel(x, { name, side, rect, state, text }, project, width, 
   x.textAlign = 'left';
   x.textBaseline = 'middle';
   let at = y + row / 2 + 3;
-  const isOut = state === 'level' || state === 'danger';
   for (const [lines, font, fill] of [
     [title.lines, fonts[0], isOut ? '#b4bcbd' : colour(side === 'valu' ? side : 'pink-text')],
     [status.lines, fonts[1], isOut ? '#ffffff' : '#b4bcbd'],
@@ -74,8 +73,7 @@ export function drawOverview(x, fx, { run }, map, areas, width, height) {
   x.fillStyle = 'rgb(5 7 8 / 96%)';
   x.fillRect(0, 0, map.w, map.h);
   x.lineWidth = 1 / scale;
-  for (const { side, rect, state } of areas) {
-    const isOut = state === 'level' || state === 'danger';
+  for (const { side, rect, isOut } of areas) {
     x.globalAlpha = fx.zoomed * (isOut ? 0.16 : 0.42);
     x.fillStyle = colour(side);
     x.fillRect(...rect);
@@ -85,7 +83,7 @@ export function drawOverview(x, fx, { run }, map, areas, width, height) {
   }
   x.globalAlpha = fx.zoomed;
   x.fillStyle = '#edf0ef';
-  for (const box of run.containers) if (!box.open && !run.skipped[box.area]) x.fillRect(box.x - 1, box.y - 1, 2, 2);
+  for (const box of run.containers) if (!box.open && !areas[box.area].isOut) x.fillRect(box.x - 1, box.y - 1, 2, 2);
   const lime = colour('lime');
   x.strokeStyle = lime;
   x.strokeRect(map.exit[0] - 3, map.exit[1] - 3, 6, 6);

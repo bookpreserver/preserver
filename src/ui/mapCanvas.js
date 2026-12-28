@@ -17,13 +17,15 @@ const ACROSS = { follow: 68, fight: 48, wideFight: 92 }; // map units shown acro
 const OVERSCROLL = 9; // map units shown past the edge, which keeps the runner clear of the small map
 const DOWN_FOR = 500; // ms a downed guard takes to fade
 
-/** Keeps the canvas as sharp as the screen, whatever its size. */
-export function fitCanvas(canvas) {
+/** Keeps the canvas as sharp as the screen, whatever its size. A new size empties it, so `redraw` is called at once. */
+export function fitCanvas(canvas, redraw) {
   const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
     const ratio = Math.min(MAX_RATIO, devicePixelRatio || 1);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    const size = [Math.round(width * ratio), Math.round(height * ratio)];
+    if (!size[0] || !size[1] || (canvas.width === size[0] && canvas.height === size[1] && canvas.ratio)) return;
+    [canvas.width, canvas.height] = size;
     canvas.ratio = ratio;
+    redraw();
   });
   observer.observe(canvas);
 }
@@ -99,8 +101,7 @@ function drawFloor(x, side, [left, top, width, height]) {
   x.stroke();
 }
 
-function drawArea(x, { side, rect, state }) {
-  const isOut = state === 'level' || state === 'danger';
+function drawArea(x, { side, rect, isOut }) {
   const main = colour(side);
   x.fillStyle = side === 'valu' ? '#0d1719' : '#150b10';
   x.fillRect(...rect);
@@ -136,9 +137,9 @@ function ring(x, px, py, radius, share, stroke, width) {
   x.stroke();
 }
 
-function drawContainers(x, { containers, skipped }) {
+function drawContainers(x, { containers }, areas) {
   for (const box of containers) {
-    at(x, box.x, box.y, () => drawContainer(x, box.type, box.open ? 'open' : skipped[box.area] ? 'away' : 'closed'));
+    at(x, box.x, box.y, () => drawContainer(x, box.type, box.open ? 'open' : areas[box.area].isOut ? 'away' : 'closed'));
   }
 }
 
@@ -169,10 +170,9 @@ function drawHealth(x, px, py, share, tint) {
   x.fillRect(px - 1.65, py - 2.75, 3.3 * share, 0.45);
 }
 
-function drawGroup(x, fx, { run }, group, now) {
+function drawGroup(x, fx, { run }, group, isAway, now) {
   const isFighting = run.fight?.group === group.id;
-  const isAway = Boolean(run.skipped[group.area]);
-  if (!group.done && !isAway && !isFighting) { // how close the runner can come
+  if (!group.done && !run.skipped[group.area] && !isFighting) { // how close the runner can come
     x.globalAlpha = 0.07;
     x.fillStyle = colour(GUARDS[group.guards[0].kind].side);
     x.beginPath();
@@ -251,14 +251,14 @@ export function drawMap(canvas, state, fx) {
   const [sx, sy] = shakeAt(fx, now);
   const [ox, oy] = [width / 2 - cx * scale + sx, height / 2 - cy * scale + sy];
   const project = ([mx, my]) => [mx * scale + ox, my * scale + oy];
-  const areas = areaStatus(run);
+  const areas = areaStatus(state);
   const still = fx.reduced ? 0 : now;
 
   const x = canvas.getContext('2d');
   x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
   drawStreets(x, map);
   for (const area of areas) drawArea(x, area);
-  drawContainers(x, run);
+  drawContainers(x, run, areas);
   at(x, ...map.exit, () => drawExit(x, still, Boolean(run.leaving)));
 
   x.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -267,7 +267,7 @@ export function drawMap(canvas, state, fx) {
 
   x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
   drawWay(x, run, map, fx.runner, still);
-  for (const group of run.groups) drawGroup(x, fx, state, group, now);
+  for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
   drawTheRunner(x, fx, state, now);
   drawEffects(x, fx, now);
 
