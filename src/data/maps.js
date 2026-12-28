@@ -1,6 +1,7 @@
 // Maps and containers.
 // Area `rect` is [x, y, width, height] in map units.
 // Area `guards` is [minGroups, maxGroups, minSize, maxSize, weights].
+// Area `stocks` is an item type that at least one of its containers always holds.
 
 export const MAPS = {
   blocks: {
@@ -13,6 +14,7 @@ export const MAPS = {
       {
         id: 'valu', name: 'ValuMart ruins', side: 'valu', level: 1,
         rect: [6, 7.5, 54, 33],
+        stocks: 'drink',
         containers: { shelf: 7, crate: 4, register: 3, locker: 1 },
         loot: {
           fuel: 4, wire: 4, beans: 40, bread: 40, rice: 14, coffee: 5, choc: 1, ramen: 25, sardines: 18,
@@ -56,7 +58,7 @@ export const MAPS = {
 };
 
 // search: time multiplier. bias: loot weight multiplier by item type. items: finds per search.
-// luck: added loot luck. gear: gear chance multiplier. gun: gun chance. cash: [min, max].
+// luck: added loot luck. gear: gear chance multiplier. gun: gun chance. cash, coins: [min, max].
 export const CONTAINERS = {
   shelf: { name: 'Shelf', search: 0.6, bias: { food: 1.6, book: 1.6, seed: 1.3 }, items: 1, gear: 1, gun: 0 },
   crate: { name: 'Crate', search: 1, bias: { food: 1.5, mat: 2, seed: 1.5 }, items: 1, gear: 1, gun: 0 },
@@ -64,6 +66,6 @@ export const CONTAINERS = {
   locker: { name: 'Locker', search: 1.1, bias: { tech: 1.6, mat: 1.6 }, items: 1, gear: 3, gun: 0.06 },
   cabinet: { name: 'File cabinet', search: 1, bias: { book: 2, tech: 1.3 }, items: 1, gear: 1, gun: 0 },
   case: { name: 'Display case', search: 1.3, bias: { art: 2, relic: 2 }, items: 1, luck: 0.3, gear: 1, gun: 0 },
-  safe: { name: 'Safe', search: 2.2, bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [20, 90] },
+  safe: { name: 'Safe', search: 2.2, bias: {}, items: 2, luck: 0.8, gear: 4, gun: 0.15, cash: [20, 90], coins: [1, 3] },
   cache: { name: 'Hidden cache', search: 1.4, bias: {}, items: 2, luck: 0.5, gear: 2, gun: 0 },
 };

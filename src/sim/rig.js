@@ -171,8 +171,8 @@ export function countRounds(rig, guns) {
   return total;
 }
 
-// A tube, or the magazine in the gun, or a standard one if there is none.
-function reloadSize(gun) {
+/** A tube, or the magazine in the gun, or a standard one if there is none. */
+export function reloadSize(gun) {
   const { tube, ammo } = GUNS[gun.id];
   return tube ?? gun.loaded?.size ?? ITEMS[ammo === 'cell' ? 'cell' : `m_${ammo}`].rounds;
 }

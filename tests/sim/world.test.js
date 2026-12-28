@@ -1,0 +1,356 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildWorld, danger, nearPath, pathLength, pathPoint, rollContainer, rollDrops } from '../../src/sim/world.js';
+import { newBody } from '../../src/sim/body.js';
+import { MAPS } from '../../src/data/maps.js';
+import { GUARDS } from '../../src/data/guards.js';
+import { GUNS } from '../../src/data/guns.js';
+import { GEAR } from '../../src/data/gear.js';
+import { ITEMS } from '../../src/data/items.js';
+
+const AREAS = MAPS.blocks.areas;
+const [VALU, GALLERY, DEPOT, CULTURE] = AREAS;
+
+const inst = (id, extra = {}) => ({ uid: 1, id, rarity: 0, perks: [], bonus: null, kit: false, ...extra });
+const gun = (id, rounds, size = GUNS[id].tube ?? ITEMS[GUNS[id].ammo === 'cell' ? 'cell' : `m_${GUNS[id].ammo}`].rounds) => (
+  inst(id, { loaded: { size, rounds } })
+);
+const newish = (equipped = {}) => ({ uid: 1, equipped });
+
+/** Rolls one container of a type many times. */
+function rolls(type, area, { n = 4000, luck = 0, equipped = {}, seed = 1 } = {}) {
+  const src = { rng: seed };
+  const state = newish(equipped);
+  return Array.from({ length: n }, () => rollContainer(src, state, { type }, area, luck));
+}
+
+const itemsOf = (results) => results.flatMap((result) => result.items);
+const share = (list, test) => list.filter(test).length / list.length;
+const isDrink = ({ id }) => ITEMS[id].type === 'drink';
+const near = (actual, expected, slack) => (
+  assert.ok(Math.abs(actual - expected) <= slack, `${actual} is not within ${slack} of ${expected}`)
+);
+const worlds = (n) => Array.from({ length: n }, (_, seed) => buildWorld({ rng: seed }, 'blocks'));
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const closest = (points) => Math.min(...points.flatMap((a, i) => points.slice(i + 1).map((b) => gap(a, b))));
+
+// --- The world ---
+
+test('same seed, same world; different seed, different world', () => {
+  assert.deepEqual(buildWorld({ rng: 7 }, 'blocks'), buildWorld({ rng: 7 }, 'blocks'));
+  assert.notDeepEqual(buildWorld({ rng: 7 }, 'blocks'), buildWorld({ rng: 8 }, 'blocks'));
+});
+
+test('containers and guards sit inside their area and never overlap', () => {
+  const inside = ({ x, y, area }, edge) => {
+    const [left, top, width, height] = AREAS[area].rect;
+    return x >= left + edge && x <= left + width - edge && y >= top + edge && y <= top + height - edge;
+  };
+  for (const { containers, groups } of worlds(500)) {
+    assert.ok(containers.every((c) => inside(c, 2)), 'container at the edge');
+    assert.ok(groups.every((g) => inside(g, 4)), 'group at the edge');
+    AREAS.forEach((_, area) => {
+      assert.ok(closest(containers.filter((c) => c.area === area)) >= 4, 'containers overlap');
+      assert.ok(closest(groups.filter((g) => g.area === area)) >= 6, 'groups overlap');
+    });
+  }
+});
+
+test('containers and groups start closed and unbeaten, with unique ids, and are plain JSON', () => {
+  const world = buildWorld({ rng: 3 }, 'blocks');
+  const all = [...world.containers, ...world.groups];
+  assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
+  assert.ok(world.containers.every((c) => c.open === false));
+  assert.ok(world.groups.every((g) => g.done === false));
+  assert.deepEqual(JSON.parse(JSON.stringify(world)), world);
+});
+
+test('container counts are 15, 12, 15, 14', () => {
+  const { containers } = buildWorld({ rng: 1 }, 'blocks');
+  assert.deepEqual(AREAS.map((_, i) => containers.filter((c) => c.area === i).length), [15, 12, 15, 14]);
+  AREAS.forEach((area, i) => {
+    for (const [type, n] of Object.entries(area.containers)) {
+      assert.equal(containers.filter((c) => c.area === i && c.type === type).length, n);
+    }
+  });
+});
+
+test('guard groups follow their area: number, size, kinds and full HP', () => {
+  for (const { groups } of worlds(200)) {
+    AREAS.forEach((area, i) => {
+      const [minGroups, maxGroups, minSize, maxSize, weights] = area.guards;
+      const here = groups.filter((g) => g.area === i);
+      assert.ok(here.length >= minGroups && here.length <= maxGroups);
+      for (const { guards } of here) {
+        assert.ok(guards.length >= minSize && guards.length <= maxSize);
+        assert.ok(guards.every(({ kind, hp }) => kind in weights && hp === GUARDS[kind].hp));
+      }
+    });
+  }
+});
+
+// --- Containers ---
+
+test('ValuMart always holds a drink', () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const src = { rng: seed };
+    const state = newish();
+    const { containers } = buildWorld(src, 'blocks');
+    const found = containers.filter((c) => c.area === 0)
+      .flatMap((c) => rollContainer(src, state, c, VALU, 0).items);
+    assert.ok(found.some(isDrink), `no drink with seed ${seed}`);
+  }
+});
+
+test('guns and gear stop at Epic', () => {
+  const state = newish();
+  const src = { rng: 5 };
+  const found = [];
+  AREAS.forEach((area) => {
+    for (let n = 0; n < 5000; n++) {
+      for (const piece of rollContainer(src, state, { type: 'safe' }, area, 3).equipment) found.push({ piece, area });
+    }
+  });
+  assert.ok(found.some(({ piece }) => piece.rarity === 3));
+  assert.ok(found.some(({ piece }) => GUNS[piece.id]) && found.some(({ piece }) => GEAR[piece.id]));
+  for (const { piece, area } of found) {
+    assert.ok(piece.rarity >= 0 && piece.rarity <= 3);
+    assert.ok((GUNS[piece.id] ?? GEAR[piece.id]).level <= area.level + 4, `${piece.id} in ${area.id}`);
+  }
+  assert.equal(new Set(found.map(({ piece }) => piece.uid)).size, found.length);
+});
+
+test('gun and gear chances follow the container', () => {
+  const found = (type, table) => share(rolls(type, DEPOT, { n: 20000 }), ({ equipment }) => equipment.some((e) => table[e.id]));
+  near(found('locker', GEAR), 3 * 0.012 * 0.92, 0.006);
+  near(found('safe', GEAR), 4 * 0.012, 0.007);
+  near(found('locker', GUNS), 0.06 * 0.92, 0.007);
+  near(found('safe', GUNS), 0.15, 0.01);
+  assert.equal(found('shelf', GUNS), 0);
+});
+
+test('rarer equipment deeper in and with luck', () => {
+  const rare = (area, luck) => {
+    const pieces = rolls('safe', area, { n: 30000, luck }).flatMap((r) => r.equipment);
+    return share(pieces, (e) => e.rarity >= 2);
+  };
+  assert.ok(rare(CULTURE, 0) > rare(VALU, 0) + 0.04);
+  assert.ok(rare(VALU, 1) > rare(VALU, 0) + 0.04);
+});
+
+test('looted guns come part-loaded', () => {
+  const guns = rolls('safe', CULTURE, { n: 30000 }).flatMap((r) => r.equipment).filter((e) => GUNS[e.id]);
+  assert.ok(guns.some((g) => GUNS[g.id].tube) && guns.some((g) => GUNS[g.id].ammo === 'cell'));
+  for (const { id, loaded } of guns) {
+    const { tube, ammo } = GUNS[id];
+    assert.equal(loaded.size, tube ?? ITEMS[ammo === 'cell' ? 'cell' : `m_${ammo}`].rounds);
+    assert.ok(loaded.rounds > 0 && loaded.rounds < loaded.size, `${id} has ${loaded.rounds} of ${loaded.size}`);
+  }
+});
+
+test('some containers are empty, some give an extra item, and two-item ones are never empty', () => {
+  const loot = (result) => result.items.filter(({ id }) => !['ammo', 'mag', 'med'].includes(ITEMS[id].type)).length;
+  const cases = rolls('case', GALLERY, { n: 20000 });
+  near(share(cases, (r) => !r.items.length), 0.08, 0.01);
+  near(share(cases, (r) => loot(r) === 2), 0.92 * 0.25, 0.015);
+  const safes = rolls('safe', GALLERY);
+  assert.ok(safes.every((r) => loot(r) >= 2));
+  near(share(safes, (r) => loot(r) === 3), 0.25, 0.03);
+});
+
+test('an empty container has no cash either; cash and coins stay in range', () => {
+  const registers = rolls('register', VALU);
+  assert.ok(registers.every((r) => (r.items.length ? r.cash >= 6 && r.cash <= 24 : r.cash === 0)));
+  assert.ok(registers.every((r) => r.coins === 0));
+  const safes = rolls('safe', VALU);
+  assert.ok(safes.every((r) => r.cash >= 20 && r.cash <= 90));
+  assert.deepEqual([...new Set(safes.map((r) => r.coins))].sort(), [1, 2, 3]);
+  assert.equal(rolls('shelf', VALU)[0].cash, 0);
+});
+
+test('loot comes from the area table, shifted by the container bias and by luck', () => {
+  const loot = (type, area, luck = 0) => itemsOf(rolls(type, area, { luck }))
+    .filter(({ id }) => !['ammo', 'mag', 'med'].includes(ITEMS[id].type));
+  assert.ok(loot('cabinet', GALLERY).every(({ id }) => id in GALLERY.loot));
+  const art = (list) => share(list, ({ id }) => ITEMS[id].type === 'art');
+  assert.ok(art(loot('case', GALLERY)) > art(loot('crate', GALLERY)));
+  const rare = (list) => share(list, ({ id }) => ITEMS[id].rarity >= 2);
+  assert.ok(rare(loot('crate', CULTURE, 1)) > rare(loot('crate', CULTURE, 0)) + 0.05);
+});
+
+test('supplies turn up at the odds of the container', () => {
+  const has = (results, type) => share(results, (r) => r.items.some(({ id }) => ITEMS[id].type === type));
+  const lockers = rolls('locker', DEPOT, { n: 20000 });
+  const crates = rolls('crate', DEPOT, { n: 20000 });
+  near(has(crates, 'mag'), 0.05 * 0.92, 0.006);
+  near(has(crates, 'med'), 0.10 * 0.92, 0.008);
+  near(has(rolls('shelf', GALLERY, { n: 20000 }), 'med'), 0.04 * 0.92, 0.005);
+  near(has(lockers, 'med'), 0.12 * 0.92, 0.008);
+  near(has(crates, 'ammo'), 0.20 * 0.92, 0.01);
+  near(has(lockers, 'ammo'), 0.35 * 0.92, 0.01);
+  assert.ok(!itemsOf(rolls('case', GALLERY)).some(({ id }) => ['ammo', 'mag', 'med'].includes(ITEMS[id].type)));
+});
+
+test('loose rounds follow the carried gun half the time, otherwise the side; stacks are sized by kind', () => {
+  const ammo = (area, equipped) => itemsOf(rolls('locker', area, { n: 20000, equipped }))
+    .filter(({ id }) => ITEMS[id].type === 'ammo');
+  const unarmed = ammo(DEPOT, {});
+  assert.deepEqual([...new Set(unarmed.map(({ id }) => id))].sort(), ['r_heavy', 'r_light', 'r_shell']);
+  assert.ok(ammo(VALU, {}).every(({ id }) => id === 'r_pistol'));
+  const armed = ammo(DEPOT, { primary: gun('smg', 30), sidearm: null });
+  near(share(armed, ({ id }) => id === 'r_pistol'), 0.5, 0.03);
+  const ranges = { r_pistol: [8, 24], r_light: [8, 24], r_heavy: [3, 8], r_shell: [3, 8] };
+  for (const { id, n } of [...unarmed, ...armed]) assert.ok(n >= ranges[id][0] && n <= ranges[id][1], `${id} x${n}`);
+});
+
+test('magazines are part-loaded, one in eight extended; cells only come whole', () => {
+  const found = itemsOf(rolls('locker', VALU, { n: 40000 }));
+  assert.ok(!found.some(({ id }) => id === 'r_cell'));
+  const cells = found.filter(({ id }) => id === 'cell');
+  assert.ok(cells.length > 0);
+  const mags = found.filter(({ id }) => ITEMS[id].type === 'mag');
+  for (const { id, n, rounds } of mags) {
+    assert.equal(rounds.length, n);
+    assert.ok(rounds.every((r) => r > 0 && r <= ITEMS[id].rounds));
+  }
+  assert.ok(cells.some(({ rounds }) => rounds[0] < 20) && cells.some(({ rounds }) => rounds[0] === 20));
+  const light = itemsOf(rolls('locker', DEPOT, { n: 40000 })).filter(({ id }) => ITEMS[id].type === 'mag');
+  assert.ok(light.every(({ id }) => ITEMS[id].ammo !== 'shell'));
+  near(share(light, ({ id }) => id.endsWith('_x')), 1 / 8, 0.02);
+});
+
+// --- Guards ---
+
+test('guard drops match their side', () => {
+  const allowed = { valu: ['pistol', 'cell'], directorate: ['light', 'heavy', 'shell'] };
+  for (const guard of Object.values(GUARDS)) {
+    const src = { rng: 9 };
+    const results = Array.from({ length: 2000 }, () => rollDrops(src, newish({ primary: gun('arifle', 30) }), [{ kind: guard.id }]));
+    for (const { id, rounds } of itemsOf(results)) {
+      const { type, ammo } = ITEMS[id];
+      if (type === 'ammo' || type === 'mag') assert.ok(allowed[guard.side].includes(ammo), `${guard.id} dropped ${id}`);
+      else assert.equal(id, guard.drop.id);
+      if (id === 'cell') assert.ok(rounds[0] > 0 && rounds[0] <= 20);
+    }
+    near(share(results, (r) => r.items.some(({ id }) => id === guard.drop.id)), guard.drop.chance, 0.04);
+    near(share(results, (r) => r.coins === 1), guard.coins, 0.03);
+    assert.ok(results.every((r) => r.cash === 0 && !r.equipment.length));
+  }
+});
+
+test('every guard in the list rolls its own drops', () => {
+  const src = { rng: 2 };
+  const squad = [{ kind: 'riot' }, { kind: 'riot' }, { kind: 'riot' }, { kind: 'riot' }];
+  const most = Math.max(...Array.from({ length: 200 }, () => rollDrops(src, newish(), squad).coins));
+  assert.ok(most >= 2);
+});
+
+// --- Danger ---
+
+const freeKit = () => ({
+  primary: null,
+  sidearm: gun('pistol', 18),
+  helmet: null,
+  armor: null,
+  rig: null,
+  backpack: inst('backpack1'),
+  boots: inst('boots1'),
+  tool: null,
+});
+const freeRig = () => ({ slots: 6, stacks: [{ id: 'bandage', n: 1 }, { id: 'r_pistol', n: 36 }] });
+const squad = (...kinds) => ({ guards: kinds.map((kind) => ({ kind, hp: GUARDS[kind].hp })) });
+
+test('danger falls with better gear and rises with injuries and bigger groups', () => {
+  const group = squad('enforcer', 'enforcer', 'riot');
+  const measure = (equipped, body = newBody(), rig = freeRig(), against = group) => danger(equipped, body, rig, against);
+  const base = measure(freeKit());
+
+  assert.ok(measure({ ...freeKit(), armor: inst('armor2') }) < base);
+  assert.ok(measure({ ...freeKit(), helmet: inst('helmet2') }) < base);
+  assert.ok(measure({ ...freeKit(), primary: gun('arifle', 30) }) < base);
+
+  const hurt = newBody();
+  hurt.parts.chest.hp = 30;
+  assert.ok(measure(freeKit(), hurt) > base);
+  const armless = newBody();
+  armless.parts.armL.zero = true;
+  armless.parts.armL.hp = 0;
+  assert.ok(measure(freeKit(), armless) > base);
+
+  assert.ok(measure(freeKit(), newBody(), freeRig(), squad('enforcer', 'enforcer', 'riot', 'marksman')) > base);
+});
+
+test('danger counts only guns with something to fire, and uses fists otherwise', () => {
+  const group = squad('contractor', 'contractor');
+  const measure = (equipped, stacks = []) => danger(equipped, newBody(), { slots: 6, stacks }, group);
+  const fists = measure({});
+  const dry = { primary: gun('arifle', 0), sidearm: null };
+  assert.equal(measure(dry), fists);
+  // Loose rounds are no use without a magazine to swap in.
+  assert.equal(measure(dry, [{ id: 'r_light', n: 60 }]), fists);
+  assert.ok(measure(dry, [{ id: 'm_light', n: 1, rounds: [30] }]) < fists);
+  assert.ok(measure({ primary: gun('pump', 0) }, [{ id: 'r_shell', n: 5 }]) < fists);
+});
+
+test('a piercing shot is worth more against a group', () => {
+  const measure = (id, group) => danger({ primary: gun(id, 20) }, newBody(), { slots: 6, stacks: [] }, group);
+  const growth = (id) => measure(id, squad('riot', 'riot', 'riot')) / measure(id, squad('riot'));
+  assert.ok(growth('rail') < growth('lrifle') / 2);
+});
+
+test('only living guards count, at their current HP', () => {
+  const measure = (guards) => danger(freeKit(), newBody(), freeRig(), { guards });
+  const whole = measure([{ kind: 'riot', hp: 90 }]);
+  assert.equal(measure([{ kind: 'riot', hp: 90 }, { kind: 'riot', hp: 0 }]), whole);
+  assert.ok(measure([{ kind: 'riot', hp: 45 }]) < whole);
+});
+
+test('danger is finite and above 0 for any input', () => {
+  const dead = newBody();
+  for (const part of Object.values(dead.parts)) Object.assign(part, { hp: 0, zero: true, broken: true });
+  const armor = { primary: gun('rail', 20), helmet: inst('helmet3', { rarity: 3 }), armor: inst('armor3', { rarity: 3, bonus: 'block' }) };
+  const cases = [
+    danger({}, dead, freeRig(), squad('marksman', 'marksman', 'marksman', 'marksman')),
+    danger(armor, newBody(), freeRig(), squad('drone')),
+    danger(freeKit(), newBody(), freeRig(), { guards: [] }),
+    danger(freeKit(), dead, freeRig(), { guards: [{ kind: 'drone', hp: 0 }] }),
+  ];
+  for (const value of cases) assert.ok(Number.isFinite(value) && value > 0, String(value));
+});
+
+test('a free kit runner finds ValuMart safe and the Depot too dangerous', () => {
+  const at = (...kinds) => danger(freeKit(), newBody(), freeRig(), squad(...kinds));
+  for (const kind of Object.keys(VALU.guards[4])) assert.ok(at(kind) < 1, `${kind}: ${at(kind)}`);
+  const [, , smallest] = DEPOT.guards;
+  for (const kind of Object.keys(DEPOT.guards[4])) {
+    const group = Array(smallest).fill(kind);
+    assert.ok(at(...group) > 1, `${group}: ${at(...group)}`);
+  }
+});
+
+// --- Paths ---
+
+test('paths go across first, then down, and stop at the ends', () => {
+  const from = [10, 20];
+  const to = [4, 28];
+  assert.equal(pathLength(from, to), 14);
+  assert.deepEqual(pathPoint(from, to, 0), from);
+  assert.deepEqual(pathPoint(from, to, 2), [8, 20]);
+  assert.deepEqual(pathPoint(from, to, 6), [4, 20]);
+  assert.deepEqual(pathPoint(from, to, 9), [4, 23]);
+  assert.deepEqual(pathPoint(from, to, 99), to);
+  assert.deepEqual(pathPoint(from, to, -1), from);
+  assert.equal(pathLength(from, from), 0);
+  assert.deepEqual(pathPoint(from, from, 3), from);
+});
+
+test('nearPath measures to the L-shaped path, not the straight line', () => {
+  const from = [0, 0];
+  const to = [10, 10];
+  assert.ok(nearPath([5, 2], from, to, 2));
+  assert.ok(nearPath([12, 5], from, to, 2));
+  assert.ok(!nearPath([5, 5], from, to, 4));
+  assert.ok(!nearPath([0, 10], from, to, 9));
+  assert.ok(!nearPath([13, 10], from, to, 2));
+  assert.ok(nearPath([-1, 0], from, to, 1));
+});
