@@ -130,6 +130,7 @@ export default {
     // On the way out the runner goes round guards. Someone who is not out by then walks straight to the exit.
     wayOut: {
       margin: 2, // kept beyond `notice`
+      spare: 0.75, // more of it when choosing a way, so that it stays free for longer
       alarm: 1.5, // guards this close beyond `notice` make them drop what they are doing
       limit: 90, // seconds
       meeting: 1000, // units of walking that meeting guards of no danger is worth avoiding

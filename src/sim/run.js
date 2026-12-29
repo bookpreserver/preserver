@@ -16,9 +16,9 @@ import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
 import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
-import { identifyingTime, isUnderWay, newSearch, openingTime } from './search.js';
+import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
-import { findWay, follow, isNear, isQuiet, metOn, watching } from './wayOut.js';
+import { findWay, follow, isAtExit, isQuiet, lengthOf, metOn, nearOf, staysFree, watching } from './wayOut.js';
 import { gainXp, levelOf } from './xp.js';
 
 export { finishRun };
@@ -177,7 +177,7 @@ function walk(state, events) {
   if (run.phase !== 'walk') return;
 
   const goal = goalOf(run);
-  const step = RULES.walk * run.stats.walk * penalties(body).walk * B.tick;
+  const step = speedOf(state) * B.tick;
   if (run.leaving) {
     run.pos = follow(run.way.points, run.pos, step);
   } else {
@@ -187,7 +187,7 @@ function walk(state, events) {
 }
 
 const goalOf = (run) => (run.target === 'exit' ? MAPS[run.map].exit : spot(targetContainer(run)));
-const isAtExit = (run) => run.target === 'exit' && pathLength(run.pos, MAPS[run.map].exit) === 0;
+const speedOf = ({ run, body }) => RULES.walk * run.stats.walk * penalties(body).walk; // units per second
 
 // --- Meeting guards ---
 
@@ -219,7 +219,7 @@ function meetGuards(state, events) {
 const avoidsGuards = (run) => run.leaving !== null && run.t - run.leftAt < RULES.wayOut.limit;
 
 /** Whether guards are so close on the way out that walking on comes first. */
-const isWary = (run) => avoidsGuards(run) && isNear(run.pos, watching(run));
+const isWary = (run) => avoidsGuards(run) && Boolean(nearOf(run.pos, watching(run)));
 
 // --- Searching ---
 
@@ -458,11 +458,11 @@ const wayTo = (state, from, to) => {
   return findWay(run.map, from, to, groups, (group) => danger(equipped, body, run.rig, group));
 };
 
-/** Settles the way to the target on the way out. One that still meets no more guards than it did is kept. */
+/** Settles the way to the target on the way out. One that is still free of guards is kept. */
 function planWay(state) {
   const { run } = state;
   const isKept = run.way?.to === run.target && avoidsGuards(run)
-    && metOn(run.pos, run.way.points, watching(run)).length <= run.way.meets;
+    && !run.way.meets && !metOn(run.pos, run.way.points, watching(run)).length;
   if (isKept) return;
   run.way = { to: run.target, ...wayTo(state, run.pos, goalOf(run)) };
   if (run.target === 'exit' || !run.way.meets) return;
@@ -471,7 +471,9 @@ function planWay(state) {
 }
 
 function wayOutText(run) {
-  const { points, round } = run.way;
+  const { points, round, meets } = run.way;
+  const near = !meets && avoidsGuards(run) && nearOf(run.pos, watching(run));
+  if (near) return text.backingAwayText(near);
   const group = points.length > 1 && run.groups.find(({ id, done }) => id === round && !done);
   return group ? text.goingRoundText(group) : text.leavingText(run.leaving, text.isTooDangerous(run));
 }
@@ -484,12 +486,18 @@ function nextOnWayOut(state) {
   const { run } = state;
   if (!avoidsGuards(run)) return null;
   const { exit } = MAPS[run.map];
-  const isSafe = ({ at }) => isQuiet(at, watching(run)) && [[run.pos, at], [at, exit]].every((ends) => !wayTo(state, ...ends).meets);
+  const groups = watching(run);
+  const isSafe = ({ at, type }) => {
+    const there = wayTo(state, run.pos, at);
+    if (there.meets || !staysFree(run, run.pos, there.points, groups, speedOf(state))) return false;
+    const arrives = run.t + lengthOf(run.pos, there.points) / speedOf(state);
+    return isQuiet(run, at, groups, arrives, arrives + searchTime(state, { type })) && !wayTo(state, at, exit).meets;
+  };
   const offset = (point) => pathOffset(point, run.leftFrom, exit);
   const passed = offset(run.pos).along;
   const first = run.containers
     .filter(({ open, area }) => !open && !run.skipped[area])
-    .map((container) => ({ id: container.id, at: spot(container), ...offset(spot(container)) }))
+    .map((container) => ({ id: container.id, type: container.type, at: spot(container), ...offset(spot(container)) }))
     .filter(({ along, off }) => along > 0 && along >= passed && off <= RULES.detour)
     .sort((a, b) => a.along - b.along || a.off - b.off)
     .find(isSafe);

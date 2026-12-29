@@ -67,13 +67,16 @@ export function fightingText({ guards }) {
   return `Fighting ${names.length ? `${names.join(', ')} and ` : ''}${last}`;
 }
 
-/** Names the guards the runner avoids on the way out: "Going round the enforcers". */
-export function goingRoundText({ guards }) {
+function theGuards({ guards }) {
   const up = guards.filter(({ hp }) => hp > 0);
   const name = lower(GUARDS[up[0].kind].name);
-  if (up.some(({ kind }) => kind !== up[0].kind)) return 'Going round the guards';
-  return `Going round the ${up.length > 1 ? plural(name) : name}`;
+  if (up.some(({ kind }) => kind !== up[0].kind)) return 'the guards';
+  return `the ${up.length > 1 ? plural(name) : name}`;
 }
+
+/** What the runner does about guards on the way out. */
+export const goingRoundText = (group) => `Going round ${theGuards(group)}`;
+export const backingAwayText = (group) => `Backing away from ${theGuards(group)}`;
 
 /** What killed the runner, from a summary's `death`: "Shot in the chest by an enforcer". */
 export function deathText({ cause, part, by }) {

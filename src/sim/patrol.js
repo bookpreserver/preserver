@@ -80,6 +80,9 @@ export function movePatrols(run) {
   }
 }
 
+/** Where a group is at a run time, also a later one. */
+export const spotAt = (run, group, t) => placeAt(group.post ? group : { ...group, post: postOf(group, run.t) }, run.map, t);
+
 /** The group stops where it is, for a fight. */
 export function stopPatrol(run, group) {
   group.post = { ...postOf(group, run.t), until: run.t };

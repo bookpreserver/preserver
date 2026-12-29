@@ -74,7 +74,7 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 **The way out** (changed on 2026-12-29 at the user's request)
 - The first aim is to get out without a fight. The runner takes a way round every group's notice circle, with some room to spare, and the Now line says "Going round the enforcers". If there is no way round them all, they pass the least dangerous.
 - They only stop for a container that can be reached, searched and left again without being noticed.
-- If guards come close anyway, they drop what they are doing and walk away.
+- If guards come close anyway, they drop what they are doing and walk away ("Backing away from the enforcers").
 - After 90 seconds they stop going round and walk straight out, so every run ends.
 - While looting, they still fight as they come.
 
