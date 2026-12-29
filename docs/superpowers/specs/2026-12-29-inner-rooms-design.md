@@ -1,6 +1,6 @@
 # Preserver 2.0: inner rooms
 
-Status: written 2026-12-29, waiting for approval. Proposed place: after [grid looting](2026-12-28-grid-looting-design.md), before [step 2](2026-12-28-the-chase-design.md). It brings forward part of [step 3](2026-12-28-the-map-opens-up-design.md).
+Status: approved 2026-12-29. Built after [grid looting](2026-12-28-grid-looting-design.md) and before [step 2](2026-12-28-the-chase-design.md). It brings forward part of [step 3](2026-12-28-the-map-opens-up-design.md).
 
 Items marked **(call)** were filled in by the designer, not asked for. Every number is a starting point to tune.
 
