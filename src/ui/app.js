@@ -121,15 +121,17 @@ function saveNow() {
 function passTime(open) {
   const to = now();
   const events = [];
-  const before = healedText(state);
   if (speed > 1 && open) while (to - state.at > MAX_STEP) events.push(...advance(state, state.at + MAX_STEP, true));
   events.push(...advance(state, to, open));
-  runnerView.play(events);
+  runnerView.play(events.filter(({ type }) => type !== 'used'));
   const end = events.findLast(({ type }) => type === 'finished');
   if (end) saveNow();
-  if (current === 'runner') return; // it says all this
-  const healed = healedText(state);
-  const news = [end && (end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.'), healed !== before && healed];
+  const used = {};
+  for (const { items = {} } of events.filter(({ type }) => type === 'used')) for (const [id, n] of Object.entries(items)) used[id] = (used[id] ?? 0) + n;
+  // The Runner tab says all this itself, but with run again on it soon makes way for the run.
+  const isRunner = current === 'runner';
+  const healed = (!isRunner || state.run || state.again) && healedText({ healedWith: used });
+  const news = [!isRunner && end && (end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.'), healed];
   if (news.some(Boolean)) note(news.filter(Boolean).join(' '));
 }
 

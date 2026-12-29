@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
 import { MAPS } from '../../src/data/maps.js';
 import { makeGun } from '../../src/sim/equipment.js';
-import { go } from '../../src/sim/home.js';
+import { go, healedText } from '../../src/sim/home.js';
 import { stepRun } from '../../src/sim/run.js';
 import { advance } from '../../src/state/clock.js';
 import { load, save } from '../../src/state/save.js';
+import { chance, int, next } from '../../src/sim/rng.js';
 import { newState } from '../../src/state/state.js';
 
 const NOW = 1_800_000_000_000;
@@ -138,7 +139,7 @@ test('closing and reopening the game changes nothing about what is used at home'
   };
   const open = make();
   advance(open, NOW + 60 * SECOND, true);
-  assert.deepEqual([open.healedWith, open.items.surgery, open.items.splint], [['medkit', 'surgery', 'splint'], undefined, undefined]);
+  assert.deepEqual([open.healedWith, open.items.surgery, open.items.splint], [{ medkit: 3, surgery: 1, splint: 1 }, undefined, undefined]);
   assert.ok(open.items.medkit >= 1);
 
   const data = new Map();
@@ -156,6 +157,68 @@ test('closing and reopening the game changes nothing about what is used at home'
   assert.deepEqual([later.items, later.healedWith], [open.items, open.healedWith]);
 });
 
+/** A runner at home with random wounds, part-way mending, and few meds, some of them held back for the loadout. */
+function battered(src) {
+  const state = newState(1, NOW);
+  for (const [name, part] of Object.entries(state.body.parts)) {
+    if (chance(src, 0.6)) part.hp = part.max * (0.05 + 0.9 * next(src));
+    if (name === 'head' || name === 'chest') continue;
+    if (chance(src, 0.3)) Object.assign(part, { zero: true, hp: chance(src, 0.5) ? 0 : part.max * 0.7 * next(src) });
+    if (/^(arm|leg)/.test(name) && chance(src, 0.2)) part.broken = true;
+  }
+  if (Object.values(state.body.parts).some(({ zero, broken }) => zero || broken)) state.body.mend = next(src) * B.body.home.mend;
+  for (const med of ['medkit', 'surgery', 'splint', 'painkiller']) if (chance(src, 0.4)) state.items[med] = int(src, 1, 2);
+  if (chance(src, 0.3)) state.loadout = { gear: {}, rig: [{ id: 'medkit', n: 1 }], pack: [] };
+  return state;
+}
+
+test('closed for a while or open all the time, the same meds go on the same wounds', () => {
+  const src = { rng: 5 };
+  let afterMending = 0;
+  for (let i = 0; i < 300; i++) {
+    const closed = battered(src);
+    const open = structuredClone(closed);
+    const before = structuredClone(closed);
+    const ms = int(src, 10, 9000) * B.tick * SECOND;
+    for (let left = ms; left > 0; left -= 80 * SECOND) advance(open, open.at + Math.min(left, 80 * SECOND), true);
+    advance(closed, NOW + ms, false);
+    const first = structuredClone(before);
+    advance(first, NOW, true);
+    advance(first, NOW + B.tick * SECOND, true);
+    if (JSON.stringify(first.items) !== JSON.stringify(open.items)) afterMending += 1;
+    assert.deepEqual([closed.items, closed.healedWith], [open.items, open.healedWith], `case ${i}`);
+    for (const [name, part] of Object.entries(open.body.parts)) {
+      const { hp, ...rest } = closed.body.parts[name];
+      assert.ok(Math.abs(hp - part.hp) < 1e-6, `case ${i}, ${name}: ${hp} or ${part.hp}`);
+      assert.deepEqual(rest, { max: part.max, bleed: part.bleed, broken: part.broken, zero: part.zero });
+    }
+  }
+  assert.ok(afterMending > 10, `${afterMending} cases with meds used later on`);
+});
+
+test('what is used at home is an event with how many, also when the runner sets out at once', () => {
+  const used = (events) => events.filter(({ type }) => type === 'used').map(({ items }) => items);
+  const state = resting(0.05);
+  state.items.medkit = 2;
+  assert.deepEqual(used(advance(state, NOW + B.tick * SECOND, true)), [{ medkit: 2 }]);
+  state.items.medkit = 1;
+  state.body.parts.chest.hp = 5;
+  assert.deepEqual(used(advance(state, state.at + B.tick * SECOND, true)), [{ medkit: 1 }]);
+  assert.equal(healedText(state), 'Used for healing: medkit ×3.');
+
+  // Setting out takes a painkiller in the same step.
+  const inPain = resting(1);
+  inPain.items = { painkiller: 2 };
+  inPain.body.parts.legL.broken = true;
+  const events = play(inPain, 2 * SECOND, [100]);
+  assert.ok(inPain.run);
+  assert.deepEqual([used(events), inPain.items], [[{ painkiller: 1 }], { painkiller: 1 }]);
+
+  const away = resting(0.05);
+  away.items.medkit = 1;
+  assert.deepEqual(used(advance(away, NOW + HOUR, false)), [{ medkit: 1 }]);
+});
+
 test('a runner brought home by an update treats themselves too', () => {
   const state = onRun();
   state.run.pos = [999, 0];
@@ -165,7 +228,7 @@ test('a runner brought home by an update treats themselves too', () => {
   assert.equal(note, 'home');
   advance(home, NOW, false);
   advance(home, NOW + SECOND, true);
-  assert.deepEqual([home.items.medkit, home.healedWith], [undefined, ['medkit']]);
+  assert.deepEqual([home.items.medkit, home.healedWith], [undefined, { medkit: 1 }]);
 });
 
 test('closed: run again does not start a run', () => {

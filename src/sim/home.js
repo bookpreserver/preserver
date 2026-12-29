@@ -4,15 +4,17 @@
 import B from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
-import { applyTreatment, consume, isWellDown, nextMeal, nextTreatment, recover, shouldLeave, total, treatable, treatments } from './body.js';
+import { applyTreatment, consume, isWellDown, nextMeal, nextTreatment, recover, restNeeded, shouldLeave, total, treatable, treatments } from './body.js';
 import { carriedGuns, definition } from './equipment.js';
-import { go, waitingForCells } from './loadout.js';
+import { checkGo, go, waitingForCells } from './loadout.js';
 import { RIG_TYPES } from './rig.js';
 import { add, LOCKED, refuse, stow, take } from './storage.js';
+import { apply, atHome, healedText, spare, treatAtHome, useUp } from './treat.js';
 import { gainXp } from './xp.js';
 
 export { buy, confirmsSale, itemPrice, itemSellPrice, sellEquipment, sellItem, shopStock } from './shop.js';
 export { checkGo, defaultLoadout, fitsLoadout, go, kitOffered, needsText, packPlan, previewLoadout, refill, saveLoadout, takeKit } from './loadout.js';
+export { healedText, treatAtHome, usedBeforeText } from './treat.js';
 
 // Rounding slack, so that many small steps add up the same as one big one.
 const EPSILON = 1e-6;
@@ -144,104 +146,83 @@ export function setAgain(state, on) {
 
 // --- Treating at home ---
 
-/** The meds in storage beyond those that the saved loadout packs, by id. Rest heals everything, so those can wait. */
-function spareMeds({ items, loadout }) {
-  const packed = (med) => (loadout?.rig ?? []).filter(({ id }) => id === med).reduce((sum, { n }) => sum + n, 0);
-  const spare = Object.entries(items).filter(([id]) => ITEMS[id].type === 'med').map(([id, n]) => [id, n - packed(id)]);
-  return Object.fromEntries(spare.filter(([, n]) => n > 0));
+/** The next treatment for heal all: the most urgent, or else any that helps, or undefined. */
+const nextHeal = (body, meds) => nextTreatment(body, meds) ?? treatments(body).find(({ med }) => meds[med]);
+
+/** Why healAll would do nothing now, or null. */
+export function healRefusal(state) {
+  if (state.run) return LOCKED;
+  const body = structuredClone(state.body);
+  atHome(body);
+  if (!treatments(body).length) return 'Nothing to heal.';
+  return nextHeal(body, state.items) ? null : 'No meds in storage that help.';
 }
 
-/**
- * The runner treats themselves at home with the spare meds in storage, most urgent first, as on a run: no
- * medkit goes on a scratch. Painkillers wear off, so they are only for just before setting out.
- * state.healedWith lists what was used, here and by healAll and eatAndDrink, until the next run.
- */
-export function treatAtHome(state, { settingOut = false } = {}) {
-  if (state.run) return;
-  for (;;) {
-    const meds = spareMeds(state);
-    if (!settingOut) delete meds.painkiller;
-    if (!Object.keys(meds).length) return;
-    atHome(state.body);
-    const treatment = nextTreatment(state.body, meds);
-    if (!treatment) return;
-    apply(state, treatment);
-  }
-}
-
-/** Being home stops bleeds and undoes the limit surgery sets, however short the rest so far. */
-const atHome = (body) => recover(body, 0);
-
-function apply(state, { med, part }) {
-  applyTreatment(state.body, med, part);
-  useUp(state, med);
-}
-
-function useUp(state, id) {
-  take(state.items, id, 1);
-  state.healedWith = [...new Set([...state.healedWith ?? [], id])];
-}
+/** The result of an action that used these counts. */
+const usedUp = (counts) => ({ ok: true, note: healedText({ healedWith: counts }) });
 
 /**
  * Treats all that is wrong, most urgent first, with every med in storage that helps: also small wounds, and
  * also with meds that the saved loadout packs.
  */
 export function healAll(state) {
-  if (state.run) return refuse(LOCKED);
-  const next = (body) => nextTreatment(body, state.items) ?? treatments(body).find(({ med }) => state.items[med]);
-  const body = structuredClone(state.body);
-  atHome(body);
-  if (!treatments(body).length) return refuse('Nothing to heal.');
-  if (!next(body)) return refuse('No meds in storage that help.');
+  const why = healRefusal(state);
+  if (why) return refuse(why);
+  const used = {};
   for (;;) {
     atHome(state.body);
-    const treatment = next(state.body);
-    if (!treatment) return { ok: true };
+    const treatment = nextHeal(state.body, state.items);
+    if (!treatment) return usedUp(used);
     apply(state, treatment);
+    add(used, treatment.med, 1);
   }
 }
 
-/** Eats and drinks until nothing more fits, the plainest first. Leaves what the keep list names. */
+/** The ids that the keep list does not name. */
+const notKept = ({ orders: { keep } }, items) => (
+  Object.keys(items).filter((id) => !keep.ids.includes(id) && !keep.types.includes(ITEMS[id].type)));
+
+/** The next to eat or drink to fill up without waste, or null. */
+const nextFill = (state) => nextMeal(state.body, notKept(state, state.items), true);
+
+/** Why eatAndDrink would do nothing now, or null. */
+export function eatRefusal(state) {
+  if (state.run) return LOCKED;
+  if (['food', 'water'].every((meter) => state.body[meter] >= B.body.meter - EPSILON)) return 'Not hungry or thirsty.';
+  return nextFill(state) ? null : 'Nothing in storage to eat or drink without waste.';
+}
+
+/** Eats and drinks until nothing more fits, the plainest first. */
 export function eatAndDrink(state) {
-  if (state.run) return refuse(LOCKED);
-  const { body, items, orders: { keep } } = state;
-  if (['food', 'water'].every((meter) => body[meter] >= B.body.meter - EPSILON)) return refuse('Not hungry or thirsty.');
-  const next = () => {
-    const free = Object.keys(items).filter((id) => !keep.ids.includes(id) && !keep.types.includes(ITEMS[id].type));
-    return nextMeal(body, free, true);
-  };
-  if (!next()) return refuse('Nothing in storage to eat or drink without waste.');
-  for (let id = next(); id; id = next()) {
-    consume(body, ITEMS[id]);
+  const why = eatRefusal(state);
+  if (why) return refuse(why);
+  const used = {};
+  for (let id = nextFill(state); id; id = nextFill(state)) {
+    consume(state.body, ITEMS[id]);
     useUp(state, id);
+    add(used, id, 1);
   }
-  return { ok: true };
-}
-
-const listNames = (ids) => {
-  const names = ids.map((id) => ITEMS[id].name.toLowerCase());
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-};
-
-/** Says what the runner has used at home since the last run, or null. */
-export function healedText({ healedWith = [] }) {
-  const isMed = (id) => ITEMS[id].type === 'med';
-  const meds = healedWith.filter(isMed);
-  const meals = healedWith.filter((id) => !isMed(id));
-  const texts = [meds.length && `Used for healing: ${listNames(meds)}.`, meals.length && `Eaten or drunk: ${listNames(meals)}.`];
-  return texts.filter(Boolean).join(' ') || null;
+  return usedUp(used);
 }
 
 // --- Passing time ---
 
 /**
  * Rests at home: heals the body and charges cells, all at the same time. Meds that help are used first, so any
- * that were bought, stored or freed from the loadout just before are too. Does nothing during a run.
+ * that were bought, stored or freed from the loadout just before are too, and again once fractures and zeroed
+ * parts have mended, which a medkit may help further. That is at a whole tick, as when the game is open.
+ * Nothing else that rest does makes a med of use. Does nothing during a run.
  */
 export function recoverHome(state, seconds) {
   if (state.run || !(seconds >= 0)) return;
-  treatAtHome(state);
-  recover(state.body, seconds);
+  for (let left = seconds; ;) {
+    treatAtHome(state);
+    const { mend } = restNeeded(state.body);
+    const step = mend ? Math.min(left, Math.ceil(mend / B.tick - EPSILON) * B.tick) : left;
+    recover(state.body, step);
+    left -= step;
+    if (!(left > EPSILON)) break;
+  }
 
   const left = state.cells.map((time) => time - seconds);
   state.cells = left.filter((time) => time > EPSILON);
@@ -264,27 +245,43 @@ function chargeInGun(loaded, seconds) {
   if (loaded.rounds === loaded.size) delete loaded.charge;
 }
 
+/** Raises low meters before a run, but not with what is on the keep list or what the saved loadout packs. */
 function eatFromStorage(state) {
   for (;;) {
-    const id = nextMeal(state.body, Object.keys(state.items));
+    const id = nextMeal(state.body, notKept(state, spare(state)));
     if (!id) return;
-    take(state.items, id, 1);
+    useUp(state, id);
     consume(state.body, ITEMS[id]);
   }
 }
 
 const isUnfit = ({ body, orders }) => total(body) < B.againHealth - EPSILON || shouldLeave(body, orders.leaveAt);
 
-/** What run again needs before the next run: 'go' (a first run by hand), 'health', 'cells' or null. */
+/**
+ * Whether food or water is low with nothing packed for it, or too little to go on. They would soon turn back.
+ * Ends by itself, since rest raises both meters to more than this asks.
+ */
+function isStarved(state) {
+  const low = ['food', 'water'].filter((meter) => state.body[meter] < B.run.eatBelow);
+  if (!low.length) return false;
+  const { turnsBack, supplies, missing } = checkGo(state, state.last.map);
+  if (!supplies || missing.length) return false; // switches run again off
+  const isPacked = (meter) => supplies.pack.some(({ id }) => ITEMS[id][meter]);
+  return low.some((meter) => !isPacked(meter)) || ['food', 'water', 'supplies'].includes(turnsBack);
+}
+
+/** What run again needs before the next run: 'go' (a first run by hand), 'health', 'cells', 'supplies' or null. */
 export function waitingFor(state) {
   if (!state.last?.out) return 'go';
   if (isUnfit(state)) return 'health';
-  return waitingForCells(state) ? 'cells' : null;
+  if (waitingForCells(state)) return 'cells';
+  return isStarved(state) ? 'supplies' : null;
 }
 
 /**
  * Run again: gets ready and goes back to the last map. Returns whether a run started. Waits for health,
- * overall and enough that the runner would not turn straight back, and for charging cells. Switches itself
+ * overall and enough that the runner would not turn straight back, for charging cells, and for hunger and
+ * thirst to pass if there is nothing they may have. Switches itself
  * off, with the reason in state.againOff, if the loadout is short of anything but cells that are
  * charging. Dying, or a run that achieved nothing, does the same in finishRun.
  */
@@ -293,7 +290,6 @@ export function tryAgain(state) {
   treatAtHome(state);
   eatFromStorage(state);
   if (waitingFor(state)) return false;
-  treatAtHome(state, { settingOut: true });
 
   const result = go(state, state.last.map, { complete: true });
   if (!result.ok) Object.assign(state, { again: false, againOff: `Run again is off. ${result.why}` });

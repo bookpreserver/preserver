@@ -39,7 +39,7 @@
 
 .body {
   display: grid;
-  grid-template-columns: 1fr minmax(110px, 146px) 1fr;
+  grid-template-columns: 1fr clamp(110px, 36vw, 146px) 1fr;
   gap: 8px;
 }
 
@@ -101,12 +101,46 @@
 }
 
 .readout .bar,
+.healing,
 .wounds {
   grid-column: 1 / -1;
 }
 
 .readout .bar {
   height: 4px;
+}
+
+/* Little room beside the figure on a phone. */
+.body .readout {
+  column-gap: 4px;
+}
+
+.body .readout > span:first-child {
+  font-stretch: 72%;
+}
+
+/* At home, the bar and what the part heals a second. The size stays the same without a rate. */
+.healing {
+  display: flex;
+  height: 14px;
+  align-items: center;
+  gap: 5px;
+}
+
+.healing .bar {
+  flex: 1;
+}
+
+.rate {
+  width: 42px;
+  color: var(--lime);
+  font-size: 12px;
+  font-stretch: 85%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .readout.hurt .bar i,
@@ -147,6 +181,35 @@
 
 .meter .bar i {
   background: var(--cyan);
+}
+
+/* Heal all, and eat and drink. What is said under them has its space also when there is nothing to say. */
+.care {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  margin-top: 10px;
+}
+
+.care .button {
+  width: 100%;
+}
+
+.care-why,
+.healed {
+  color: var(--dim);
+  font-size: 12.5px;
+  font-stretch: 80%;
+  line-height: 16px;
+}
+
+.care-why {
+  height: 32px;
+  margin-top: 3px;
+}
+
+.healed {
+  min-height: 16px;
 }
 
 .wound-list {
@@ -339,6 +402,37 @@
 .slot-sub {
   color: var(--dim);
   font-size: 12.5px;
+}
+
+.outfit {
+  margin-bottom: 8px;
+}
+
+.slot-stats {
+  display: grid;
+  align-content: start;
+  margin-top: 4px;
+}
+
+/* What does not fit beside its label goes under it. */
+.slot-stat {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 6px;
+  font-size: 12.5px;
+  font-stretch: 76%;
+}
+
+.slot-stat > :first-child {
+  color: var(--dim);
+}
+
+.slot-value {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
 }
 
 .slot-art {
@@ -697,5 +791,12 @@ input[type='range']:disabled {
 
   .go b {
     font-size: 42px;
+  }
+}
+
+/* The narrowest tiles there are. */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .slot b {
+    font-stretch: 80%;
   }
 }

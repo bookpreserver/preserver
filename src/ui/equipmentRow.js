@@ -27,7 +27,10 @@ export function loadText(inst) {
   return `${ammo}, ${rounds}/${reloadSize(inst)} loaded${charging}`;
 }
 
-/** The stats and perks. `update(inst, worn)` compares with what is worn, unless that is the same piece or nothing. */
+/**
+ * The stats and perks. `update(inst, worn, equipped)` compares with the piece that is `worn`, unless that is the
+ * same one or nothing. `equipped` is all that is worn.
+ */
 export function equipmentDetails(inst) {
   const heading = el('p', { class: 'compare-with' });
   const stats = el('dl', { class: 'stats' });
@@ -49,10 +52,10 @@ export function equipmentDetails(inst) {
     return line;
   };
 
-  node.update = (current, worn) => {
+  node.update = (current, worn, equipped) => {
     const compared = worn && worn.uid !== current.uid;
     if (show(heading, compared)) setText(heading, `Compared with ${label(worn)}, which is worn`);
-    const lines = compared ? compare(current, worn) : statLines(current);
+    const lines = compared ? compare(current, worn, equipped) : statLines(current, equipped);
     keyed(stats, lines, ({ key }) => key, makeStat, (line, stat) => line.update(stat));
     const loaded = current.loaded && loadText(current);
     if (show(load, loaded)) setText(load, loaded);
@@ -76,7 +79,7 @@ export function equipmentRow(ctx, inst, ontoggle) {
     });
     const node = el('div', {}, details, locked, el('div', { class: 'actions' }, wear, sell));
     node.update = (current) => {
-      details.update(current, ctx.state.equipped[slot]);
+      details.update(current, ctx.state.equipped[slot], ctx.state.equipped);
       locked.update(ctx.state.run && LOCKED);
       wear.disabled = Boolean(ctx.state.run);
       sell.update(`Sell for ${money(sellPrice(current))}`);

@@ -345,6 +345,25 @@ test('loading changes no save the game writes, over whole careers', () => {
   check(healed);
 });
 
+test('what was used at home loads in every shape it has had, and any other is dropped, never the save', () => {
+  const cases = [
+    [['medkit', 'splint'], { medkit: 1, splint: 1 }], [{ medkit: 2, water: 1 }, { medkit: 2, water: 1 }],
+    [['nope', 3, null, 'medkit'], { medkit: 1 }], [{ medkit: -1, nope: 2, splint: 1.5, beans: 'x', water: 3 }, { water: 3 }],
+    [undefined, undefined], [null, undefined], ['medkit', undefined], [7, undefined], [[], undefined], [{}, undefined],
+  ];
+  for (const [value, expected] of cases) {
+    const state = prepare(SCENARIOS.mid);
+    state.healedWith = value;
+    state.last = { out: true, map: 'blocks', usedBefore: value };
+    const loaded = reloaded(state);
+    assert.deepEqual([loaded.healedWith, loaded.last.usedBefore], [expected, expected], JSON.stringify(value));
+    const away = prepare(SCENARIOS.mid);
+    assert.ok(go(away, 'blocks').ok);
+    away.run.usedBefore = value;
+    assert.deepEqual(reloaded(away).run.usedBefore, expected, JSON.stringify(value));
+  }
+});
+
 // --- Version 1 ---
 
 // Saves written by the code of commit 32f55d9, the last with version 1, as [{ name, save, home? }]. The runs

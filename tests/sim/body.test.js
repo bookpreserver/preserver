@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  newBody, total, hit, tickBody, deathCause, penalties, nextTreatment, applyTreatment, shouldLeave, recover, restNeeded,
+  newBody, total, hit, tickBody, deathCause, penalties, nextTreatment, applyTreatment, shouldLeave, recover, regenOf, restNeeded,
   treatments,
 } from '../../src/sim/body.js';
 import { runnerStats } from '../../src/sim/equipment.js';
@@ -352,6 +352,13 @@ test('recover: empty to full in 10 minutes, bleeds stop, fractures and zeroed pa
   assert.equal(body.water, 80);
 });
 
+test('recover for ever fills every part, also one that is full already', () => {
+  const body = newBody();
+  body.parts.armL.hp = 5;
+  recover(body, Infinity);
+  for (const name of PARTS) assert.equal(body.parts[name].hp, B.body.hp[name], name);
+});
+
 test('recover: one long call matches many short ones', () => {
   const long = wreck();
   const short = wreck();
@@ -366,6 +373,30 @@ test('recover: one long call matches many short ones', () => {
   assert.equal(short.mend, long.mend);
 });
 
+test('regenOf is what recover heals each second, and nothing for a full part', () => {
+  for (const seconds of [1, 10]) {
+    for (const name of PARTS) {
+      const body = wreck();
+      const { hp } = body.parts[name];
+      const rate = regenOf(body, name);
+      assert.ok(rate > 0, name);
+      recover(body, seconds);
+      close(body.parts[name].hp - hp, rate * seconds, `${name}, ${seconds} s`);
+      assert.equal(regenOf(body, name), rate, 'the same all the way');
+
+      body.parts[name].hp = body.parts[name].max - rate / 2;
+      recover(body, seconds);
+      assert.equal(body.parts[name].hp, body.parts[name].max);
+      assert.equal(regenOf(body, name), 0, `${name} is full`);
+    }
+  }
+  // Rest also restores the max HP that surgery lowered.
+  const body = zeroed('armL');
+  applyTreatment(body, 'surgery', 'armL');
+  body.parts.armL.hp = body.parts.armL.max;
+  close(regenOf(body, 'armL'), regenOf(zeroed('armL'), 'armL'));
+});
+
 test('time at home only counts towards mending while something needs it', () => {
   const body = newBody();
   recover(body, 400);
@@ -374,8 +405,15 @@ test('time at home only counts towards mending while something needs it', () => 
   assert.equal(body.parts.armL.broken, true);
 });
 
+test('of parts equally hurt but for rounding, the medkit goes on the first', () => {
+  const body = newBody();
+  body.parts.stomach.hp = body.parts.stomach.max * (0.3 + 1e-12);
+  body.parts.legL.hp = body.parts.legL.max * 0.3;
+  assert.equal(nextTreatment(body, { medkit: 1 }).part, 'stomach');
+});
+
 test('surgery never lowers the HP a part recovered at home', () => {
-  for (const [seconds, expected] of [[200, 65 / 3], [400, 39]]) {
+  for (const [seconds, expected] of [[200, 65 / 3], [400, (65 * 400) / 600]]) {
     const body = zeroed('legL');
     recover(body, seconds);
     applyTreatment(body, 'surgery', 'legL');

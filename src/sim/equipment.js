@@ -106,11 +106,14 @@ export function gridInside(inst) {
   return packGrid ?? rigGrid ?? null;
 }
 
+/** Whether something worn cancels every slowdown from gear. */
+export const cancelsSlowdown = (equipped) => Object.values(equipped).some((inst) => inst && GEAR[inst.id]?.noSlow);
+
 /** What all worn gear adds up to, with the squares of the backpack and rig. Guns and empty slots are ignored. */
 export function runnerStats(equipped) {
   const worn = Object.values(equipped).filter((inst) => inst && GEAR[inst.id]);
   const pieces = worn.map(gearStats);
-  const noSlow = pieces.some((piece) => piece.noSlow);
+  const noSlow = cancelsSlowdown(equipped);
   const total = {
     walk: 1, search: { ...mapValues(CONTAINERS, () => 1), drops: 1 }, reload: 1, acc: 0, // drops: what guards leave
     block: Object.fromEntries(PARTS.map((part) => [part, 0])),

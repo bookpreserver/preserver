@@ -2,7 +2,7 @@
 // them. During a run its screen takes over, and afterwards the summary, until it is closed.
 
 import { MAPS } from '../data/maps.js';
-import { checkGo, go, healedText, kitOffered, refill, takeKit } from '../sim/home.js';
+import { checkGo, go, healedText, kitOffered, refill, takeKit, usedBeforeText } from '../sim/home.js';
 import { skillPoints } from '../sim/xp.js';
 import { againButton, whyOff } from './againButton.js';
 import { announcer } from './announcer.js';
@@ -103,7 +103,7 @@ function withOffer(ctx, summary) {
   const offer = summary.out ? null
     : kitOffered(state) ? { label: 'Take the free kit', act: does(takeKit) }
       : state.loadout ? { label: 'Refill', act: does(refill) } : null;
-  const note = [!state.again && state.againOff && whyOff(state.againOff), healedText(state)].filter(Boolean).join(' ');
+  const note = [!state.again && state.againOff && whyOff(state.againOff), usedBeforeText(summary), healedText(state)].filter(Boolean).join(' ');
   return { ...summary, offer, note };
 }
 
