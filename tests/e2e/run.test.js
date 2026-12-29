@@ -46,15 +46,16 @@ atBothSizes('the run screen has no control that affects the run', () => ({
   state: running(({ run }) => run.phase === 'open'),
 }), async (page) => {
   await seen(runScreen(page));
-  const names = await page.locator('button, a, input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable]')
+  // Items in the grids can be tapped to name them, which the taps below show to change nothing.
+  const names = await page.locator('button:not(.grid-item), a, input, select, textarea, [tabindex]:not([tabindex="-1"], .grid-item), [contenteditable]')
     .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).map((node) => node.textContent.trim()));
   assert.deepEqual(names, ['Runner', 'Storage', 'Shop', 'Run again Off']);
 
   // Tapping everything there leaves the run exactly as if nobody had.
   const start = await saved(page);
   await page.getByRole('img', { name: /^Map/ }).click();
-  // All at once, since the tiles change with every find.
-  await page.locator('.tile').evaluateAll((tiles) => tiles.forEach((tile) => tile.click()));
+  // All at once, since they change with every find.
+  await page.locator('.grid-item').evaluateAll((items) => items.forEach((item) => item.click()));
   await button(page, /^Run again/).click();
   const after = await snapshot(page);
   while (start.run.t < after.run.t - 0.01) stepRun(start);
@@ -365,9 +366,9 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
     });
     return texts.join(' | ');
   });
-  assert.match(text, /Swapped Canned beans and Scrap metal ×3 for Vinyl record/);
-  assert.match(text, /Enforcer badge ×2 Common, 3 left behind/);
-  assert.match(text, /Cloth scraps Common, left behind/);
+  assert.match(text, /Vinyl record ×2, UncommonSwapped Canned beans and Scrap metal ×3 for it/);
+  assert.match(text, /Enforcer badge ×2, Common, 3 left behind, no room/);
+  assert.match(text, /Cloth scraps, Common, left behind, no room/);
 });
 
 atBothSizes('after a long batch the reveal names the container its find came from', () => ({}), async (page) => {
@@ -861,7 +862,7 @@ for (const width of [1000, 1024, 1280]) {
         const { x, y } = document.querySelector('.run-again .again').getBoundingClientRect();
         return [[x, y], node.getBoundingClientRect().height];
       });
-      assert.ok(tall > Math.max(single, 60), 'the text did wrap');
+      assert.ok(tall > single + 15, 'the text did wrap');
       assert.deepEqual(after, before);
       assert.deepEqual(problems, []);
     } finally {

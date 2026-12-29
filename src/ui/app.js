@@ -21,7 +21,11 @@ const VIEWS = {
   shop: { name: 'Shop', icon: 'cart', view: shopView },
 };
 
+const CAME_HOME = 'The game was updated, so your runner came home with everything they found.';
+
 const WARNINGS = {
+  home: CAME_HOME,
+  homeOff: `${CAME_HOME} Run again is off.`,
   bad: "Your save couldn't be read, so we kept a copy and started a new game.",
   blocked: "This browser isn't saving your progress.",
 };

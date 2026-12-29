@@ -21,7 +21,10 @@ function finite(key, value) {
   return value;
 }
 
-/** The state in a stored save, brought up to the latest version, or null if it cannot be read. */
+/**
+ * The state in a stored save, brought up to the latest version, or null if it cannot be read. If its run
+ * could not go on, the runner is home.
+ */
 function read(raw, now, migrations) {
   const latest = migrations.length + 1;
   try {
@@ -59,8 +62,9 @@ function keepAside(store, raw) {
 }
 
 /**
- * The saved game, or a new one seeded from `now`. `note` is null, 'new' (nothing was saved), 'bad'
- * (the save could not be read) or 'blocked' (neither can the store).
+ * The saved game, or a new one seeded from `now`. `note` is null, 'new' (nothing was saved), 'home' (the
+ * run could not go on after an update, so the runner came home), 'homeOff' (the same, and it switched run
+ * again off), 'bad' (the save could not be read) or 'blocked' (neither can the store).
  */
 export function load(store, now, migrations = MIGRATIONS) {
   const start = (note) => ({ state: newState(now, now), note });
@@ -75,7 +79,11 @@ export function load(store, now, migrations = MIGRATIONS) {
   if (raw === null) return start('new');
 
   const state = read(raw, now, migrations);
-  if (state) return { state, note: null };
+  if (state) {
+    const { run, again } = JSON.parse(raw);
+    const cameHome = run && !state.run;
+    return { state, note: cameHome ? (again ? 'homeOff' : 'home') : null };
+  }
   const bad = start('bad');
   if (!keepAside(store, raw)) unsaveable.add(bad.state);
   return bad;

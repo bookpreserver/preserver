@@ -435,32 +435,122 @@
   margin-top: 12px;
 }
 
+/*
+ * Rig and backpack side by side, with the largest squares that also leave room for the amounts beside each of
+ * them. Where even the smallest squares don't leave it beside the backpack, its amounts go below it.
+ */
+.loadout {
+  container-type: inline-size;
+}
+
+.loadout > div {
+  --between: 12px;
+  --amounts: 140px; /* the least they need */
+  --beside: calc(100cqi - var(--between) - var(--amounts) - 1px);
+  --by-pack: calc(var(--beside) / var(--pack-w));
+  --sq: clamp(26px, round(down, min(
+    (100cqi - var(--between) - 2px) / (var(--rig-w) + var(--pack-w)),
+    var(--beside) / var(--rig-w),
+    max(var(--by-pack), (26px - var(--by-pack)) * 99) /* no limit if it is under 26 */
+  ), 1px), 34px);
+}
+
+.bags,
+.bag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 10px var(--between);
+  margin-top: 10px;
+}
+
+.loadout .picked {
+  height: 34px; /* two lines, whatever is named */
+  margin-top: 5px;
+  line-height: 17px;
+}
+
+/* No wider than its grid. */
+.bag-now {
+  width: min-content;
+}
+
+.bag-now .picked {
+  height: 45px;
+  font-size: 13px;
+  font-stretch: 70%;
+  line-height: 15px;
+}
+
+.bag-editor:first-of-type .picked {
+  height: 60px; /* magazines take the most words, in the narrowest place */
+}
+
+.amounts {
+  display: grid;
+  flex: 1 1 var(--amounts);
+  grid-template-columns: repeat(auto-fill, minmax(var(--amounts), 1fr));
+  gap: 4px 10px;
+}
+
 .amounts li {
   display: flex;
+  min-height: 46px;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+}
+
+/* Short, and in the way of something else. */
+.needs-room {
+  outline: 1px dashed var(--pink);
+  outline-offset: -1px;
+}
+
+.amount {
+  flex: 1;
+  font-size: 12.5px;
+  font-stretch: 72%;
+  line-height: 1.05;
+  text-align: center;
 }
 
 .amount-name {
-  flex: 1;
-  line-height: 1.2;
-}
-
-.amount-name .dim {
   display: block;
 }
 
 .amounts output {
-  width: 34px;
-  text-align: center;
+  display: block;
+  font-size: 15px;
+  font-stretch: 85%;
+  line-height: 15px;
+}
+
+/* On a line of its own, always one, so that no row grows while its amount changes. */
+.have {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  font-stretch: 62%;
+  white-space: nowrap;
+}
+
+.have.short {
+  color: var(--pink-text);
 }
 
 .step {
+  align-self: stretch;
   padding: 0;
   clip-path: none;
   font-size: 20px;
+}
+
+/* The rig stays in view beside a long list. */
+@container (min-width: 257px) {
+  .bag-editor:first-of-type .bag-now {
+    position: sticky;
+    top: calc(var(--header-height) + 8px);
+  }
 }
 
 .leave b {

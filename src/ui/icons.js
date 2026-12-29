@@ -31,6 +31,7 @@ const ICONS = {
   globe: '<circle cx="12" cy="10" r="6.4"/><path d="M5.6 10h12.8M12 3.6c-3.4 3.6-3.4 9.2 0 12.8M12 3.6c3.4 3.6 3.4 9.2 0 12.8M12 16.4V20M8 20.5h8M4.6 6.4a8.6 8.6 0 0 0 13 11.4"/>',
   gramo: '<path d="M10 12.4l8.4-8.8q3.8 3.6 2.2 8.8z"/><path d="M3.6 14.4h15.2M4.6 14.4v6h13.2v-6M10 12.4l-1 2"/>',
   ingot: '<path d="M3 17l3-8h12l3 8zM6 9l2-4h8l2 4"/>',
+  jerrycan: '<path d="M5 7l3-3h11v17H5z"/><path d="M10.5 7H16M8.5 11l7 7M15.5 11l-7 7M5 7l-1.6-1.6 2.6-2.6L8 4"/>',
   jar: '<rect x="6" y="8" width="12" height="12" rx="3"/><path d="M8 4h8v4H8zM9 13h6"/>',
   laptop: '<rect x="5" y="5" width="14" height="10" rx="1"/><path d="M2.6 18.6h18.8L19.6 15H4.4z"/>',
   mbox: '<rect x="4" y="10" width="16" height="10"/><path d="M4 10l3-4h10l3 4M12 13v4M10 15h4"/>',

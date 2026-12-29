@@ -1,0 +1,207 @@
+/* A container, backpack or rig as a grid. --sq is the size of a square, the same in every grid on a screen. */
+.grid {
+  --edge: #2b3234;
+  --rarity: #5b686b; /* until it is known */
+
+  position: relative;
+  width: calc(var(--w) * var(--sq));
+  height: calc(var(--h) * var(--sq));
+  flex: none;
+  background:
+    linear-gradient(90deg, var(--edge) 1px, transparent 1px) 0 0 / var(--sq) var(--sq),
+    linear-gradient(var(--edge) 1px, transparent 1px) 0 0 / var(--sq) var(--sq),
+    #0d1011;
+  outline: none;
+  box-shadow: 1px 1px 0 var(--edge); /* the last lines */
+}
+
+.grid:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.grid li {
+  position: absolute;
+  top: calc(var(--y) * var(--sq));
+  left: calc(var(--x) * var(--sq));
+  width: calc(var(--w) * var(--sq));
+  height: calc(var(--h) * var(--sq));
+  list-style: none;
+  transition: top 0.3s, left 0.3s;
+}
+
+/* Over everything on the way, but under the bars. */
+.grid .moving {
+  z-index: 1;
+}
+
+.fx {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid-item {
+  position: absolute;
+  display: grid;
+  overflow: hidden;
+  width: calc(100% - 3px);
+  height: calc(100% - 3px);
+  margin: 2px 0 0 2px;
+  padding: 0;
+  place-items: center;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--rarity) 42%, #0d1011), color-mix(in srgb, var(--rarity) 16%, #0d1011));
+  border: 1px solid color-mix(in srgb, var(--rarity) 75%, #0d1011);
+  color: #f3f6f5;
+  font: 750 11px/1 var(--font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.grid-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.grid-item.picked-item {
+  border-color: #fff;
+  box-shadow: inset 0 0 0 1px #fff;
+}
+
+/* --- Its picture --- */
+
+.art {
+  position: absolute;
+  display: grid;
+  width: calc(var(--art-w) * var(--sq) - 7px);
+  height: calc(var(--art-h) * var(--sq) - 7px);
+  place-items: center;
+}
+
+.art.turned {
+  rotate: -90deg;
+}
+
+.art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.art .icon {
+  fill: rgb(255 255 255 / 8%);
+  stroke-width: 1.5;
+}
+
+.art .icon * {
+  vector-effect: non-scaling-stroke; /* large things get no thicker lines */
+}
+
+.count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 2px 1px 3px;
+  background: #0a0d0e; /* solid, so that no line of the picture runs into the number */
+  font-variant-numeric: tabular-nums;
+}
+
+.count:empty {
+  display: none;
+}
+
+/* Every magazine by itself, filled from the bottom. */
+.mags {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  gap: 2px;
+}
+
+.mag {
+  display: flex;
+  max-width: 9px;
+  flex: 1;
+  align-items: end;
+  background: #0a0d0e;
+  border: 1px solid #8d9799;
+}
+
+.mag i {
+  width: 100%;
+  background: var(--cyan);
+}
+
+/* --- Not identified yet --- */
+
+.grid-item.unknown {
+  background: repeating-linear-gradient(135deg, #262e31 0 5px, #1f2628 5px 10px);
+  border-color: #5b686b;
+  color: #a9b4b6;
+  font-size: 14px;
+}
+
+.grid-item.active {
+  border-color: var(--cyan);
+  color: #fff;
+}
+
+.mark {
+  position: relative;
+}
+
+.scan {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(63 224 255 / 75%) 2px, rgb(63 224 255 / 20%) 2px);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.1s linear;
+}
+
+/* --- What became of it, and a container that is done with --- */
+
+.grid-item.kept {
+  background: none;
+  border: 1px dashed color-mix(in srgb, var(--rarity) 55%, #0d1011);
+  color: transparent;
+}
+
+.grid-item.kept .art,
+.grid-item.kept .count {
+  visibility: hidden;
+}
+
+.grid-item.left,
+.grid-item.part {
+  filter: saturate(0.6) brightness(0.55);
+  transition: filter 0.4s 0.5s;
+}
+
+.grid.dim .grid-items {
+  opacity: 0.5;
+  transition: opacity 0.4s 0.5s;
+}
+
+/* --- A good find --- */
+
+.rays {
+  position: absolute;
+  top: calc((var(--y) + var(--h) / 2) * var(--sq) - 80px);
+  left: calc((var(--x) + var(--w) / 2) * var(--sq) - 80px);
+  width: 160px;
+  height: 160px;
+  background: repeating-conic-gradient(var(--rarity) 0 7deg, transparent 7deg 24deg);
+  mask: radial-gradient(#000 10%, transparent 68%);
+}
+
+/* --- The line that names what was tapped. A second line goes over what is below. --- */
+
+.picked {
+  height: 18px;
+  color: var(--dim);
+  font-size: 13.5px;
+  font-stretch: 78%;
+  line-height: 18px;
+}

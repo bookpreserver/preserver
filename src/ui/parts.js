@@ -73,26 +73,31 @@ export function confirmButton({ asks, question, className = '', onclick }) {
   return node;
 }
 
+/** A [width, height] as "2×2", and as "2 by 2" for screen readers. */
+const sizeText = (size) => [el('span', { 'aria-hidden': 'true' }, size.join('×')), el('span', { class: 'hidden-text' }, size.join(' by '))];
+
 /**
  * A row in a list: a line that opens to show more. `more()` makes what is inside when it is first
- * opened, and `side` stays visible beside the line. `tinted` is the text in the rarity's colour: 'title'
+ * opened, and `side` stays visible beside the line. `size` is the [width, height] it takes, and `inside` what
+ * it gives, if it is a bag. `tinted` is the text in the rarity's colour: 'title'
  * or 'sub', whichever names the rarity. `update` takes the changing texts, whether it is open, and what
  * to pass on to the inside.
  */
-export function entry({ art, title, rarity, tinted, ontoggle, more, side }) {
+export function entry({ art, title, rarity, tinted, size, inside, ontoggle, more, side }) {
   const tint = (part) => (part === tinted ? `rarity-${rarity}` : '');
   const sub = el('span', { class: `entry-sub ${tint('sub')}` });
+  const squares = el('span', { class: 'entry-size' }, sizeText(size), inside && [', ', ...sizeText(inside), ' inside']);
   const amount = el('span', { class: 'entry-amount' });
   const value = el('span', { class: 'entry-value' });
   const line = el('button', { type: 'button', class: 'entry-line', 'aria-expanded': 'false', onclick: ontoggle },
     el('span', { class: 'entry-art' }, art),
-    el('span', { class: 'entry-name' }, el('b', { class: tint('title') }, title), ' ', sub),
+    el('span', { class: 'entry-name' }, el('b', { class: tint('title') }, title), ' ', sub, ' ', squares),
     ' ',
     el('span', { class: 'entry-numbers' }, amount, ' ', value));
   const body = el('div', { class: 'entry-more', hidden: true });
   const node = el('li', { class: `entry edge-${rarity}` }, el('div', { class: 'entry-top' }, line, side), body);
 
-  let inside = null;
+  let content = null;
   node.update = (texts, open, ...details) => {
     setText(sub, texts.sub);
     setText(amount, texts.amount ?? '');
@@ -100,11 +105,11 @@ export function entry({ art, title, rarity, tinted, ontoggle, more, side }) {
     setAttr(line, 'aria-expanded', String(open));
     node.classList.toggle('open', open);
     if (!show(body, open)) return;
-    if (!inside) {
-      inside = more();
-      body.append(inside);
+    if (!content) {
+      content = more();
+      body.append(content);
     }
-    inside.update(...details);
+    content.update(...details);
   };
   return node;
 }

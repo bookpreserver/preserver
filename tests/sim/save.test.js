@@ -266,9 +266,9 @@ test('a run whose bags or container do not pack any more comes home with everyth
       Object.assign(old.run.found, { cash: 30, coins: 2 });
       change(old.run);
       const { state, note } = load(memory({ [KEY]: JSON.stringify(old) }), LATER);
-      assert.equal(note, null, name);
+      assert.equal(note, 'homeOff', name);
       assert.deepEqual([state.run, state.cash, state.coins, state.at], [null, 70, old.coins + 2, LATER], name);
-      assert.deepEqual([state.again, state.againOff], [false, 'The game was updated, so your runner came home.'], name);
+      assert.deepEqual([state.again, state.againOff], [false, null], name);
       const extracted = structuredClone(old);
       finishRun(extracted, 'out');
       for (const key of ['items', 'equipment', 'cells', 'equipped']) assert.deepEqual(state[key], extracted[key], `${name}: ${key}`);
@@ -332,7 +332,7 @@ test('version 1 saves in every run phase come home with everything found', () =>
   assert.deepEqual([...new Set(runs.map(({ save: { run } }) => run.phase))].sort(), ['eat', 'fight', 'open', 'refill', 'treat', 'walk']);
   for (const { name, save: old, home } of runs) {
     const { state, note } = loadOld(old);
-    assert.equal(note, null, name);
+    assert.equal(note, old.again ? 'homeOff' : 'home', name);
     const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, ...rest } = state;
     assert.deepEqual([run, version, at], [null, 2, LATER], name);
     assert.deepEqual([items, cells], [home.items, home.cells], name);
@@ -341,7 +341,7 @@ test('version 1 saves in every run phase come home with everything found', () =>
     assert.deepEqual([cash, coins], [old.cash + old.run.found.cash, old.coins + old.run.found.coins], name);
     assert.deepEqual(Object.values(equipped).flatMap((inst) => inst?.loaded ?? []), home.worn, name);
     assert.deepEqual(Object.values(equipped).map((inst) => inst?.uid), Object.values(old.equipped).map((inst) => inst?.uid), name);
-    assert.deepEqual([again, againOff], old.again ? [false, 'The game was updated, so your runner came home.'] : [false, old.againOff], name);
+    assert.deepEqual([again, againOff], [false, old.againOff], name);
 
     // Bleeding stops, as on any way home, but nothing has healed yet.
     for (const [part, { hp }] of Object.entries(old.body.parts)) assert.equal(body.parts[part].hp, hp, name);

@@ -112,7 +112,7 @@ function add(id, name, type, rarity, value, icon, text, extra = {}) {
   ['scope','Marksman optic','tech',2,135,'scope2','A smart scope that tags heartbeats through walls.'],
   ['wcore','Warden reactor','tech',3,480,'core','The glowing heart of a Warden mech. It could power a whole block for a winter.'],
   ['ckey','Censor\'s master key','tech',4,1500,'chip','A key that opens every sealed archive in the city. The Directorate will want it back.'],
-  ['fuel','Fuel can','mat',0,2,'bottle','Five litres of diesel, siphoned from an abandoned patrol car.'],
+  ['fuel','Fuel can','mat',0,2,'jerrycan','Five litres of diesel, siphoned from an abandoned patrol car.'],
   ['wire','Copper wire','mat',0,1,'spring','Stripped from dead walls. Someone always needs it.'],
   ['gpu','Graphics card','tech',2,180,'chip','A pre-ban graphics card. Nobody is allowed to make them like this any more.']
 ].forEach(([id, name, type, rarity, value, icon, text]) => {

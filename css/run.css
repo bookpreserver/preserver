@@ -1,16 +1,39 @@
-/* The run screen. */
+/* The run screen. runView.js sets --box-w, --box-h, --pack-w, --pack-h and --rig-w, in squares. */
 .run {
+  /* The room for container and backpack side by side, and the largest squares with which both fit in it. */
+  --room: calc(100vw - max(var(--side), env(safe-area-inset-left)) - max(var(--side), env(safe-area-inset-right)));
+  --between: 12px;
+  --find-height: 47px;
+  --row-gap: 6px;
+  --sq: clamp(26px, round(down, (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)), 1px), 34px);
+
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   padding: 8px 0 calc(var(--dock-height) + 14px);
-  gap: 7px;
+  gap: var(--row-gap) var(--between);
 }
 
-/* On one column the finds go above health. */
+.run > *,
+.run-side > * {
+  grid-column: 1 / -1;
+}
+
+/* On one column the grids go above health, which is beside the rig. */
 .run-side { display: contents; }
-.loot { order: 1; }
-.gun { order: 2; }
-.vitals { order: 3; }
-.haul { order: 4; }
+.gun { order: 1; }
+.grids { order: 2; }
+.loot { order: 3; }
+.picked { order: 4; }
+
+.run .rig {
+  grid-column: 1;
+  order: 5;
+}
+
+.run .vitals {
+  grid-column: 2;
+  order: 6;
+}
 
 .run h2:focus {
   outline: none;
@@ -55,7 +78,7 @@
 /* --- The map --- */
 
 .map-frame {
-  height: clamp(230px, 100dvh - var(--header-height) - var(--bottom-bar) - 450px, 420px);
+  height: clamp(230px, 100dvh - var(--header-height) - var(--bottom-bar) - 460px, 420px);
   margin: 0 calc(-1 * var(--side));
   background: #0a0d0e;
   border-block: 1px solid var(--line);
@@ -71,25 +94,25 @@
 
 .now-box {
   display: grid;
-  min-height: 48px; /* room for the reason to leave */
+  min-height: 53px; /* room for the longest fight and the reason to leave, since the grids are below it */
   align-content: center;
-  padding: 5px 12px;
+  padding: 2px 12px;
   background: #0b2026;
   border-left: 3px solid var(--cyan);
 }
 
 .now {
-  font-size: 16.5px;
-  font-stretch: 88%;
+  font-size: 15.5px;
+  font-stretch: 86%;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
 }
 
 .why-leaving {
   color: var(--lime);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.15;
 }
 
 .leaving .now-box {
@@ -97,200 +120,169 @@
   border-color: var(--lime);
 }
 
-/* --- The lootbox --- */
+/* --- Container, backpack and rig --- */
 
-.loot {
+/* Side by side, or below each other where even the smallest squares don't fit. */
+.grids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px var(--between);
+}
+
+.box {
+  width: calc(var(--box-w) * var(--sq) + 1px);
+}
+
+.pack {
+  width: calc(var(--pack-w) * var(--sq) + 1px);
+}
+
+.rig {
+  width: calc(var(--rig-w) * var(--sq) + 1px);
+  align-self: start;
+}
+
+.grid-head {
+  display: flex;
+  height: 19px;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--dim);
+  font-size: 13px;
+  font-stretch: 80%;
+  white-space: nowrap;
+}
+
+.grid-head b {
+  color: var(--text);
+}
+
+.grid-head b.full {
+  color: var(--lime);
+}
+
+.grid-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.worth {
+  margin-left: auto;
+}
+
+/* As large as the largest container, so that nothing moves when another one is opened. */
+.box-room {
+  position: relative;
+  height: calc(var(--box-h) * var(--sq) + 1px);
+}
+
+/* On the grid, whatever its size. */
+.box-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--w) * var(--sq));
+  height: calc(var(--h) * var(--sq));
+  pointer-events: none;
+}
+
+.box-text {
+  position: absolute;
+  inset: 0;
   display: grid;
-  min-height: 94px;
+  padding: 0 8px;
+  color: var(--dim);
+  font-size: 13.5px;
+  place-items: center;
+  text-align: center;
+}
+
+.lid {
+  position: absolute;
+  right: 18%;
+  bottom: calc(50% - 16px);
+  left: 18%;
+  height: 4px;
+}
+
+.lid i {
+  background: var(--cyan);
+}
+
+.held {
+  margin-top: 6px;
+}
+
+.held .grid-head {
+  color: var(--pink-text);
+}
+
+/* --- The latest find --- */
+
+/* Room for the longest find and what was swapped for it, so that it never covers what is below. */
+.loot {
+  position: relative;
+  z-index: 1;
+  height: var(--find-height);
+  font-size: 13.5px;
+  font-stretch: 78%;
+  line-height: 15px;
 }
 
 .loot-none {
-  display: grid;
-  align-content: center;
-  padding: 8px 14px;
-  border: 1px dashed var(--line);
   color: var(--dim);
 }
 
 .loot-card {
-  --tint: color-mix(in srgb, var(--rarity) 15%, #0b0d0e);
-
-  position: relative;
-  display: grid;
-  overflow: hidden;
-  grid-template-columns: 58px 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 12px 7px 10px;
-  background: linear-gradient(90deg, var(--tint), #0b0d0e 75%);
-  border: 1px solid var(--rarity);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
-  animation: loot-in 0.45s;
-}
-
-.loot-card.nothing {
-  border-color: var(--line);
+  padding: 1px 0 1px 9px;
+  background: var(--bg);
+  border-left: 3px solid var(--rarity);
 }
 
 .loot-card.good {
-  --tint: color-mix(in srgb, var(--rarity) 34%, #0b0d0e);
-
-  animation: loot-in 0.45s, loot-glow 1.3s 0.45s ease-out;
-}
-
-.loot-box {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.loot-art {
-  position: relative;
-  width: 52px;
-  overflow: visible;
-  fill: #14181a;
-  stroke: #cdd5d4;
-  stroke-width: 2.4;
-  animation: loot-shake 0.45s ease-in;
-}
-
-.loot-lid {
-  transform: translateY(-3px) rotate(-38deg);
-  transform-origin: 8px 24px;
-  animation: loot-lid 0.18s 0.45s ease-out backwards;
-}
-
-.loot-rays {
-  position: absolute;
-  width: 130px;
-  height: 130px;
-  background: repeating-conic-gradient(var(--rarity) 0 7deg, transparent 7deg 24deg);
-  mask: radial-gradient(#000, transparent 66%);
-  opacity: 0.22;
-  animation: loot-rays 0.9s 0.45s ease-out backwards;
-}
-
-.good .loot-rays {
-  width: 210px;
-  height: 210px;
-  opacity: 0.45;
-}
-
-.nothing .loot-rays {
-  display: none;
-}
-
-.loot-text {
-  position: relative;
-  line-height: 1.25;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rarity) 26%, var(--bg)), var(--bg) 85%);
 }
 
 .loot-from {
-  display: flex;
-  gap: 9px;
   color: var(--dim);
-  font-size: 12.5px;
-}
-
-.loot-from em {
-  animation: loot-hero 0.25s 0.55s ease-out backwards;
-  font-stretch: 115%;
-  font-style: normal;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.hero {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 1px 0 2px;
-  font-size: 17px;
-  animation: loot-hero 0.3s 0.5s ease-out backwards;
 }
 
 .hero b {
-  font-weight: 800;
+  font-size: 15.5px;
+  line-height: 0; /* the lines stay as high as they are */
+  font-weight: 750;
 }
 
-.hero .icon {
-  width: 26px;
-  height: 26px;
-}
-
-.good .hero {
-  font-size: 20px;
-  animation-duration: 0.5s;
-  animation-name: loot-hero-good;
-}
-
-.others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  font-size: 13px;
-  font-stretch: 82%;
-  font-weight: 600;
-  animation: loot-hero 0.25s 0.7s ease-out backwards;
-}
-
-.others .dim {
-  font-size: 12.5px;
+.good .hero b {
+  font-size: 17px;
+  font-stretch: 86%;
+  font-weight: 850;
 }
 
 .swap {
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  animation: loot-hero 0.25s 0.85s ease-out backwards;
+  color: var(--dim);
+  font-size: 13px;
+  font-stretch: 62%;
 }
 
-/* The colour gives the find away, so it waits for the box to open. */
-@keyframes loot-in {
-  0%,
-  90% {
-    background: #0b0d0e;
-    border-color: var(--line);
-  }
-}
-
-@keyframes loot-glow {
-  20% {
-    box-shadow: inset 0 0 60px 12px var(--rarity);
-  }
-}
-
-@keyframes loot-shake {
-  20% { transform: rotate(-4deg); }
-  40% { transform: rotate(5deg); }
-  60% { transform: rotate(-7deg) scale(1.05); }
-  80% { transform: rotate(7deg) scale(1.1); }
-}
-
-@keyframes loot-lid {
-  from { transform: none; }
-}
-
-@keyframes loot-rays {
-  from { opacity: 0; transform: scale(0.2) rotate(-50deg); }
-  35% { opacity: 1; }
-}
-
-@keyframes loot-hero {
-  from { opacity: 0; transform: translateY(9px) scale(0.9); }
-}
-
-@keyframes loot-hero-good {
-  from { opacity: 0; transform: scale(0.4); }
-  60% { opacity: 1; transform: scale(1.12); }
-}
-
-/* --- Health, gun and haul --- */
+/* --- Health and gun --- */
 
 .vitals {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px 14px;
+  align-content: start;
+  align-self: start;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 12px;
+}
+
+/* The head by itself, the pairs side by side, and food and water last. */
+.vitals li:first-child {
+  grid-column: 1 / -1;
+}
+
+.vitals .supply {
+  order: 1;
 }
 
 .vitals .readout {
@@ -325,10 +317,16 @@
   grid-template-columns: 58px 1fr auto;
   align-items: center;
   gap: 1px 10px;
-  min-height: 52px;
+  height: 52px; /* always, since the grids are below it */
   padding: 4px 10px 5px;
   background: var(--panel);
   line-height: 1.2;
+  white-space: nowrap;
+}
+
+.gun > b:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gun-pic {
@@ -350,7 +348,6 @@
 
 .spare {
   display: flex;
-  flex-wrap: wrap;
   gap: 0 14px;
   color: var(--dim);
   font-size: 13px;
@@ -359,99 +356,6 @@
 
 .gun.low .loaded {
   color: var(--pink-text);
-}
-
-.haul {
-  display: grid;
-  gap: 7px;
-}
-
-.haul-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--dim);
-}
-
-.haul-head b {
-  color: var(--text);
-}
-
-.haul-head b.full {
-  color: var(--lime);
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: 5px;
-}
-
-.tile {
-  position: relative;
-  display: grid;
-  height: 37px;
-  background: color-mix(in srgb, var(--rarity) 13%, var(--panel));
-  border-bottom: 3px solid var(--rarity);
-  place-items: center;
-}
-
-.tile:not(.vacant) {
-  animation: tile-in 0.35s ease-out;
-}
-
-.tile.vacant {
-  background: none;
-  border: 1px dashed #333b3d;
-}
-
-.tile.taken {
-  visibility: hidden;
-}
-
-.tile .gun-art {
-  width: 40px;
-}
-
-.tile-n {
-  position: absolute;
-  right: 3px;
-  bottom: 0;
-  font-size: 12px;
-  font-weight: 750;
-  text-shadow: 0 0 3px #000, 0 0 3px #000;
-}
-
-.tile-name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-@keyframes tile-in {
-  from { filter: brightness(2.6); transform: scale(0.5); }
-  60% { transform: scale(1.12); }
-}
-
-.meds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
-.meds li {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.meds .icon {
-  width: 19px;
-  height: 19px;
-  color: var(--cyan);
 }
 
 /* A bar of its own above the tabs, so that nothing on the run screen can move it away from a tap. */
@@ -486,13 +390,96 @@
 /* --- Wider screens --- */
 
 @media (max-width: 479px) {
+  .gun > b:first-of-type {
+    font-stretch: 80%;
+  }
+
   .run-head h2 {
     font-size: 16px;
     font-stretch: 88%;
   }
 }
 
+/* --- A phone: what is tapped in the container or backpack is named over the find, which is always in view --- */
+
+@media (max-width: 559px) {
+  .run .picked {
+    position: relative;
+    z-index: 2;
+  }
+
+  .run .picked.none {
+    visibility: hidden;
+  }
+
+  .run .picked.over .picked-text {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--row-gap));
+    left: 0;
+    height: var(--find-height);
+    padding: 1px 0 1px 9px;
+    background: var(--bg);
+    border-left: 3px solid #fff;
+    line-height: 15px;
+  }
+}
+
+/* --- A short phone: the grids and the find first, all above run again, and the gun below them --- */
+
+@media (max-width: 559px) and (max-height: 799px) {
+  .run {
+    --map: clamp(135px, 100dvh - var(--header-height) - var(--bottom-bar) - 383px, 230px);
+    /* What is left for the taller of the two after everything around them. */
+    --tall: calc(100dvh - var(--header-height) - var(--bottom-bar) - var(--map) - 208px);
+    --sq: clamp(26px, round(down, min(
+      (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)),
+      var(--tall) / max(var(--box-h), var(--pack-h))
+    ), 1px), 34px);
+    --row-gap: 4px;
+
+    padding-top: 4px;
+  }
+
+  .map-frame {
+    height: var(--map);
+  }
+
+  .now-box {
+    min-height: 45px;
+    padding-block: 0;
+  }
+
+  .now {
+    font-size: 14px;
+    font-stretch: 80%;
+  }
+
+  .why-leaving {
+    font-size: 12.5px;
+    line-height: 1.1;
+  }
+
+  .run .gun {
+    order: 4;
+  }
+}
+
 @media (max-width: 359px) {
+  .gun > b:first-of-type,
+  .loaded,
+  .spare {
+    font-stretch: 62%;
+  }
+
+  .run {
+    --find-height: 62px;
+  }
+
+  .vitals {
+    grid-template-columns: 1fr;
+  }
+
   .run-head {
     gap: 7px;
   }
@@ -509,22 +496,6 @@
 }
 
 @media (min-width: 1000px), (min-width: 720px) and (min-height: 481px) {
-  .vitals {
-    grid-template-columns: repeat(20, 1fr);
-    gap: 7px 16px;
-  }
-
-  .vitals li {
-    order: 1;
-    grid-column: span 5;
-  }
-
-  .vitals .supply,
-  .vitals li:nth-child(-n + 3) {
-    order: 0;
-    grid-column: span 4;
-  }
-
   .map-frame {
     height: min(56vw, 100dvh - var(--header-height) - var(--bottom-bar) - 372px);
     min-height: 300px;
@@ -535,7 +506,9 @@
 
 @media (min-width: 1000px) {
   .run {
-    grid-template-columns: minmax(0, 1fr) clamp(270px, 27vw, 330px);
+    --room: clamp(330px, 32vw, 410px);
+
+    grid-template-columns: minmax(0, 1fr) var(--room);
     grid-template-rows: auto auto auto auto 1fr;
     align-items: start;
     gap: 10px 20px;
@@ -551,10 +524,10 @@
     border-top: 0;
   }
 
-  .run-head,
-  .map-frame,
-  .now-box,
-  .vitals {
+  .run > .run-head,
+  .run > .map-frame,
+  .run > .now-box,
+  .run > .vitals {
     grid-column: 1;
   }
 
@@ -562,7 +535,23 @@
     display: grid;
     grid-column: 2;
     grid-row: 1 / -1;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .vitals {
+    grid-template-columns: repeat(20, 1fr);
+    gap: 7px 16px;
+  }
+
+  .vitals .readout {
+    order: 1;
+    grid-column: span 5;
+  }
+
+  .vitals .supply,
+  .vitals .readout:nth-child(-n + 3) {
+    order: 0;
+    grid-column: span 4;
   }
 
   .run-head h2 {
@@ -572,75 +561,57 @@
   .map-frame {
     height: clamp(300px, 100dvh - var(--header-height) - 250px, 600px);
   }
-
-  .loot {
-    min-height: 126px;
-  }
-
-  .tiles {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .tile {
-    display: flex;
-    height: 36px;
-    align-items: center;
-    gap: 7px;
-    padding: 0 26px 0 7px;
-    border-bottom: 0;
-    border-left: 3px solid var(--rarity);
-  }
-
-  .tile.vacant {
-    height: 36px;
-  }
-
-  .tile-n {
-    right: 7px;
-    bottom: 9px;
-  }
-
-  .tile-name {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    font-size: 13px;
-    font-stretch: 85%;
-    font-weight: 600;
-    line-height: 1.1;
-  }
-
-  .tile .icon,
-  .tile .gun-art {
-    width: 20px;
-  }
 }
 
 /* --- A phone held sideways: the map on the left, everything else beside it --- */
 
 @media (min-width: 560px) and (max-width: 999px) and (max-height: 480px) {
   .run {
-    grid-template-columns: minmax(0, 1fr) min(340px, 52%);
+    --room: min(340px, 52vw - 1.04 * var(--side));
+    --rig: calc(var(--rig-w) * var(--sq) + 1px);
+
+    grid-template-columns: minmax(0, 1fr) var(--rig) calc(var(--room) - var(--rig) - var(--between));
     align-items: start;
-    column-gap: 12px;
   }
 
   .run > *,
   .run-side > * {
+    grid-column: 2 / -1;
+  }
+
+  .run .rig {
     grid-column: 2;
   }
 
-  /* Stays in view while the rest scrolls. */
-  .run > .map-frame {
+  .run .vitals {
+    grid-column: 3;
+  }
+
+  /* The map with the gun under it stays in view while the rest scrolls. */
+  .run > .map-frame,
+  .run .gun {
+    --map: calc(100dvh - var(--header-height) - var(--bottom-bar) - 16px - 58px);
+
     position: sticky;
     top: calc(var(--header-height) + 8px);
-    height: calc(100dvh - var(--header-height) - var(--bottom-bar) - 16px);
-    margin: 0;
     grid-column: 1;
     grid-row: 1 / span 20;
+  }
+
+  .run > .map-frame {
+    height: var(--map);
+    margin: 0;
     border: 1px solid var(--line);
+  }
+
+  .run .gun {
+    top: calc(var(--header-height) + 8px + var(--map) + 6px);
+    margin-top: calc(var(--map) + 6px);
+    grid-template-columns: 44px 1fr auto;
+  }
+
+  .run .gun-pic .gun-art {
+    width: 44px;
   }
 
   .run-head {
@@ -657,13 +628,40 @@
     font-stretch: 85%;
   }
 
-  .gun { order: 0; }
-
   /* Under the panels only, so that the map keeps its height. */
   .run-again {
     right: max(var(--side), env(safe-area-inset-right));
     left: auto;
     width: min(340px, 52% - 1.04 * var(--side));
     padding: 4px 0;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 640px) and (max-height: 480px) {
+  /* Too narrow for its picture. */
+  .run .gun {
+    grid-template-columns: 1fr auto;
+  }
+
+  .gun > b:first-of-type {
+    font-stretch: 80%;
+  }
+
+  .gun-pic {
+    display: none;
+  }
+
+  .run .gun .bar,
+  .run .gun .spare {
+    grid-column: 1 / -1;
+    font-stretch: 62%;
+  }
+
+  .run {
+    --find-height: 62px;
+  }
+
+  .vitals {
+    grid-template-columns: 1fr;
   }
 }

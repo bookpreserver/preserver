@@ -1,6 +1,7 @@
 // The Storage tab: everything at home, by type, and what can be done with it.
 
 import { ITEMS } from '../data/items.js';
+import { shapeOf } from '../data/shapes.js';
 import { effectOf } from '../sim/describe.js';
 import { definition, rarityName, sellPrice } from '../sim/equipment.js';
 import { confirmsSale, itemSellPrice, KEEP_TYPES, learnXp, sellItem, setKeep, use } from '../sim/home.js';
@@ -85,7 +86,7 @@ function itemRow(ctx, id, ontoggle) {
     return node;
   };
 
-  const row = entry({ art: icon(art), title: name, rarity, tinted: 'sub', ontoggle, more });
+  const row = entry({ art: icon(art), title: name, rarity, tinted: 'sub', size: shapeOf(id), ontoggle, more });
   const { update } = row;
   row.update = (_, open) => {
     update({ sub: rarityName(rarity), amount: `×${number(count())}`, value: money(itemSellPrice(id, count())) }, open);

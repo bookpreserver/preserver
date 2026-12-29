@@ -1,20 +1,21 @@
-// The parts of the run screen around the map: health, the gun in hand, and what is being carried.
+// The parts of the run screen around the map: health, the gun in hand, the container, the backpack and the rig.
 
-import { PARTS } from '../data/balance.js';
+import B, { PARTS } from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
-import { ITEMS } from '../data/items.js';
+import { CONTAINERS, DROPS } from '../data/maps.js';
+import { shapeOf } from '../data/shapes.js';
 import { label } from '../sim/equipment.js';
-import { freeSquares, isFull } from '../sim/grid.js';
+import { isFull } from '../sim/grid.js';
 import { packValue } from '../sim/pack.js';
-import { rigStacks } from '../sim/rig.js';
-import { gunInHand, spareAmmo, squares } from '../sim/watch.js';
+import { gunInHand, searchView, spareAmmo, squares } from '../sim/watch.js';
 import { meter, readout } from './bodyPanel.js';
-import { el, keyed, setAttr, setText, show } from './dom.js';
-import { money, number } from './format.js';
-import { icon } from './icons.js';
+import { el, setAttr, setText, show } from './dom.js';
+import { number, shortMoney } from './format.js';
+import { gridView, stacksIn } from './gridView.js';
 import { bar } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
 
+const [, HELD_HEIGHT] = shapeOf('m_light'); // squares, the tallest a magazine is
 const FLASH = 1; // HP lost at once that makes a part flash, so that slow bleeding does not
 
 /** HP and injuries of every part, with food and water. */
@@ -83,71 +84,94 @@ export function gunPanel() {
   return node;
 }
 
-// --- What is carried ---
+// --- Container, backpack and rig ---
 
-function tile({ id, inst, rarity, isTaken }) {
-  if (!id) return el('li', { class: `tile vacant ${isTaken ? 'taken' : ''}`, 'aria-hidden': 'true' });
-  const n = el('span', { class: 'tile-n' });
-  const name = inst ? label(inst) : ITEMS[id].name;
-  const node = el('li', { class: `tile edge-${rarity} ${inst ? 'worn-find' : ''}`, title: name },
-    inst ? equipmentArt(id) : icon(ITEMS[id].icon), el('span', { class: `tile-name rarity-${rarity}` }, name), ' ', n);
-  node.update = (count) => setText(n, count > 1 ? `×${count}` : '');
+const spaceText = (bag) => {
+  const { used, total } = squares(bag);
+  return `${used}/${total}`;
+};
+
+const head = (...children) => el('p', { class: 'grid-head' }, ...children);
+
+/** The [width, height] of the largest container there can be. There is always room for it. */
+export const LARGEST = [Math.max(DROPS.grid[0], ...Object.values(CONTAINERS).map(({ grid }) => grid[0])), B.search.maxHeight];
+
+/** What `box` shows when there are no stacks to show, or nothing. */
+function emptyText(view, isOpening) {
+  if (!view) return 'Nothing opened yet';
+  if (isOpening) return 'Opening';
+  return view.total ? '' : 'Empty';
+}
+
+/** The container being searched, or the last one. */
+export function boxPanel() {
+  const title = el('span', { class: 'grid-title' });
+  const count = el('b');
+  const grid = gridView({ label: 'Container' });
+  const said = el('p', { class: 'box-text' });
+  const lid = bar('lid');
+  const over = el('div', { class: 'box-over' }, said, lid);
+  const node = el('div', { class: 'box' }, head(title, ' ', count), el('div', { class: 'box-room' }, grid, over));
+  node.grid = grid;
+
+  node.update = (state) => {
+    const { phase, search, target } = state.run;
+    const view = searchView(state);
+    const isOpening = phase === 'open';
+    setText(title, view?.title ?? 'Container');
+    setText(count, view?.total ? `${view.known}/${view.total}` : '');
+    setText(said, emptyText(view, isOpening));
+    if (show(lid, isOpening)) lid.update(view.progress);
+    const stacks = (view?.stacks ?? []).map((stack, key) => ({ ...stack, key, progress: stack.active ? view.progress : 0 }));
+    const [w, h] = view ? [view.w, view.h] : LARGEST;
+    over.style.setProperty('--w', w);
+    over.style.setProperty('--h', h);
+    grid.update({
+      of: isOpening ? target : search,
+      w, h, stacks,
+      dim: !isOpening && phase !== 'identify',
+    });
+  };
   return node;
 }
 
-/**
- * Everything in the backpack, guns and gear first, then every free square. The squares that larger things
- * take besides their own tile come last, unseen, so that the list stays as long as it is.
- */
-function tilesOf(pack) {
-  const seen = {};
-  const tiles = pack.stacks.map(({ id, n, inst }) => {
-    if (inst) return { key: `gear ${inst.uid}`, id, inst, n, rarity: inst.rarity };
-    seen[id] = (seen[id] ?? 0) + 1;
-    return { key: `${id} ${seen[id]}`, id, n, rarity: ITEMS[id].rarity };
-  });
-  const free = freeSquares(pack);
-  const empty = Array.from({ length: pack.w * pack.h - tiles.length }, (_, i) => (
-    i < free ? { key: `empty ${i}` } : { key: `taken ${i}`, isTaken: true }));
-  return [...tiles.sort((a, b) => Boolean(b.inst) - Boolean(a.inst)), ...empty];
-}
-
-function spaceText(bag) {
-  const { used, total } = squares(bag);
-  return `${used}/${total}`;
-}
-
-/** What is in the backpack, and the rig with the meds that are left. */
-export function haulPanel() {
+export function packPanel() {
   const space = el('b');
   const worth = el('b');
-  const tiles = el('ul', { class: 'tiles' });
-  const rigSpace = el('b');
-  const meds = el('ul', { class: 'meds' });
-  const node = el('div', { class: 'haul' },
-    el('p', { class: 'haul-head' }, el('span', {}, 'Backpack ', space), el('span', {}, 'worth ', worth)),
-    tiles,
-    el('div', { class: 'haul-head' }, el('span', {}, 'Rig ', rigSpace), meds));
-
+  const grid = gridView({ label: 'Backpack' });
+  const node = el('div', { class: 'pack' },
+    head(el('span', { class: 'grid-title' }, 'Backpack'), ' ', space, el('span', { class: 'worth' }, el('span', { class: 'hidden-text' }, 'worth '), worth)),
+    grid);
+  node.grid = grid;
   node.update = ({ run }) => {
-    const { pack, rig } = run;
+    const { pack } = run;
     setText(space, spaceText(pack));
-    setText(worth, money(packValue(pack)));
     space.classList.toggle('full', isFull(pack));
-    keyed(tiles, tilesOf(run.pack), ({ key }) => key, tile, (row, { id, n }) => { if (id) row.update(n); });
+    setText(worth, shortMoney(packValue(pack)));
+    grid.update({ of: run, w: pack.w, h: pack.h, stacks: stacksIn(pack) });
+  };
+  return node;
+}
 
-    setText(rigSpace, spaceText(rig));
-    const counts = new Map();
-    for (const { id, n } of rigStacks(rig)) if (ITEMS[id].type === 'med') counts.set(id, (counts.get(id) ?? 0) + n);
-    const made = ([id]) => {
-      const count = el('b');
-      const row = el('li', { title: ITEMS[id].name }, icon(ITEMS[id].icon), el('span', { class: 'hidden-text' }, ITEMS[id].name), ' ', count);
-      row.update = (n) => setText(count, n);
-      return row;
-    };
-    const list = counts.size ? [...counts] : [['none']];
-    keyed(meds, list, ([id]) => id, (item) => (item[0] === 'none' ? el('li', { class: 'dim' }, 'No meds left') : made(item)),
-      (row, [, n]) => row.update?.(n));
+/** The rig. Magazines out of a gun that it has no room for are below it. */
+export function rigPanel() {
+  const space = el('b');
+  const grid = gridView({ label: 'Rig' });
+  const text = 'No room in the rig';
+  const heldGrid = gridView({ label: text });
+  const held = el('div', { class: 'held' }, head(text), heldGrid);
+  const node = el('div', { class: 'rig' }, head(el('span', { class: 'grid-title' }, 'Rig'), ' ', space), grid, held);
+  node.grid = grid;
+  node.heldGrid = heldGrid;
+  node.update = ({ run }) => {
+    const { rig } = run;
+    setText(space, spaceText(rig));
+    grid.update({ of: run, w: rig.w, h: rig.h, stacks: stacksIn(rig) });
+    show(held, rig.held.length);
+    // They have no place of their own, so they stand side by side.
+    const [wide, tall] = [Math.min(rig.w, rig.held.length), Math.ceil(rig.held.length / rig.w) * HELD_HEIGHT];
+    const stacks = stacksIn({ stacks: rig.held }).map((stack, i) => ({ ...stack, x: i % rig.w, y: Math.floor(i / rig.w) * HELD_HEIGHT }));
+    heldGrid.update({ of: run, w: wide, h: tall, stacks });
   };
   return node;
 }
