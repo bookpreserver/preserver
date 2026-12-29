@@ -10,7 +10,7 @@ import { rarityOf } from './pack.js';
 import { rigStacks } from './rig.js';
 import { runLevel } from './run.js';
 import { identifyingTime, openingTime, titleOf } from './search.js';
-import { pathLength } from './world.js';
+import { isAtExit } from './wayOut.js';
 import { levelOf } from './xp.js';
 
 const AREA_TEXT = {
@@ -80,8 +80,7 @@ function phaseTime(state) {
   if (run.phase === 'treat') return B.body.treatTime[run.doing.med] * run.stats.treat;
   if (run.phase === 'refill') return B.run.refill;
   if (run.phase === 'eat') return B.run.eat;
-  const isAtExit = run.phase === 'walk' && run.target === 'exit' && pathLength(run.pos, MAPS[run.map].exit) === 0;
-  return isAtExit ? B.run.exfil : null;
+  return run.phase === 'walk' && isAtExit(run) ? B.run.exfil : null;
 }
 
 /** How far along the runner is with what they are doing, from 0 to 1, or null if it has no set time. */

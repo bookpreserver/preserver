@@ -87,7 +87,57 @@ test('on the way out the runner goes round guards, says so, and fights nobody', 
   assert.equal(goingRoundText(group(0, 0, ['marksman', 'marksman'])), 'Going round the marksmen');
 });
 
-test('on the way out only containers that guards cannot come near are opened', () => {
+test('every way ends at its goal, from anywhere, and the runner gets out', () => {
+  for (const at of [exit, [exit[0], exit[1] - 1e-9], [exit[0] + 1e-7, exit[1]], [exit[0] - 1e-9, exit[1] + 1e-9]]) {
+    assert.deepEqual(findWay('blocks', at, exit, [], () => 1).points.at(-1), exit);
+    for (const t of [0, WAY.limit + 1]) {
+      const state = leaving({ pos: at });
+      state.run.t = t;
+      play(state);
+      assert.equal(state.last.out, true);
+    }
+  }
+  for (let i = 0; i < 400; i++) { // spots on a grid of 0.1, as containers have
+    const state = leaving({ pos: [((i * 37) % 1440) / 10, ((i * 113) % 940) / 10] });
+    state.run.t = i % 2 ? WAY.limit + 1 : 0;
+    play(state);
+    assert.equal(state.last.out, true);
+  }
+});
+
+test('a way that has to pass guards is left for a free one as soon as there is one', () => {
+  const ring = [[28, 20], [15, 7], [2, 20], [15, 33]].map(([x, y]) => group(x, y));
+  const state = leaving({ pos: [15, 20], groups: ring });
+  stepRun(state);
+  assert.equal(state.run.way.meets, 1);
+  ring[0].done = true;
+  for (let n = 0; n < 11; n++) stepRun(state);
+  assert.equal(state.run.way.meets, 0);
+});
+
+test('a runner hardly ever turns back on the way out because guards move', () => {
+  let ways = 0;
+  let many = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const state = Object.assign(prepare(SCENARIOS.mid), { rng: seed * 7919 });
+    go(state, 'blocks');
+    let turns = 0;
+    let [last, target, way] = [[0, 0], null, null];
+    play(state, ({ leaving: why, pos, target: goal }) => {
+      if (why && last && goal === target) {
+        const step = [pos[0] - last[0], pos[1] - last[1]];
+        if (way && step[0] * way[0] + step[1] * way[1] < -0.5 * Math.hypot(...step) * Math.hypot(...way)) turns += 1;
+        if (Math.hypot(...step) > 0) way = step;
+      } else way = null;
+      [last, target] = [pos, goal];
+    });
+    ways += 1;
+    many += turns > 2;
+  }
+  assert.ok(many <= ways * 0.01, `${many} of ${ways}`);
+});
+
+test('on the way out only containers that guards do not come near are opened', () => {
   const boxes = [{ x: 30, y: 28 }, { x: 45, y: 14 }];
   const free = play(leaving({ containers: boxes }));
   assert.deepEqual(ofType(free, 'opened').map(({ container }) => container), [1, 2]);
@@ -112,6 +162,7 @@ test('guards who come close on the way out make the runner drop the search and w
     stepRun(state);
     assert.equal(state.run.phase, 'walk', phase);
     assert.equal(state.run.target, 'exit');
+    assert.equal(state.run.now, 'Backing away from the scanner drone');
     if (phase === 'identify') assert.equal(state.run.search.next, null);
     let before = 0;
     for (let n = 0; n < 20; n++) {
@@ -153,7 +204,7 @@ test('no run takes long to get out, and hardly any meets guards on the way', () 
       });
     }
   }
-  assert.ok(fights <= runs * 0.1, `${fights} fights in ${runs} runs`);
+  assert.ok(fights <= runs * 0.03, `${fights} fights in ${runs} runs`);
 });
 
 test('the way out is the same after closing and reopening the game at any moment', () => {

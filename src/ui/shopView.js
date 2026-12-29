@@ -59,7 +59,7 @@ function equipmentMore(ctx, stock) {
   const details = equipmentDetails(inst);
   const extra = rarity > 0 && el('p', { class: 'dim' }, `${rarityName(rarity)} also comes with one small stat bonus.`);
   const node = el('div', {}, details, extra);
-  node.update = () => details.update(inst, ctx.state.equipped[definition(id).slot]);
+  node.update = () => details.update(inst, ctx.state.equipped[definition(id).slot], ctx.state.equipped);
   return node;
 }
 

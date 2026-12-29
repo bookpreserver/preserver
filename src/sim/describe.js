@@ -5,7 +5,7 @@ import { GEAR_PERKS } from '../data/gear.js';
 import { GUNS, GUN_PERKS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/maps.js';
-import { gearStats, gunStats } from './equipment.js';
+import { cancelsSlowdown, gearStats, gunStats, runnerStats } from './equipment.js';
 import { learnXp } from './home.js';
 import { lower } from './nowText.js';
 import { reloadSize } from './rig.js';
@@ -37,7 +37,8 @@ function holdsText(ammo, size, use) {
 
 function gunLines(inst) {
   const stats = gunStats(inst);
-  const { dmg, rate, acc, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
+  const { dmg, rate, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
+  const acc = Math.min(stats.acc, B.fight.acc.max); // no more counts in a fight
   const size = reloadSize(inst);
   return [
     line('dmg', 'Damage', damageText(stats), dmg * pellets * burst),
@@ -64,8 +65,10 @@ function searchLine(search) {
   return line(`search ${places}`, places[0].toUpperCase() + places.slice(1), `Searches ${percent(1 - time)} faster`, 1 - time);
 }
 
+const placesOf = (block) => PLACES.filter(([part]) => block[part]).map(([, name]) => name);
+
 function blockLine(block) {
-  const places = PLACES.filter(([part]) => block[part]).map(([, name]) => name);
+  const places = placesOf(block);
   const worth = PARTS.reduce((sum, part) => sum + (block[part] ?? 0) * B.body.hitShare[part], 0);
   return line('block', `Protects ${listOf(places)}`, `Stops ${percent(Math.max(...Object.values(block)))}`, worth);
 }
@@ -92,14 +95,69 @@ function gearLines(inst) {
     .map((key) => GEAR_LINES[key](stats[key]));
 }
 
-export const statLines = (inst) => (GUNS[inst.id] ? gunLines(inst) : gearLines(inst));
+const isCancelled = ({ key, value }, equipped) => key === 'walk' && value < 0 && cancelsSlowdown(equipped);
+
+/** All stat lines of a piece. `equipped` is what is worn, since boots can cancel what other pieces do. */
+export function statLines(inst, equipped = {}) {
+  if (GUNS[inst.id]) return gunLines(inst);
+  return gearLines(inst).map((stat) => (
+    isCancelled(stat, equipped) ? { ...stat, text: `${stat.text}, but your boots cancel it`, value: 0 } : stat));
+}
+
+// --- At a glance ---
+
+const GLANCE = ['dmg', 'rate', 'acc']; // of a gun
+
+/** Short [label, text] rows for the main stat lines, by key. Others are short already. */
+const SHORT = {
+  dmg: ({ dmg, pellets, burst }) => [['Damage', pellets * burst > 1 ? `${round(dmg)} × ${pellets * burst}` : `${round(dmg)}`]],
+  rate: ({ rate }) => [['Fire rate', `${round(1 / rate)}/s`]],
+  block: ({ block }, { text }) => {
+    const places = placesOf(block);
+    const covers = block.head || places.length < PLACES.length - 1 ? places.join(', ') : 'all but head';
+    return [['Damage stopped', text.replace('Stops ', '')], ['Covers', covers]];
+  },
+  rigGrid: ({ rigGrid }) => [['Space', rigGrid.join('×')]],
+  packGrid: ({ packGrid }) => [['Space', packGrid.join('×')]],
+};
+
+/** A tool's rows: how much faster it searches, and what. */
+function searchRows(search) {
+  const [time] = Object.values(search);
+  const places = Object.keys(search).map((type) => `${lower(CONTAINERS[type].name)}s`);
+  return [['Searching', `${percent(1 - time)} faster`], ['In', places.join(', ')]];
+}
+
+/**
+ * The main stats of a piece: short `rows` of [label, text], and all of it in full words, as `said`. Leaves out a
+ * slowdown that something in `equipped` cancels.
+ */
+export function glance(inst, equipped = {}) {
+  const gun = GUNS[inst.id];
+  const stats = gun ? gunStats(inst) : gearStats(inst);
+  const lines = statLines(inst).filter((stat) => (gun ? GLANCE.includes(stat.key) : !isCancelled(stat, equipped)))
+    .sort((a, b) => (b.key in SHORT) - (a.key in SHORT)); // what the piece is for goes first
+  const rows = stats.search ? searchRows(stats.search)
+    : lines.flatMap((stat) => SHORT[stat.key]?.(stats, stat) ?? [[stat.label, stat.text]]);
+  const words = lines.map(({ key, label, text }) => `${label}: ${text.replace(/ ?× ?/g, key === 'dmg' ? ' times ' : ' by ')}.`);
+  return { rows, said: words.join(' ') };
+}
+
+/** How all worn gear together changes walking. Injuries come on top of it. */
+export function outfitText(equipped) {
+  const { walk } = runnerStats(equipped);
+  if (Math.round(walk * 100) === 100) return 'Your gear does not slow you down.';
+  return `With this gear you walk ${change(walk, 'faster', 'slower')}.`;
+}
+
+// --- Comparing ---
 
 const NORMAL = 'Normal'; // what a piece without the stat gives
 
 /** The stat lines of `inst`, each with what `worn` has (`was`) and whether that makes it 'better', 'worse' or null. */
-export function compare(inst, worn) {
-  const after = statLines(inst);
-  const before = statLines(worn);
+export function compare(inst, worn, equipped = {}) {
+  const after = statLines(inst, equipped);
+  const before = statLines(worn, equipped);
   const lost = before.filter(({ key }) => !after.some((other) => other.key === key))
     .map(({ key, label }) => line(key, label, NORMAL, 0));
   return [...after, ...lost].map((stat) => {

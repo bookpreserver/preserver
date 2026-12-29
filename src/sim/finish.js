@@ -156,6 +156,7 @@ function rewardExtraction(state) {
  * Ends the run and returns its summary, also kept in state.last. `items`, `equipment`, `cash` and
  * `coins` are what the runner gained and still had, which is lost if `out` is false. `value` covers the first two.
  * `streakCoins` were paid on top of `coins`. `level` is the one reached, or null if it did not rise.
+ * `usedBefore`, if there, counts what was used at home before the run.
  * `tooDangerous` is whether they left because every open area left was. `lost` is what was worn on death.
  */
 export function finishRun(state, how) {
@@ -188,6 +189,7 @@ export function finishRun(state, how) {
     map: run.map, out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
     kills: run.tally.kills, seconds: run.t, leaving: run.leaving, tooDangerous: isTooDangerous(run), death,
     level: level > levelOf(run.startXp).level ? level : null, streak: state.streak, lost,
+    ...(run.usedBefore && { usedBefore: run.usedBefore }),
   };
   return state.last;
 }

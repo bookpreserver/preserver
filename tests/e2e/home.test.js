@@ -1,13 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import B, { PARTS } from '../../src/data/balance.js';
 import { ITEMS } from '../../src/data/items.js';
+import { regenOf } from '../../src/sim/body.js';
+import { glance, outfitText } from '../../src/sim/describe.js';
 import { gridInside, makeGear, makeGun } from '../../src/sim/equipment.js';
 import { placedShape } from '../../src/sim/grid.js';
 import { checkGo } from '../../src/sim/home.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
-import { atBothSizes, button, eventually, KEY, open, saved, seen, SIZES, snapshot, tab } from './helpers.js';
+import { running } from './games.js';
+import { atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab } from './helpers.js';
 
 const ELSEWHERE = 'Preserver is open in another tab. Tap to play here.';
 const NOT_SAVING = "This browser isn't saving your progress.";
@@ -730,6 +734,263 @@ atBothSizes('a browser that blocks storage plays on, and says so once', () => ({
   assert.equal(await cash(page), '$45');
   await page.waitForTimeout(5500);
   assert.equal(await page.getByText(NOT_SAVING).count(), 0);
+});
+
+/** Keeps the game that the page saves as window.game. */
+function keepGame() {
+  const { stringify } = JSON;
+  JSON.stringify = (value, ...rest) => {
+    if (value?.body) window.game ??= value;
+    return stringify(value, ...rest);
+  };
+}
+
+/** The part of the runner's body with this name. */
+const readout = (page, name) => page.locator('.stage .readout').filter({ has: page.getByText(name, { exact: true }) });
+
+/** Every part hurt; the parts with two injuries have the longest list there is at home. */
+function battered({ body }) {
+  for (const name of PARTS) body.parts[name].hp /= 2;
+  for (const name of ['armL', 'armR', 'legL', 'legR']) Object.assign(body.parts[name], { hp: 0, zero: true, broken: true });
+}
+
+atBothSizes('each hurt part shows what it heals a second at home, until it is full', () => ({
+  init: keepGame,
+  state: game(({ body }) => {
+    body.parts.chest.hp -= 10; // too little for a medkit to be offered
+    Object.assign(body.parts.legL, { hp: 0, zero: true });
+  }),
+}), async (page) => {
+  const { body } = await saved(page);
+  const rates = page.locator('.stage .rate');
+  for (const [name, text] of [['chest', 'Chest'], ['legL', 'Left leg']]) {
+    const rate = regenOf(body, name).toFixed(2);
+    await seen(readout(page, text).getByText(`+${rate}/s`, { exact: true }));
+    assert.equal(await readout(page, text).getByText(`heals ${rate} HP a second`, { exact: true }).count(), 1);
+  }
+  assert.equal(await readout(page, 'Head').locator('.rate').textContent(), '');
+  assert.equal((await rates.allTextContents()).filter(Boolean).length, 2);
+  assert.equal(await page.locator('.stage').locator('[aria-live], [role=status]').count(), 0);
+
+  const places = () => page.locator('.stage, .stage .readout, .stage .readout .bar, .stage .readout b, .home > *').evaluateAll((nodes) => (
+    nodes.map((node) => { const { x, y, width, height } = node.getBoundingClientRect(); return [x, y, width, height]; })));
+  await snapshot(page);
+  const before = await places();
+  await page.evaluate(() => { const { chest } = window.game.body.parts; chest.hp = chest.max; });
+  await eventually(async () => (await rates.allTextContents()).filter(Boolean).length === 1, 'the full chest shows no rate');
+  assert.deepEqual(await places(), before);
+});
+
+for (const width of [320, 360, 375, 390, 1000, 1280]) {
+  test(`the healing rates fit beside the longest lists of injuries (${width} wide)`, async () => {
+    const { page, close, problems } = await open({ width, height: 800, state: game(battered) });
+    try {
+      for (const minutes of [7, 15, 45, 600]) {
+        await page.evaluate(async (refill) => {
+          const { default: rules } = await import('/src/data/balance.js');
+          rules.body.home.refill = refill;
+        }, minutes * 60);
+        const order = ['head', 'armR', 'legR', 'chest', 'stomach', 'armL', 'legL'];
+        const expected = order.map((name) => `+${Math.max(0.01, B.body.hp[name] / (minutes * 60)).toFixed(2)}/s`);
+        const texts = () => page.locator('.stage .rate > span:first-child').allTextContents();
+        await eventually(async () => (await texts()).join() === expected.join(), `every part's rate at ${minutes} minutes`);
+        const wrong = await page.evaluate(() => {
+          const boxOf = (node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect();
+          };
+          const parts = [...document.querySelectorAll('.stage .readout')];
+          return parts.flatMap((part) => {
+            const { left, right, top, bottom } = part.getBoundingClientRect();
+            const [name, hp, rate, wounds] = [':scope > span', 'b', '.rate > span', '.wounds'].map((what) => part.querySelector(what));
+            const texts = [name, hp, rate, wounds].filter((node) => node.getClientRects().length).map((node) => [node.textContent, boxOf(node)]);
+            const bar = part.querySelector('.bar').getBoundingClientRect();
+            const problemsHere = texts.filter(([, box]) => box.left < left - 0.6 || box.right > right + 0.6 || box.top < top - 2 || box.bottom > bottom + 2).map(([text]) => `${text} sticks out`);
+            if (boxOf(name).right > boxOf(hp).left) problemsHere.push(`${name.textContent} meets its HP`);
+            if (bar.right > boxOf(rate).left || bar.width < 25) problemsHere.push(`${name.textContent}: a bar of ${bar.width}`);
+            return problemsHere;
+          });
+        });
+        assert.deepEqual(wrong, [], `${minutes} minutes`);
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+/** Small wounds, which the runner leaves alone, and thirst, with something in storage for each. */
+function scratched(state) {
+  state.body.parts.chest.hp -= 20;
+  Object.assign(state.body, { food: 60, water: 60 });
+  Object.assign(state.items, { medkit: 1, beans: 1, water: 1 });
+}
+
+/** The heal all and the eat and drink button. */
+const cares = (page) => [button(page, 'Heal all'), button(page, 'Eat and drink')];
+const describedAs = (node) => node.evaluate((el) => document.getElementById(el.getAttribute('aria-describedby'))?.textContent ?? null);
+
+atBothSizes('heal all and eat and drink do so, say what was used, and then why they are dimmed', () => ({ state: game(scratched) }), async (page) => {
+  const [heal, eat] = cares(page);
+  await seen(heal);
+  for (const node of [heal, eat]) assert.deepEqual([await node.getAttribute('aria-disabled'), await describedAs(node)], [null, null]);
+  const places = () => page.locator('.care button, .go, .stage').evaluateAll((nodes) => nodes.map((node) => JSON.stringify(node.getBoundingClientRect())));
+  const before = await places();
+
+  await heal.focus();
+  await page.keyboard.press('Enter');
+  await seen(page.getByRole('status').getByText('Used for healing: medkit.'));
+  await seen(page.locator('.stage').getByText('Used for healing: medkit.'));
+  await seen(page.getByText('Nothing to heal.', { exact: true }));
+  assert.deepEqual([await heal.getAttribute('aria-disabled'), await describedAs(heal)], ['true', 'Nothing to heal.']);
+  assert.ok(await heal.evaluate((node) => node === document.activeElement), 'the focus stays');
+
+  await eat.click();
+  await seen(page.getByRole('status').getByText(/^Eaten or drunk: .*canned beans/));
+  assert.equal(await eat.getAttribute('aria-disabled'), 'true');
+  assert.deepEqual(await places(), before);
+  const { items, body } = await snapshot(page);
+  assert.equal(items.medkit ?? 0, 0);
+  assert.equal(body.parts.chest.hp, body.parts.chest.max);
+
+  // Dimmed, it can still be pressed to hear why.
+  await heal.click({ force: true });
+  await seen(page.getByRole('status').getByText('Nothing to heal.'));
+});
+
+atBothSizes('hurt with nothing in storage, the two buttons say what is lacking', () => ({
+  state: game(({ body }) => {
+    body.parts.legL.broken = true;
+    Object.assign(body, { food: 60, water: 60 });
+  }),
+}), async (page) => {
+  const [heal, eat] = cares(page);
+  await seen(page.locator('.care').getByText('No meds in storage that help.'));
+  await seen(page.locator('.care').getByText('Nothing in storage to eat or drink without waste.'));
+  for (const node of [heal, eat]) assert.equal(await node.getAttribute('aria-disabled'), 'true');
+  await seen(button(page, /^Buy splint/)); // the single remedies stay
+});
+
+for (const [width, height] of [[320, 640], [360, 640], [375, 812], [1000, 700], [1280, 800]]) {
+  test(`the two buttons are on the first screen, and their reasons fit (${width}×${height})`, async () => {
+    const { page, close, problems } = await open({ width, height, state: game((state) => { battered(state); Object.assign(state.body, { food: 60, water: 60 }); }) });
+    try {
+      await page.evaluate(() => document.fonts.ready);
+      const dock = await page.locator('.dock').boundingBox();
+      for (const node of cares(page)) {
+        await seen(node);
+        const box = await node.boundingBox();
+        assert.ok(box.height >= 44 && box.y >= 0 && box.y + box.height <= (width < 1000 ? dock.y : height) + 0.5, `at ${box.y}, Go at ${dock.y}`);
+      }
+      const reasons = await page.locator('.care-why').evaluateAll((nodes) => nodes.map((node) => [node.scrollHeight - node.clientHeight, node.scrollWidth - node.clientWidth, node.clientHeight]));
+      for (const [tall, wide, room] of reasons) assert.ok(tall <= 0 && wide <= 0 && room === reasons[0][2] && room <= 34, String([tall, wide, room]));
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+for (const where of ['Runner', 'Storage']) {
+  atBothSizes(`with run again on, a note says what was used before setting out (${where})`, () => ({
+    init: () => {
+      window.notes = [];
+      new MutationObserver(() => {
+        const text = document.querySelector('#note')?.textContent;
+        if (text) window.notes.push(text);
+      }).observe(document, { childList: true, subtree: true });
+    },
+    state: game((state) => {
+      state.again = true;
+      state.last = { out: true, map: 'blocks' };
+      state.items = { medkit: 1, painkiller: 1 };
+      state.body.parts.legL.broken = true;
+    }),
+  }), async (page) => {
+    if (where === 'Storage') await tab(page, 'Storage');
+    await page.evaluate(() => { window.notes.length = 0; });
+    await eventually(async () => (await page.evaluate(() => window.notes)).some((text) => text.includes('painkillers')), 'the note is shown');
+    const { run } = await snapshot(page);
+    assert.deepEqual(run.usedBefore, { painkiller: 1 });
+  });
+}
+
+atBothSizes('the summary says what was used at home before the run', () => {
+  const state = running(({ run }) => run);
+  state.run.usedBefore = { medkit: 2, painkiller: 1 };
+  Object.assign(state.body.parts.chest, { hp: 0.001, bleed: 2 });
+  return { state };
+}, async (page) => {
+  await seen(summary(page).getByText('Used at home before this run: medkit ×2, painkillers.'));
+});
+
+/** What is worn, as { slot: [id, rarity] }. */
+const wearing = (worn) => (state) => {
+  for (const slot of Object.keys(state.equipped)) {
+    const [id, rarity] = worn[slot] ?? [];
+    const make = ['primary', 'sidearm'].includes(slot) ? makeGun : makeGear;
+    state.equipped[slot] = id ? make(state, state, id, rarity) : null;
+  }
+};
+
+atBothSizes('each worn piece shows its main stats on its tile, and an empty slot none', () => ({
+  state: game(wearing({ primary: ['arifle', 0], armor: ['armor3', 0], backpack: ['backpack3', 0] })),
+}), async (page) => {
+  const { equipped } = await saved(page);
+  await seen(page.getByText(outfitText(equipped)));
+  for (const [slot, name] of [['primary', /^Primary/], ['armor', /^Armor/], ['backpack', /^Backpack/]]) {
+    const tile = page.locator('button.slot').filter({ hasText: name });
+    const { rows, said } = glance(equipped[slot]);
+    assert.deepEqual(await tile.locator('.slot-stat').evaluateAll((nodes) => nodes.map((node) => [...node.children].map((part) => part.textContent))), rows);
+    await seen(page.getByRole('button', { name: said, includeHidden: false }));
+  }
+  assert.equal(await page.locator('.slot.vacant').count(), 5);
+  assert.equal(await page.locator('.slot.vacant .slot-stat').count(), 0);
+  // It still opens to show everything.
+  await button(page, /^Armor/).click();
+  await seen(page.getByText('Protects chest, stomach, arms and legs', { exact: true }));
+});
+
+const OUTFITS = [
+  { primary: ['ashotgun', 3], sidearm: ['mpistol', 1], helmet: ['helmet3', 1], armor: ['armor3', 1], rig: ['rig3', 1], backpack: ['backpack3', 1], boots: ['boots2', 1], tool: ['tool2', 1] },
+  { primary: ['burst', 1], sidearm: ['hcannon', 1], helmet: ['helmet2', 1], armor: ['armor2', 1], rig: ['rig2', 1], backpack: ['backpack2', 1], boots: ['boots3', 1], tool: ['tool3', 1] },
+  { primary: ['pump', 1], sidearm: ['lpistol', 1], helmet: ['helmet1', 1], armor: ['armor1', 1], rig: ['rig1', 1], backpack: ['backpack1', 1], boots: ['boots1', 1], tool: ['tool1', 1] },
+];
+for (const width of [320, 360, 375, 700, 1000, 1280]) {
+  test(`no text on a gear tile is cut off or runs into another (${width} wide)`, async () => {
+    for (const outfit of OUTFITS) {
+      const { page, close, problems } = await open({ width, height: 800, state: game(wearing(outfit)) });
+      try {
+        await page.evaluate(() => document.fonts.ready);
+        await seen(page.locator('.slot-stat').first());
+        const wrong = await page.evaluate(() => [...document.querySelectorAll('button.slot')].flatMap((tile) => {
+          const box = tile.getBoundingClientRect();
+          const lines = [...tile.querySelectorAll('.slot-name, b, .slot-sub, .slot-stat > *')].filter((node) => node.textContent).flatMap((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return [...range.getClientRects()].map((rect) => ({ text: node.textContent, node, rect }));
+          });
+          const out = lines.filter(({ rect }) => rect.left < box.left || rect.right > box.right - 4 || rect.bottom > box.bottom);
+          const met = lines.filter((a) => lines.some((b) => a.node !== b.node
+            && a.rect.left < b.rect.right - 0.5 && b.rect.left < a.rect.right - 0.5 && a.rect.top < b.rect.bottom - 3 && b.rect.top < a.rect.bottom - 3));
+          return [...out.map(({ text }) => `${text} sticks out`), ...met.map(({ text }) => `${text} runs into another`)];
+        }));
+        assert.deepEqual(wrong, []);
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
+    }
+  });
+}
+
+atBothSizes('no healing rate shows during a run', () => ({ state: running(({ run }) => run, ({ body }) => { body.parts.legL.hp = 30; }) }), async (page) => {
+  await seen(runScreen(page).getByText('Left leg', { exact: true }));
+  assert.equal(await page.locator('.rate').filter({ visible: true }).count(), 0);
+  assert.equal(await runScreen(page).getByText('a second').count(), 0);
 });
 
 /** A little of everything, to see that it all fits. */

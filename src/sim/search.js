@@ -51,6 +51,12 @@ export function openingTime(state) {
   return SEARCH.open * slowdown(state, containerOf(run, run.target).type);
 }
 
+/** Seconds that a full container is likely to take, for someone who does not know what is in it. */
+export function searchTime(state, { type }) {
+  const { items: [, most] } = CONTAINERS[type];
+  return (SEARCH.open + most * SEARCH.identify[1]) * slowdown(state, type);
+}
+
 /** Seconds it takes to identify the next stack. */
 export function identifyingTime(state) {
   const { run } = state;

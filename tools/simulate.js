@@ -11,7 +11,8 @@ import { addToPack, rarityOf, valueOf } from '../src/sim/pack.js';
 import { RIG_TYPES } from '../src/sim/rig.js';
 import { stepRun } from '../src/sim/run.js';
 import { newSearch } from '../src/sim/search.js';
-import { foundGun, pathLength, rollContainer } from '../src/sim/world.js';
+import { isAtExit } from '../src/sim/wayOut.js';
+import { foundGun, rollContainer } from '../src/sim/world.js';
 import { xpToNext } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
 
@@ -82,7 +83,7 @@ export function prepare({ level, gear = [], rig = {}, pack = {} }) {
 const isUnhindered = ({ run, body }) => penalties(body).search === 1 && run.stats.search.drops === 1;
 
 /** Whether the runner stands at the exit, waiting to be let out. The game calls that walking too. */
-const isLeaving = ({ map, target, pos }) => target === 'exit' && pathLength(pos, MAPS[map].exit) === 0;
+const isLeaving = isAtExit;
 
 /** Notes what is found, and how long finding it takes. */
 function newNotes() {
