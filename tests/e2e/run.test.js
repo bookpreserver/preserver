@@ -433,7 +433,7 @@ atBothSizes('the map shows a container as empty only if it is', () => ({
   assert.deepEqual(effects, [[], [true], [false]]);
 });
 
-atBothSizes('names of areas are drawn over guards and containers in a zoomed fight, and under the runner', () => ({
+atBothSizes('names of areas are drawn under guards, containers and the runner, so that none is hidden', () => ({
   state: anyRunning(({ run }) => run.fight),
 }), async (page) => {
   const order = await page.evaluate(async () => {
@@ -441,7 +441,7 @@ atBothSizes('names of areas are drawn over guards and containers in a zoomed fig
     const { createFx, guardSpot, trackRunner } = await import('/src/ui/mapFx.js');
     const state = JSON.parse(localStorage.getItem('preserver.v2'));
     const { run } = state;
-    const canvas = Object.assign(document.createElement('canvas'), { width: innerWidth, height: 400, ratio: 1 });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 700, ratio: 1 }); // all of the map, with every name
     const x = canvas.getContext('2d');
     const steps = [];
     const { translate, fillText } = x;
@@ -461,8 +461,7 @@ atBothSizes('names of areas are drawn over guards and containers in a zoomed fig
   });
   assert.ok(order.names.length > 0 && order.guards.length > 0);
   assert.ok(![...order.containers, ...order.guards, order.runner].includes(-1), 'everything is drawn');
-  assert.ok(Math.min(...order.names) > Math.max(...order.containers, ...order.guards), JSON.stringify(order));
-  assert.ok(order.runner > Math.max(...order.names));
+  assert.ok(Math.max(...order.names) < Math.min(...order.containers, ...order.guards, order.runner), JSON.stringify(order));
 });
 
 atBothSizes('names of areas never overlap, wherever the runner is', () => ({ state: anyRunning(({ run }) => run.phase === 'walk') }), async (page) => {
@@ -527,7 +526,7 @@ atBothSizes('reduced motion turns off shake and bursts', () => ({
 });
 
 for (const reduced of [true, false]) {
-  atBothSizes(`the map ${reduced ? 'holds still' : 'shakes and zooms'} in a fight ${reduced ? 'with reduced motion' : 'otherwise'}`, () => ({
+  atBothSizes(`the map ${reduced ? 'holds still' : 'shakes'} in a fight ${reduced ? 'with reduced motion' : 'otherwise'}`, () => ({
     // Reduced: in a fight, where the runner stands still. Otherwise: about to walk into one.
     state: anyRunning((state) => (reduced
       ? state.run.fight?.t > 0.2
@@ -805,7 +804,7 @@ for (const [width, height, isWanted, who = ''] of [
   [375, 812], [812, 375], [667, 375], [568, 320, isOneKind, ', guards of one kind'],
   [568, 320, (kinds) => `${kinds}` === 'enforcer,enforcer,riot', ', a riot trooper and two enforcers'],
 ]) {
-  test(`the map, the Now line and the gun are in view, and run again covers none of them (${width}×${height}${who})`, async () => {
+  test(`the map and the Now line are in view, the gun can be scrolled to, and run again covers none of them (${width}×${height}${who})`, async () => {
     const { page, close, problems } = await open({ width, height, state: crowded(isWanted) });
     try {
       await seen(runScreen(page));
@@ -813,6 +812,7 @@ for (const [width, height, isWanted, who = ''] of [
       const bottom = await page.locator('#tabs').evaluate((node) => node.getBoundingClientRect().top);
       const bar = await page.locator('.run-again').boundingBox();
       for (const part of ['.map-frame', '.now-box', '.gun']) {
+        if (part === '.gun') await page.evaluate(() => document.querySelector('.gun').scrollIntoView({ block: 'center' }));
         const box = await page.locator(part).boundingBox();
         assert.ok(box.y >= top && box.y + box.height <= bottom, `${part} is from ${box.y} to ${box.y + box.height}, not within ${top} to ${bottom}`);
         assert.ok(box.x + box.width <= bar.x || box.y + box.height <= bar.y, `run again covers ${part}`);

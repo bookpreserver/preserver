@@ -1,4 +1,4 @@
-// The run screen: the map in the middle and what the runner has around it. There is nothing to press
+// The run screen: the map, where containers open, and beside or below it what the runner has. There is nothing to press
 // here but run again, since the runner decides everything.
 
 import { MAPS } from '../data/maps.js';
@@ -12,26 +12,88 @@ import { isGood, pickedLine } from './gridView.js';
 import { icon } from './icons.js';
 import { showLoot } from './lootbox.js';
 import { drawMap, fitCanvas } from './mapCanvas.js';
-import { createFx, playEvents, trackRunner } from './mapFx.js';
-import { boxPanel, gunPanel, LARGEST, packPanel, rigPanel, vitals } from './runPanels.js';
+import { largerAt, projection, settledOn } from './mapCamera.js';
+import { createFx, playEvents, standsAt, trackRunner } from './mapFx.js';
+import { placeWindow } from './mapWindow.js';
+import { boxWindow, gunPanel, LARGEST, packPanel, rigPanel, vitals, wornPanel } from './runPanels.js';
 import { summaryLine } from './summary.js';
 
 const BEHIND = 220; // ms the map is behind the game, so that there is always a next step to move to
 const MOST_FINDS = 3; // the latest of a batch that are seen moving
 const STAYS = 2000; // ms a good find stays named, whatever else is found
-const LINGER = 1000; // ms that drops stay on screen after the last one, when a container comes back
+const LINGER = 1000; // ms that a container stays open after the last item, for that to be seen going
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** The map and the same facts in words. */
-function mapPanel(ctx) {
+/** Where on the map something is searched: a container, or the place where guards were. */
+function spotOf(run, { from, group }) {
+  const { x, y } = from === null ? run.groups.find(({ id }) => id === group) : run.containers.find(({ id }) => id === from);
+  return [x, y];
+}
+
+/** The map, the same facts in words, and `box`, the window of what is searched. */
+function mapPanel(ctx, box) {
   const facts = el('ul', { class: 'hidden-text', id: 'map-facts' });
   const canvas = el('canvas', { class: 'map', role: 'img', 'aria-describedby': facts.id });
-  const node = el('div', { class: 'map-frame' }, canvas, facts);
+  const node = el('div', { class: 'map-frame' }, canvas, facts, box);
   const clock = () => ctx.time() - BEHIND * ctx.speed;
   let fx = createFx({ reduced: REDUCED.matches, clock });
   REDUCED.addEventListener('change', () => { fx = createFx({ reduced: REDUCED.matches, clock }); });
   const isWatched = () => Boolean(ctx.state.run) && !document.hidden && !canvas.closest('[hidden]');
-  fitCanvas(canvas, () => { if (isWatched()) drawMap(canvas, ctx.state, fx); });
+  let tied = null; // { key, spot } of what the window belongs to
+  let isPlaced = false;
+  fitCanvas(canvas, () => {
+    isPlaced = false;
+    if (!isWatched()) return;
+    settle();
+    drawMap(canvas, ctx.state, fx);
+  });
+
+  /** Finds the window its place on the map, once: it stays there while the search lasts. */
+  function settle() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!tied || !width || !fx.samples.length) return;
+    const { run } = ctx.state;
+    const { grid } = box;
+    if (!isPlaced) {
+      const { camera, frame, rect } = settledOn(run, tied.spot, width, height);
+      const project = projection(camera, frame);
+      const unit = camera.scale * largerAt(camera.scale);
+      const around = (point, size) => project(point).flatMap((n) => [n - size * unit, n + size * unit]);
+      const boxAt = (point, size) => { const [left, right, top, bottom] = around(point, size); return [left, top, right, bottom]; };
+      const boxOf = ([x, y, w, h]) => [...project([x, y]), ...project([x + w, y + h])];
+      const { areas, exit } = MAPS[run.map];
+      const isHere = ({ area }) => areas[area].rect === rect;
+      const square = grid.offsetWidth / Number(grid.style.getPropertyValue('--w'));
+      // What is inside is not known before it is open, and can need more rows.
+      const rows = run.phase === 'open' ? LARGEST[1] - Number(grid.style.getPropertyValue('--h')) : 0;
+      const size = [box.offsetWidth, box.offsetHeight];
+      const [left, top] = placeWindow({
+        canvas: [width, height], size, most: [size[0], size[1] + rows * square],
+        keep: [boxAt(tied.spot, 2), boxAt(standsAt({ ...fx, larger: largerAt(camera.scale) }, tied.spot), 2)],
+        room: boxOf(rect),
+        guards: run.groups.filter((group) => isHere(group) && !group.done).map(({ x, y }) => boxAt([x, y], 3)),
+        others: [...run.containers.filter((container) => isHere(container) && !container.open).map(({ x, y }) => boxAt([x, y], 1.7)), boxAt(exit, 3)],
+        rest: areas.filter((area) => area.rect !== rect).map((area) => boxOf(area.rect)),
+      });
+      box.style.left = `${left}px`;
+      box.style.top = `${top}px`;
+      isPlaced = true;
+    }
+    const [left, top] = [box.offsetLeft, box.offsetTop];
+    fx.window = { box: [left, top, left + box.offsetWidth, top + box.offsetHeight], spot: tied.spot };
+  }
+
+  /** Ties the window to what is searched, a `search` or the like, or to nothing if it is closed. */
+  node.tie = (search) => {
+    const key = search && `${search.from} ${search.group}`;
+    if (key !== (tied?.key ?? null)) {
+      tied = key && { key, spot: spotOf(ctx.state.run, search) };
+      isPlaced = false;
+      fx.window = null;
+    }
+    settle();
+    box.classList.toggle('unplaced', !isPlaced);
+  };
 
   let isDrawing = false;
   function frame() {
@@ -43,7 +105,7 @@ function mapPanel(ctx) {
 
   node.play = (events) => {
     playEvents(fx, ctx.state, events);
-    if (ctx.state.run) trackRunner(fx, ctx.state.at, ctx.state.run.pos);
+    if (ctx.state.run) trackRunner(fx, ctx.state.at, ctx.state.run.pos, ctx.state.run.groups);
   };
   node.update = () => {
     const { run } = ctx.state;
@@ -122,22 +184,25 @@ export function runView(ctx) {
   const time = el('span', { class: 'time' });
   const cash = el('b');
   const coins = el('b');
-  const map = mapPanel(ctx);
+  const box = boxWindow();
+  const map = mapPanel(ctx, box);
   const now = el('p', { class: 'now', 'data-testid': 'now' });
   const why = el('p', { class: 'why-leaving', 'data-testid': 'why' });
   const loot = el('div', { class: 'loot', role: 'group', 'aria-label': 'Latest find' });
   const body = vitals();
   const gun = gunPanel();
-  const box = boxPanel();
-  const pack = packPanel();
-  const rig = rigPanel();
-  const picked = pickedLine([box.grid, pack.grid, rig.grid, rig.heldGrid], [box.grid, pack.grid], 'Tap an item to see what it is.');
+  const sky = el('div', { class: 'flights', 'aria-hidden': 'true' });
+  const pack = packPanel(sky);
+  const rig = rigPanel(sky);
+  const worn = wornPanel();
+  const picked = pickedLine([box.grid, pack.grid, rig.grid, worn.grid, rig.heldGrid], [box.grid, pack.grid, rig.grid, worn.grid], 'Tap an item to see what it is.');
   const again = againButton(ctx, 'again-reason-run');
   let shown = null; // the run on screen
   let finds = []; // the latest to show moving
   let pickFind;
   let search = null; // the one last seen
-  let lingering = null; // { search, until }: drops that are all identified, still on screen
+  let lingering = null; // { search, until }: what is all identified, still on screen
+  let money = null; // the latest found, as { from, cash, coins }
 
   const node = el('div', { class: 'run', role: 'group', 'aria-label': 'Run in progress' },
     el('div', { class: 'run-head' },
@@ -146,9 +211,10 @@ export function runView(ctx) {
         el('span', { class: 'coins' }, icon('ghost'), el('span', { class: 'hidden-text' }, 'Ghost coins '), coins))),
     map,
     el('div', { class: 'now-box' }, now, why),
-    body,
     el('div', { class: 'run-side' },
-      el('div', { class: 'grids' }, box, pack), loot, picked, gun, rig, el('div', { class: 'run-again' }, again.button, again.reason)));
+      pack, rig, worn, loot, picked, gun, body, rig.held, el('div', { class: 'run-again' }, again.button, again.reason)),
+    sky);
+  box.onclose = pack.grid.takeFocus;
 
   // Anything that is tapped beside the items lets go of the one that is named.
   node.addEventListener('click', ({ target }) => { if (!target.closest('.grid-item')) picked.unpick(); });
@@ -166,22 +232,28 @@ export function runView(ctx) {
       pickFind = findPicker();
       search = null;
       lingering = null;
-      const sizes = { 'box-w': LARGEST[0], 'box-h': LARGEST[1], 'pack-w': run.pack.w, 'pack-h': run.pack.h, 'rig-w': run.rig.w };
+      money = null;
+      const sizes = { 'box-w': LARGEST[0], 'box-h': LARGEST[1], 'pack-w': run.pack.w, 'pack-h': run.pack.h, 'rig-w': run.rig.w, 'rig-h': run.rig.h };
       for (const [name, size] of Object.entries(sizes)) node.style.setProperty(`--${name}`, size);
       loot.replaceChildren(el('p', { class: 'loot-none' }, last ? `Last run: ${summaryLine(last)}.` : 'What the runner finds shows up here.'));
     }
     const current = events.slice(events.findLastIndex(({ type }) => type === 'finished') + 1);
     const news = current.findLast(({ type }) => type === 'identified' || type === 'opened' || type === 'looted');
-    if (news || run.phase === 'open') lingering = null;
+    if (news || run.phase === 'open' || run.fight) lingering = null;
+    const paid = current.findLast(({ type }) => type === 'opened' || type === 'looted');
+    if (paid) money = { from: paid.container ?? null, cash: paid.cash, coins: paid.coins };
     // With the last of the drops, the container that the guards interrupted is back at once.
-    if (search?.interrupted && search.interrupted === run.search && news?.type === 'identified' && news.from === search.from) {
-      lingering = { search, until: performance.now() + LINGER };
-    }
+    const done = search?.interrupted && search.interrupted === run.search ? search : run.search;
+    const isLast = news?.type === 'identified' ? news.from === done?.from && done.next === null : news?.type === 'opened' && !news.stacks;
+    if (isLast && !run.fight) lingering = { search: done, until: performance.now() + LINGER };
     search = run.search;
     finds = findsAt(lingering?.search ?? search, current).slice(-MOST_FINDS);
     const find = pickFind(current);
     if (find) showLoot(loot, find, sourceOf(run, find));
   };
+
+  /** The money that was in what is searched, if that is known: it is not in the save. */
+  const moneyIn = ({ from }) => (money?.from === from ? money : null);
 
   /** Draws the container, backpack and rig, with the latest finds on their way from one to the other. */
   function updateGrids(state) {
@@ -189,17 +261,24 @@ export function runView(ctx) {
     const bags = [[pack.grid, stacks], [rig.grid, rigged], [rig.heldGrid, held]];
     const before = new Set(bags.flatMap(([grid, list]) => list.filter((stack) => grid.itemOf(stack))));
     if (performance.now() >= lingering?.until) lingering = null;
-    // Drops that linger look like any container that is done with, when the runner has walked on.
-    box.update(lingering ? { ...state, run: { ...state.run, search: lingering.search, phase: 'walk' } } : state);
+    const { phase, target } = state.run;
+    const isSearching = phase === 'open' || phase === 'identify';
+    // What lingers looks done with, whatever the runner does next.
+    const searched = lingering?.search ?? (phase === 'open' ? { from: target, group: null } : state.run.search);
+    if (lingering) box.update({ ...state, run: { ...state.run, search: searched, phase: 'walk' } }, moneyIn(searched));
+    else box.update(isSearching ? state : null, isSearching && moneyIn(searched));
+    map.tie(lingering || isSearching ? searched : null);
     pack.update(state);
     rig.update(state);
+    worn.update(state);
     for (const { index, id, inst, kept } of finds) {
       box.grid.light(index);
       if (!kept) continue;
       const [grid, stack] = bags.map(([where, list]) => [where, list.findLast((each) => each.id === id && each.inst?.uid === inst?.uid)])
         .find(([, found]) => found) ?? [];
-      // At high speed the next container can be on screen already.
-      grid?.bringIn(stack, box.grid.itemOf(index) ?? box.grid, before.has(stack));
+      // At high speed what it came from can be gone already.
+      const from = box.grid.itemOf(index);
+      if (from) grid?.bringIn(stack, from, before.has(stack));
     }
     finds = [];
     picked.update();

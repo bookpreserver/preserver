@@ -1,16 +1,18 @@
-// Draws the short effects of a run: shots, damage, finds.
+// Draws the short effects of a run: shots, damage, finds. Those in map units grow with the figures.
 
 import { colour } from './mapSprites.js';
 import { placeOf } from './mapFx.js';
 
 const ease = (n) => 1 - (1 - n) ** 3;
 
+let size = 1; // how much larger than the ground everything is, set before each drawing
+
 function line(x, ax, ay, bx, by, stroke, width) {
   x.beginPath();
   x.moveTo(ax, ay);
   x.lineTo(bx, by);
   x.strokeStyle = stroke;
-  x.lineWidth = width;
+  x.lineWidth = width * size;
   x.stroke();
 }
 
@@ -22,12 +24,12 @@ function ends(fx, { from, to, hit, side }) {
   const [ux, uy] = [(bx - ax) / length, (by - ay) / length];
   const off = hit ? side * 0.6 : Math.sign(side) * (1.4 + Math.abs(side));
   const reach = hit ? length - 0.6 : length + 3;
-  return { ax: ax + ux * 1.9, ay: ay + uy * 1.9, bx: ax + ux * reach - uy * off, by: ay + uy * reach + ux * off };
+  return { ax: ax + ux * 1.9 * size, ay: ay + uy * 1.9 * size, bx: ax + ux * reach - uy * off, by: ay + uy * reach + ux * off };
 }
 
-function flash(x, px, py, size, fill) {
+function flash(x, px, py, radius, fill) {
   x.beginPath();
-  x.arc(px, py, size, 0, Math.PI * 2);
+  x.arc(px, py, radius * size, 0, Math.PI * 2);
   x.fillStyle = fill;
   x.fill();
 }
@@ -75,16 +77,16 @@ const SHAPES = {
     x.globalAlpha = 1 - age;
     for (const n of [-0.7, 0, 0.7]) {
       const reach = 1.7 * ease(age);
-      line(x, cx + n - 1, cy - 1, cx + n - 1 + reach, cy - 1 + reach, effect.hit ? colour(effect.colour) : '#8a9495', 0.3);
+      line(x, cx + (n - 1) * size, cy - size, cx + (n - 1 + reach) * size, cy + (reach - 1) * size, effect.hit ? colour(effect.colour) : '#8a9495', 0.3);
     }
   },
   down(x, fx, { place: [cx, cy], colour: name }, age) {
     x.globalAlpha = 1 - age;
-    const reach = 1 + ease(age) * 3.2;
+    const reach = (1 + ease(age) * 3.2) * size;
     x.beginPath();
     x.arc(cx, cy, reach, 0, Math.PI * 2);
     x.strokeStyle = colour(name);
-    x.lineWidth = 0.4 * (1 - age) + 0.1;
+    x.lineWidth = (0.4 * (1 - age) + 0.1) * size;
     x.stroke();
     for (let n = 0; n < 7; n++) {
       const angle = n * 0.9 + cx;
@@ -94,12 +96,12 @@ const SHAPES = {
   },
   burst(x, fx, { place: [cx, cy], rarity, empty }, age) {
     const tint = rarity === null ? (empty ? '#6b7678' : '#edf0ef') : colour(`rarity-${rarity}`);
-    const size = 1 + (rarity ?? 0);
-    const reach = 1.6 + ease(age) * (2 + size * 1.6);
+    const worth = 1 + (rarity ?? 0);
+    const reach = (1.6 + ease(age) * (2 + worth * 1.6)) * size;
     x.globalAlpha = (1 - age) * 0.25;
-    flash(x, cx, cy, reach * 0.9, tint);
+    flash(x, cx, cy, (reach * 0.9) / size, tint);
     x.globalAlpha = 1 - age;
-    const rays = empty ? 0 : 6 + size * 3;
+    const rays = empty ? 0 : 6 + worth * 3;
     for (let n = 0; n < rays; n++) {
       const angle = (n / rays) * Math.PI * 2 + cy;
       const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
@@ -107,7 +109,7 @@ const SHAPES = {
     }
     x.beginPath();
     x.arc(cx, cy, reach, 0, Math.PI * 2);
-    x.lineWidth = 0.26;
+    x.lineWidth = 0.26 * size;
     x.strokeStyle = tint;
     x.stroke();
   },
@@ -117,6 +119,7 @@ const ageOf = ({ at, life }, now) => (now - at) / life;
 
 /** Shots and bursts, in map units. */
 export function drawEffects(x, fx, now) {
+  size = fx.larger;
   x.lineCap = 'round';
   for (const effect of fx.list) {
     const age = ageOf(effect, now);
@@ -136,34 +139,48 @@ const TEXTS = {
   pop: ({ text, colour: name, line: row }) => ({ text, fill: colour(name), size: 13.5, rise: 20, from: 24 + row * 16 }),
 };
 
+/** Moves a word, as its middle and half its size, the shortest way out from under the window, within the port. */
+function beside(box, [x, y], [w, h], [left, top, right, bottom]) {
+  if (!box || x + w <= box[0] || x - w >= box[2] || y + h <= box[1] || y - h >= box[3]) return [x, y];
+  const ways = [[box[0] - w - 2, y], [box[2] + w + 2, y], [x, box[1] - h - 2], [x, box[3] + h + 2]]
+    .filter(([toX, toY]) => toX - w >= left && toX + w <= right && toY - h >= top && toY + h <= bottom);
+  return ways.toSorted((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0] ?? [x, y];
+}
+
 /** Whether finds rising from a point would run over one of the boxes. */
 const isUnder = (boxes, px, py) => boxes.some(([left, top, right, bottom]) => (
   px + 80 > left && px - 80 < right && py > top && py - 90 < bottom));
 
 /**
  * Damage and finds in words, in pixels. `project` turns a map point into a point on the canvas.
- * Finds go down instead of up where they would cover one of the `labels`.
+ * They stay inside the `port`, [left, top, right, bottom]. Finds go down instead of up where they would cover
+ * one of the `labels`.
  */
-export function drawWords(x, fx, now, project, width, labels) {
+export function drawWords(x, fx, now, project, [left, top, right, bottom], labels) {
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.lineJoin = 'round';
   for (const effect of fx.list) {
     const age = ageOf(effect, now);
     if (age < 0 || age > 1 || !TEXTS[effect.kind]) continue;
-    const { text, fill, size, rise, from } = TEXTS[effect.kind](effect);
+    const { text, fill, size: wanted, rise, from } = TEXTS[effect.kind](effect);
     const [px, py] = project(placeOf(fx, effect.place));
     x.globalAlpha = Math.min(1, (1 - age) * 2.2);
-    x.font = `800 ${size}px Archivo, sans-serif`;
-    const half = x.measureText(text).width / 2 + 4;
-    const left = Math.min(width - half, Math.max(half, px + (effect.aside ?? 0) * 26));
+    x.font = `800 ${wanted}px Archivo, sans-serif`;
+    const wide = x.measureText(text).width + 8;
+    const shrunk = Math.min(1, (right - left) / wide); // a long name on a small map
+    if (shrunk < 1) x.font = `800 ${wanted * shrunk}px Archivo, sans-serif`;
+    const half = (wide * shrunk) / 2;
+    const atX = Math.min(right - half, Math.max(left + half, px + (effect.aside ?? 0) * 26));
     const away = from + rise * ease(age);
-    const top = effect.kind === 'pop' && isUnder(labels, px, py) ? py + away : Math.max(size, py - away);
+    const atY = effect.kind === 'pop' && isUnder(labels, px, py) ? py + away : py - away;
+    const inside = Math.min(bottom - wanted * 0.7, Math.max(top + wanted * 0.7, atY));
+    const [clearX, clearY] = beside(fx.window?.box, [atX, inside], [half, wanted * 0.7], [left, top, right, bottom]);
     x.strokeStyle = '#07090a';
     x.lineWidth = 4;
-    x.strokeText(text, left, top);
+    x.strokeText(text, clearX, clearY);
     x.fillStyle = fill;
-    x.fillText(text, left, top);
+    x.fillText(text, clearX, clearY);
   }
   x.globalAlpha = 1;
 }
