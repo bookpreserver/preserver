@@ -6,7 +6,7 @@ import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { nextTreatment, shouldLeave, total } from '../src/sim/body.js';
 import {
-  buy, equip, fitsLoadout, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, tryAgain, unequip, use,
+  buy, equip, fitsLoadout, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, treatAtHome, tryAgain, unequip,
 } from '../src/sim/home.js';
 import { levelOf } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
@@ -151,20 +151,22 @@ function sellUnfed(state) {
 /** Fit to go: what run again waits for. */
 const isRested = ({ body, orders }) => total(body) >= B.againHealth && !shouldLeave(body, orders.leaveAt);
 
-/** Uses meds on wounds, and buys them if there is cash over the next trip's to spare a long rest. */
+/** Buys meds against a long rest with cash over the next trip's. The runner uses them as soon as there are any to spare. */
 function heal(state) {
   for (;;) {
-    const treatment = nextTreatment(state.body, MEDS);
-    if (!treatment) return;
-    const { med } = treatment;
+    treatAtHome(state);
+    if (isRested(state)) return;
+    const { med } = nextTreatment(state.body, MEDS) ?? {};
+    if (!med) return;
+    const held = (state.loadout?.rig ?? []).find(({ id }) => id === med)?.n ?? 0;
+    const count = Math.max(0, held - (state.items[med] ?? 0)) + 1;
     const kept = isArmed(state) ? bill(state, tripStock(state.equipped)) : 0;
-    if (!state.items[med] && isRested(state)) return;
-    if (!state.items[med] && !(state.cash - priceOf(med) >= kept && buy(state, med, 1).ok)) return;
-    if (!use(state, med).ok) return;
+    if (state.cash - count * priceOf(med) < kept || !buy(state, med, count).ok) return;
   }
 }
 
 function visitHome(state) {
+  treatAtHome(state);
   wearBest(state);
   sellSurplus(state);
   buyUpgrades(state);

@@ -70,8 +70,8 @@ export default {
     painkiller: 240,
     treatTime: { tourniquet: 3, bandage: 2, medkit: 5, surgery: 8, splint: 5, painkiller: 2 },
     home: {
-      refill: 45 * 60, // empty to full HP
-      mend: 30 * 60, // fractures and zeroed parts
+      refill: 10 * 60, // empty to full HP
+      mend: 7 * 60, // fractures and zeroed parts
       supplies: 50, // food and water rise to this
     },
   },

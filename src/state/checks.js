@@ -76,6 +76,7 @@ export function isState(state, isRunOk = isRun) {
     && ['equipment', 'cells'].every((key) => Array.isArray(state[key]))
     && ['loadout', 'run', 'last'].every((key) => isObjectOrNull(state[key]))
     && (state.run === null || isRunOk(state.run))
+    && (state.healedWith === undefined || Array.isArray(state.healedWith))
     && typeof state.again === 'boolean'
     && (state.againOff === null || typeof state.againOff === 'string')
     && isObject(body) && areNumbers(body, ['food', 'water', 'painkiller', 'mend'])
@@ -110,7 +111,7 @@ function firstUnknown({ stacks }) {
 }
 
 /** Takes out every item, gun and piece of gear with an unknown id, which the screens cannot show. */
-export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run }) {
+export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run, healedWith }) {
   const isInst = ({ id }) => isEquipment(id);
   const isStack = ({ id, inst }) => (inst ? inst.id === id && isInst(inst) : isItem(id));
   for (const counts of [items, seen, last?.items, run?.brought.kit]) dropKeys(counts, isItem);
@@ -121,7 +122,7 @@ export function dropUnknown({ items, seen, equipped, equipment, loadout, orders,
     dropFrom(search.stacks, isStack);
     if (search.next !== null) search.next = firstUnknown(search);
   }
-  dropFrom(orders.keep.ids, isItem);
+  for (const ids of [orders.keep.ids, healedWith]) dropFrom(ids, isItem);
   dropKeys(loadout?.gear, (slot, gear) => isInst(gear));
   for (const [slot, inst] of Object.entries(equipped)) if (inst && !isInst(inst)) equipped[slot] = null;
 }

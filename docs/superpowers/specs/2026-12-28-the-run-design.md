@@ -311,12 +311,14 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 **Shop levels (call):** Pistol and SMG 1; Machine pistol and Pump shotgun 2; Assault rifle 3; Burst rifle and Laser pistol 4; Hand cannon and Heavy SMG 5; Battle rifle 7; Auto shotgun 8; Laser rifle 9; LMG 10; Sniper rifle 11; Beam rifle 13; Railgun 15. Gear size 1 at level 1, size 2 at 4, size 3 at 9.
 
 ### While the game is closed
-- HP refills in about 45 minutes from empty. Bleeds stop on arrival; fractures and zeroed parts heal in about 30 minutes. The right item fixes either at once. **(call)**
+- HP refills in about 10 minutes from empty (was 45). Bleeds stop on arrival; fractures and zeroed parts heal in about 7 minutes (was 30). The right item fixes either at once. (Changed on 2026-12-29 at the user's request.)
+- The runner uses fitting meds from storage by themselves whenever they are home and hurt, with run again on or off and in the order of section 7 (changed on 2026-12-29 at the user's request). They keep back the meds the saved loadout packs and spend no medkit on a scratch. Painkillers wait until just before setting out. The Runner tab says what was used.
+- **Heal all** treats everything at once with every med that helps, also small wounds and also with the loadout's meds. **Eat and drink** fills both meters without waste, the plainest first, and leaves what is on the keep list. (Added on 2026-12-29 at the user's request.)
 - Food and water don't drain, and slowly recover to 50. **(call)**
 - **Runs never progress.** Closing mid-run pauses it, and it resumes exactly where it was. A tab in the background still counts as open. **(call)**
 
 ### Run again
-While the game is open, the runner treats themselves from storage, refills the loadout and goes again after each successful run.
+While the game is open, the runner refills the loadout and goes again after each successful run.
 - They wait until overall health is at least 70%. **(call)**
 - It switches off if the loadout can't be refilled, after a death, or after a run that opened nothing and beat nobody, such as when every open area is too dangerous. It never puts on replacement gear by itself.
 

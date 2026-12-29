@@ -57,6 +57,19 @@ atBothSizes('the free kit is offered with no gun that can be loaded, and can be 
   assert.equal(await button(page, 'Take the free kit').isVisible(), false);
 });
 
+atBothSizes('a hurt runner uses the meds in storage by themselves, and the tab says which', () => ({
+  state: game((state) => {
+    state.again = false;
+    Object.assign(state.items, { medkit: 1, splint: 1 });
+    state.body.parts.chest.hp = 10;
+    state.body.parts.armL.broken = true;
+  }),
+}), async (page) => {
+  await seen(page.getByText('Used for healing: medkit and splint.'));
+  const { items, body } = await snapshot(page);
+  assert.deepEqual([items, body.parts.armL.broken], [{}, false]);
+});
+
 atBothSizes('buy a bandage, pack it, save and refill the loadout', () => ({
   state: game((state) => {
     state.cash = 100;
@@ -516,9 +529,9 @@ atBothSizes('add and remove a keep rule for one item and for all materials', () 
 
 atBothSizes('eat, treat, read and sell from storage', () => ({
   state: game((state) => {
-    Object.assign(state.items, { beans: 2, splint: 1, poetry: 1 });
+    Object.assign(state.items, { beans: 2, medkit: 1, poetry: 1 });
     state.body.food = 60;
-    state.body.parts.legL.broken = true;
+    state.body.parts.legL.hp -= 30; // too little for the runner to use a medkit by themselves
   }),
 }), async (page) => {
   await tab(page, 'Storage');
@@ -527,14 +540,14 @@ atBothSizes('eat, treat, read and sell from storage', () => ({
   await seen(row(page, /^Canned beans/).getByText('×1', { exact: true }));
   await button(page, /^Sell for \$1/).click();
   assert.equal(await cash(page), '$51');
-  await button(page, /^Splint/).click();
+  await button(page, /^Medkit/).click();
   await button(page, 'Treat').click();
   await button(page, /^Banned poetry/).click();
   await button(page, 'Read').click();
   await seen(page.getByRole('status').getByText('+15 XP'));
   const { items, body, xp } = await saved(page);
   assert.deepEqual([items, xp], [{}, 15]);
-  assert.ok(body.food >= 80 && !body.parts.legL.broken);
+  assert.ok(body.food >= 80 && body.parts.legL.hp === 65);
 });
 
 atBothSizes('a refused action says why', () => ({}), async (page, { height }) => {
