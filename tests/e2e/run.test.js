@@ -391,6 +391,7 @@ atBothSizes('after a long batch the reveal names the latest find and its contain
       go(state, 'blocks');
       const view = runView({ state, time: () => 0, speed: 1 });
       let source = null; // of the container or drops at hand
+      const names = {}; // of the containers opened, since one goes on after a fight
       let shown = null; // the find in view, and `since` when
       let meanwhile = []; // what was found while a good one stayed
       let latest = null;
@@ -401,7 +402,8 @@ atBothSizes('after a long batch the reveal names the latest find and its contain
           for (const event of stepRun(state)) {
             events.push(event);
             const { type, kind, cash, coins, stacks, rarity, dropped } = event;
-            if (type === 'opened') source = CONTAINERS[kind].name;
+            if (type === 'opened') source = names[event.container] = CONTAINERS[kind].name;
+            if (type === 'identified' && event.from !== null) source = names[event.from];
             if (type === 'looted') source = 'Dropped by guards';
             if (type !== 'identified' && !cash && !coins && stacks !== 0) continue;
             showLoot(line, event, source);

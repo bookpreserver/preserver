@@ -101,15 +101,15 @@ export default {
     guardMag: 0.1, // chance a guard with pistol, light or heavy ammo also drops a magazine
     minLoad: 0.25, // least share of its size in a found gun, magazine or cell
     meds: { bandage: 5, splint: 2, painkiller: 2, tourniquet: 2, medkit: 1.5, surgery: 0.3 },
-    gearChance: 0.006, // times the container's `gear`
+    gearChance: 0.0055, // times the container's `gear`
     equipmentRarity: [62, 26, 9, 3],
     areaRarity: 0.25, // Rare and Epic weight grows by this per area
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    // At 1, about 2 fights in 100 are lost over all guns, but gear matters: the free kit, without armor, loses
-    // about 5 when healthy and 15 when hurt, and level 1 gear under 1 and about 3. An area is several in a row.
-    scale: 2,
+    // At 1, a runner with level 1 gear loses about 2 fights in 100 when healthy and 6 when hurt. The free kit,
+    // without armor, loses about 18 and 25. An area is several fights in a row.
+    scale: 1.6,
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
@@ -155,11 +155,11 @@ export default {
   },
   xp: {
     level: { base: 100, power: 1.4 }, // level N costs base x N^power
-    container: 2,
+    container: 4,
     richContainer: { safe: 10, cache: 10 },
     item: [1, 5, 12, 30, 80], // by rarity
-    firstFind: 10, // times the item's XP, on top of it
-    extract: 20,
+    firstFind: 2, // times the item's XP, on top of it
+    extract: 23,
     streak: 0.1, // added share of the extraction XP per run in a row
     streakMax: 2, // most the streak can multiply it by
     read: 3, // times a book's XP for reading it at home

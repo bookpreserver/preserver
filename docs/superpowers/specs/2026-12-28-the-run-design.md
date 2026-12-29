@@ -86,7 +86,7 @@ The same four areas as 1.0, with about 1.5 times the walking distance and contai
 | Area | Held by | Opens at level | Guards |
 |---|---|---|---|
 | ValuMart ruins | Valu | 1 | Single contractors and drones |
-| Shuttered gallery | Valu | 2 | Pairs, adding hounds; now and then a shield contractor |
+| Shuttered gallery | Valu | 2 | Single drones, contractors and hounds; now and then a shield contractor (were pairs until 2026-12-29, which nobody dared to go near) |
 | Ration Depot 7 | Directorate | 4 | Groups of 2-3 enforcers and riot troopers |
 | Ministry of Culture vaults | Directorate | 12 | Groups of 3-4, adding marksmen and field medics |
 

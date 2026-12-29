@@ -496,16 +496,16 @@ test('XP counts at once and survives death', () => {
   const carried = { water: 3, beans: 3 };
   let expected = LEVEL_12;
   for (const { type, kind, id, kept } of events) {
-    if (type === 'opened') expected += kind === 'safe' ? 10 : 2;
+    if (type === 'opened') expected += kind === 'safe' ? 10 : B.xp.container;
     if (type !== 'identified' || !kept || !ITEMS[id] || RIG_TYPES.includes(ITEMS[id].type)) continue;
     const had = carried[id] ?? 0;
     carried[id] = had + kept;
     const started = Math.ceil(carried[id] / ITEMS[id].stack) - Math.ceil(had / ITEMS[id].stack);
-    expected += worth[ITEMS[id].rarity] * (started + (seen.has(id) ? 0 : 10));
+    expected += worth[ITEMS[id].rarity] * (started + (seen.has(id) ? 0 : B.xp.firstFind));
     seen.add(id);
   }
   const kills = state.run.groups.flatMap(({ guards }) => guards).filter(({ hp }) => hp <= 0);
-  for (const { kind } of kills) expected += { drone: 10, contractor: 15, enforcer: 15, hound: 25, medic: 25 }[kind] ?? 30;
+  for (const { kind } of kills) expected += GUARDS[kind].xp;
   assert.equal(state.xp, expected);
   assert.equal(state.run.tally.xp, expected - LEVEL_12);
   assert.deepEqual(Object.keys(state.seen).sort(), [...seen].sort());
@@ -524,7 +524,7 @@ test('a find that is not kept gives no XP and is not marked as seen', () => {
   state.orders.keep.types = ['book', 'art', 'relic', 'tech', 'mat', 'seed'];
   const events = play(state, () => searched(state));
   assert.ok(ofType(events, 'identified').some(({ id, left }) => ITEMS[id].type === 'drink' && left === 1));
-  assert.equal(state.xp, 2);
+  assert.equal(state.xp, B.xp.container);
   assert.deepEqual(state.seen, {});
 });
 
@@ -829,12 +829,13 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   assert.deepEqual(state.equipped, equipped);
   assert.equal(state.run, null);
 
-  assert.equal(state.xp - xp, 28); // 20, plus 10% for each of 4 runs in a row
+  const reward = Math.round(B.xp.extract * 1.4); // 10% more for each of 4 runs in a row
+  assert.equal(state.xp - xp, reward);
   assert.equal(state.last, summary);
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
-    value: 1 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, tooDangerous: false, death: null,
+    value: 1 + 40 + 30 + 3 * 30 + 64, xp: reward, kills: 0, seconds: 0, leaving: null, tooDangerous: false, death: null,
     level: null, streak: 4, lost: [],
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');
@@ -844,7 +845,7 @@ test('the extraction bonus stops at double', () => {
   const state = kitRun(1, (s) => { s.streak = 50; });
   state.run.containers[0].open = true;
   finishRun(state, 'out');
-  assert.equal(state.xp, 40);
+  assert.equal(state.xp, 2 * B.xp.extract);
 });
 
 test('an empty trip gives no extraction XP and leaves the streak alone, but still banks', () => {
@@ -864,7 +865,8 @@ test('one opened container or one beaten group is enough for the extraction rewa
     const state = kitRun();
     change(state.run);
     finishRun(state, 'out');
-    assert.deepEqual([state.xp, state.last.xp, state.streak], [22, 22, 1]);
+    const reward = Math.round(B.xp.extract * 1.1);
+    assert.deepEqual([state.xp, state.last.xp, state.streak], [reward, reward, 1]);
   }
 });
 

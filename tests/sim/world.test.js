@@ -124,10 +124,10 @@ test('guns and gear stop at Epic', () => {
 
 test('gun and gear chances follow the container', () => {
   const found = (type, table) => share(rolls(type, DEPOT, { n: 20000 }), ({ equipment }) => equipment.some((e) => table[e.id]));
-  near(found('locker', GEAR), 3 * 0.006 * filled, 0.004);
-  near(found('safe', GEAR), 4 * 0.006, 0.005);
-  near(found('locker', GUNS), 0.025 * filled, 0.005);
-  near(found('safe', GUNS), 0.11, 0.008);
+  near(found('locker', GEAR), 3 * B.loot.gearChance * filled, 0.004);
+  near(found('safe', GEAR), 4 * B.loot.gearChance, 0.005);
+  near(found('locker', GUNS), CONTAINERS.locker.gun * filled, 0.005);
+  near(found('safe', GUNS), CONTAINERS.safe.gun, 0.008);
   assert.equal(found('shelf', GUNS), 0);
 });
 
