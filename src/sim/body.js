@@ -281,7 +281,8 @@ export function recover(body, seconds) {
     const part = body.parts[name];
     part.max = RULES.hp[name];
     part.bleed = 0;
-    part.hp = Math.min(part.max, part.hp + regenOf(body, name) * seconds);
+    const rate = regenOf(body, name);
+    if (rate) part.hp = Math.min(part.max, part.hp + rate * seconds);
   }
   for (const meter of ['food', 'water']) {
     const raised = Math.min(supplies, body[meter] + (supplies * seconds) / refill);

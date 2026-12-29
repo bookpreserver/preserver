@@ -352,6 +352,13 @@ test('recover: empty to full in 45 minutes, bleeds stop, fractures and zeroed pa
   assert.equal(body.water, 80);
 });
 
+test('recover for ever fills every part, also one that is full already', () => {
+  const body = newBody();
+  body.parts.armL.hp = 5;
+  recover(body, Infinity);
+  for (const name of PARTS) assert.equal(body.parts[name].hp, B.body.hp[name], name);
+});
+
 test('recover: one long call matches many short ones', () => {
   const long = wreck();
   const short = wreck();

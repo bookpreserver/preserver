@@ -375,6 +375,37 @@
   font-size: 12.5px;
 }
 
+.outfit {
+  margin-bottom: 8px;
+}
+
+.slot-stats {
+  display: grid;
+  align-content: start;
+  margin-top: 4px;
+}
+
+/* What does not fit beside its label goes under it. */
+.slot-stat {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 6px;
+  font-size: 12.5px;
+  font-stretch: 76%;
+}
+
+.slot-stat > :first-child {
+  color: var(--dim);
+}
+
+.slot-value {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
 .slot-art {
   display: flex;
   height: 34px;
@@ -731,5 +762,12 @@ input[type='range']:disabled {
 
   .go b {
     font-size: 42px;
+  }
+}
+
+/* The narrowest tiles there are. */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .slot b {
+    font-stretch: 80%;
   }
 }

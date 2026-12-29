@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import B, { PARTS } from '../../src/data/balance.js';
 import { ITEMS } from '../../src/data/items.js';
 import { regenOf } from '../../src/sim/body.js';
+import { glance, outfitText } from '../../src/sim/describe.js';
 import { gridInside, makeGear, makeGun } from '../../src/sim/equipment.js';
 import { placedShape } from '../../src/sim/grid.js';
 import { checkGo } from '../../src/sim/home.js';
@@ -776,16 +777,18 @@ for (const width of [320, 360, 375, 390, 1000, 1280]) {
           const { default: rules } = await import('/src/data/balance.js');
           rules.body.home.refill = refill;
         }, minutes * 60);
-        const head = `+${Math.max(0.01, B.body.hp.head / (minutes * 60)).toFixed(2)}/s`;
-        await seen(readout(page, 'Head').getByText(head, { exact: true }));
-        const { shown, wrong } = await page.evaluate(() => {
+        const order = ['head', 'armR', 'legR', 'chest', 'stomach', 'armL', 'legL'];
+        const expected = order.map((name) => `+${Math.max(0.01, B.body.hp[name] / (minutes * 60)).toFixed(2)}/s`);
+        const texts = () => page.locator('.stage .rate > span:first-child').allTextContents();
+        await eventually(async () => (await texts()).join() === expected.join(), `every part's rate at ${minutes} minutes`);
+        const wrong = await page.evaluate(() => {
           const boxOf = (node) => {
             const range = document.createRange();
             range.selectNodeContents(node);
             return range.getBoundingClientRect();
           };
           const parts = [...document.querySelectorAll('.stage .readout')];
-          const cut = parts.flatMap((part) => {
+          return parts.flatMap((part) => {
             const { left, right, top, bottom } = part.getBoundingClientRect();
             const [name, hp, rate, wounds] = [':scope > span', 'b', '.rate > span', '.wounds'].map((what) => part.querySelector(what));
             const texts = [name, hp, rate, wounds].filter((node) => node.getClientRects().length).map((node) => [node.textContent, boxOf(node)]);
@@ -795,15 +798,73 @@ for (const width of [320, 360, 375, 390, 1000, 1280]) {
             if (bar.right > boxOf(rate).left || bar.width < 25) problemsHere.push(`${name.textContent}: a bar of ${bar.width}`);
             return problemsHere;
           });
-          return { shown: parts.map((part) => part.querySelector('.rate > span').textContent), wrong: cut };
         });
         assert.deepEqual(wrong, [], `${minutes} minutes`);
-        assert.ok(shown.length === PARTS.length && shown.every((text) => /^\+\d\.\d\d\/s$/.test(text) && text !== '+0.00/s'), shown.join());
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(problems, []);
     } finally {
       await close();
+    }
+  });
+}
+
+/** What is worn, as { slot: [id, rarity] }. */
+const wearing = (worn) => (state) => {
+  for (const slot of Object.keys(state.equipped)) {
+    const [id, rarity] = worn[slot] ?? [];
+    const make = ['primary', 'sidearm'].includes(slot) ? makeGun : makeGear;
+    state.equipped[slot] = id ? make(state, state, id, rarity) : null;
+  }
+};
+
+atBothSizes('each worn piece shows its main stats on its tile, and an empty slot none', () => ({
+  state: game(wearing({ primary: ['arifle', 0], armor: ['armor3', 0], backpack: ['backpack3', 0] })),
+}), async (page) => {
+  const { equipped } = await saved(page);
+  await seen(page.getByText(outfitText(equipped)));
+  for (const [slot, name] of [['primary', /^Primary/], ['armor', /^Armor/], ['backpack', /^Backpack/]]) {
+    const tile = page.locator('button.slot').filter({ hasText: name });
+    const { rows, said } = glance(equipped[slot]);
+    assert.deepEqual(await tile.locator('.slot-stat').evaluateAll((nodes) => nodes.map((node) => [...node.children].map((part) => part.textContent))), rows);
+    await seen(page.getByRole('button', { name: said, includeHidden: false }));
+  }
+  assert.equal(await page.locator('.slot.vacant').count(), 5);
+  assert.equal(await page.locator('.slot.vacant .slot-stat').count(), 0);
+  // It still opens to show everything.
+  await button(page, /^Armor/).click();
+  await seen(page.getByText('Protects chest, stomach, arms and legs', { exact: true }));
+});
+
+const OUTFITS = [
+  { primary: ['ashotgun', 3], sidearm: ['mpistol', 1], helmet: ['helmet3', 1], armor: ['armor3', 1], rig: ['rig3', 1], backpack: ['backpack3', 1], boots: ['boots2', 1], tool: ['tool2', 1] },
+  { primary: ['burst', 1], sidearm: ['hcannon', 1], helmet: ['helmet2', 1], armor: ['armor2', 1], rig: ['rig2', 1], backpack: ['backpack2', 1], boots: ['boots3', 1], tool: ['tool3', 1] },
+  { primary: ['pump', 1], sidearm: ['lpistol', 1], helmet: ['helmet1', 1], armor: ['armor1', 1], rig: ['rig1', 1], backpack: ['backpack1', 1], boots: ['boots1', 1], tool: ['tool1', 1] },
+];
+for (const width of [320, 360, 375, 700, 1000, 1280]) {
+  test(`no text on a gear tile is cut off or runs into another (${width} wide)`, async () => {
+    for (const outfit of OUTFITS) {
+      const { page, close, problems } = await open({ width, height: 800, state: game(wearing(outfit)) });
+      try {
+        await page.evaluate(() => document.fonts.ready);
+        await seen(page.locator('.slot-stat').first());
+        const wrong = await page.evaluate(() => [...document.querySelectorAll('button.slot')].flatMap((tile) => {
+          const box = tile.getBoundingClientRect();
+          const lines = [...tile.querySelectorAll('.slot-name, b, .slot-sub, .slot-stat > *')].filter((node) => node.textContent).flatMap((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return [...range.getClientRects()].map((rect) => ({ text: node.textContent, node, rect }));
+          });
+          const out = lines.filter(({ rect }) => rect.left < box.left || rect.right > box.right - 4 || rect.bottom > box.bottom);
+          const met = lines.filter((a) => lines.some((b) => a.node !== b.node
+            && a.rect.left < b.rect.right - 0.5 && b.rect.left < a.rect.right - 0.5 && a.rect.top < b.rect.bottom - 3 && b.rect.top < a.rect.bottom - 3));
+          return [...out.map(({ text }) => `${text} sticks out`), ...met.map(({ text }) => `${text} runs into another`)];
+        }));
+        assert.deepEqual(wrong, []);
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
     }
   });
 }
