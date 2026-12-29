@@ -1,0 +1,480 @@
+// The container, backpack and rig on the run screen.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ITEMS } from '../../src/data/items.js';
+import { makeGear, makeGun } from '../../src/sim/equipment.js';
+import { startFight } from '../../src/sim/fight.js';
+import { bagWith, placedShape } from '../../src/sim/grid.js';
+import { fightingText } from '../../src/sim/nowText.js';
+import { beginRun, stepRun } from '../../src/sim/run.js';
+import { newSearch } from '../../src/sim/search.js';
+import { kitSupplies } from '../../src/state/state.js';
+import { equipped, game } from './games.js';
+import { atBothSizes, eventually, open, runScreen, seen, snapshot } from './helpers.js';
+
+const stacksOf = (list) => list.map((item) => (typeof item === 'string' ? { id: item, n: 1 } : item));
+
+/**
+ * A runner alone on the map with a crate just opened, about to identify the first of these `items`. The next
+ * container is far away. `pack` and `rig` are what is carried, in grids of `packGrid` and `rigGrid`.
+ */
+function searching(items, { equipment = () => [], pack = [], packGrid = [5, 5], rig, rigGrid = [4, 4], grid = [5, 4], change } = {}) {
+  const state = game(change);
+  beginRun(state, 'blocks', kitSupplies());
+  const { run } = state;
+  Object.assign(run, {
+    pos: [20, 20], groups: [], area: 0, t: 30,
+    containers: [{ id: 1, area: 0, type: 'crate', x: 20, y: 20, open: true }, { id: 2, area: 0, type: 'shelf', x: 160, y: 100, open: false }],
+    pack: bagWith(packGrid, stacksOf(pack)),
+  });
+  if (rig) run.rig = { ...bagWith(rigGrid, rig), held: [] };
+  run.search = newSearch({ from: 1, group: null }, { items: stacksOf(items), equipment: equipment(state) }, grid);
+  stepRun(state); // the runner turns to it
+  assert.equal(run.phase, 'identify');
+  return state;
+}
+
+/** On the way to the first container. */
+function walking() {
+  const state = searching(['beans']);
+  Object.assign(state.run, { phase: 'walk', target: 2, search: null, now: 'Walking to a shelf in ValuMart' });
+  state.run.containers[0].open = false;
+  return state;
+}
+
+const grid = (page, name) => page.getByRole('group', { name, exact: true });
+const itemsIn = (page, name) => grid(page, name).getByRole('button');
+const labels = (page, name) => itemsIn(page, name).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
+const findLine = (page) => page.getByRole('group', { name: 'Latest find' });
+const isUnknown = (text) => text.startsWith('Not identified yet');
+const allKnown = async (page) => !(await labels(page, 'Container')).some(isUnknown);
+const settled = (page) => page.waitForFunction(() => !document.querySelector('.run').getAnimations({ subtree: true }).length);
+
+/** Where everything in a grid is, in squares, and how big a square is in px. */
+const layout = (page, name) => grid(page, name).evaluate((node) => {
+  const box = node.getBoundingClientRect();
+  const square = box.height / Number(node.style.getPropertyValue('--h'));
+  const squares = (px) => Math.round((px / square) * 100) / 100;
+  const items = [...node.querySelectorAll('li')].map((item) => {
+    const { left, top, width, height } = item.getBoundingClientRect();
+    return [left - box.left, top - box.top, width, height].map(squares);
+  });
+  return { x: box.x, y: box.y, width: box.width, height: box.height, square, wide: box.width / square, items };
+});
+
+const byPlace = (a, b) => a[1] - b[1] || a[0] - b[0];
+
+async function onPage(options, body) {
+  const { page, close, problems } = await open(options);
+  try {
+    await seen(runScreen(page));
+    await body(page);
+    assert.deepEqual(problems, []);
+  } finally {
+    await close();
+  }
+}
+
+atBothSizes('an opened container shows dark shapes that light up one by one', () => ({
+  state: searching(['bust', 'beans', 'vinyl', 'paper']),
+}), async (page) => {
+  const first = await labels(page, 'Container');
+  assert.equal(first.length, 4);
+  assert.ok(first.every(isUnknown), first.join(' | '));
+  assert.equal(await itemsIn(page, 'Container').getByText('?').count(), 4);
+  assert.deepEqual((await layout(page, 'Container')).items[0], [0, 0, 2, 2], 'of its real size');
+  assert.equal(await grid(page, 'Container').locator('.scan').count(), 1, 'one shows how far along it is');
+
+  const steps = [];
+  await eventually(async () => {
+    const known = (await labels(page, 'Container')).map((text) => !isUnknown(text));
+    if (String(known) !== String(steps.at(-1))) steps.push(known);
+    return known.every(Boolean);
+  }, 'everything is known', 200);
+  assert.deepEqual(steps, [0, 1, 2, 3, 4].map((n) => [0, 1, 2, 3].map((i) => i < n)));
+  assert.match((await labels(page, 'Container')).join(' | '), /^Bronze bust, Rare.*Canned beans, Common/);
+});
+
+atBothSizes('a known item ends up in the backpack at the place the rules gave it', () => ({
+  state: searching(['bust', 'bandage', 'vinyl'], {
+    equipment: (state) => [makeGun(state, state, 'arifle', 2)],
+    pack: ['beans', 'paper', 'water'], packGrid: [4, 6],
+  }),
+}), async (page) => {
+  await eventually(() => allKnown(page), 'everything is known', 200);
+  await settled(page);
+  const { run: { pack, rig } } = await snapshot(page);
+  assert.deepEqual(pack.stacks.map(({ id }) => id).sort(), ['arifle', 'beans', 'bust', 'paper', 'vinyl', 'water']);
+  for (const [name, { stacks }] of [['Backpack', pack], ['Rig', rig]]) {
+    const { items } = await layout(page, name);
+    assert.deepEqual(items.sort(byPlace), stacks.map((stack) => [stack.x, stack.y, ...placedShape(stack)]).sort(byPlace));
+  }
+  assert.ok((await labels(page, 'Backpack')).some((text) => /^Rare Assault rifle/.test(text)));
+});
+
+test('a gun lies on its side where the rules turned it', async () => {
+  const state = searching(['beans'], { packGrid: [2, 5] });
+  const { run } = state;
+  run.pack = bagWith([2, 5], [{ id: 'arifle', n: 1, inst: makeGun(state, state, 'arifle', 2) }]);
+  assert.equal(run.pack.stacks[0].turned, true);
+  await onPage({ width: 375, height: 812, state }, async (page) => {
+    const art = await itemsIn(page, 'Backpack').first().locator('svg').boundingBox();
+    assert.ok(art.height > art.width * 1.5, `the rifle is ${art.width} by ${art.height}`);
+  });
+});
+
+const SCREENS = [[320, 640], [360, 740], [375, 812], [568, 320], [667, 375], [812, 375], [768, 1024], [1000, 700], [1280, 800]];
+const BAGS = [[[4, 2], [4, 2]], [[5, 6], [4, 4]], [[6, 6], [4, 5]], [[6, 8], [4, 6]]];
+
+test('squares are at least 26 px and nothing overlaps at 360, 375, 812x375 and 1280', async () => {
+  const full = ([w, h], id) => Array.from({ length: w * h }, () => ({ id, n: 1 }));
+  for (const [width, height] of SCREENS) {
+    for (const [packGrid, rigGrid] of BAGS) {
+      const state = searching(['bust', 'oil', 'beans', 'fuel', 'wire'], {
+        packGrid, rigGrid, pack: full(packGrid, 'moonrock'), rig: full(rigGrid, 'r_light'),
+      });
+      await onPage({ width, height, state }, async (page) => {
+        const at = `${width}×${height}, backpack ${packGrid.join('×')}`;
+        const grids = [];
+        for (const name of ['Container', 'Backpack', 'Rig']) grids.push(await layout(page, name));
+        const [box, pack, rig] = grids;
+        for (const { square, x, width: wide } of grids) {
+          assert.ok(square >= 26, `${at}: squares of ${square} px`);
+          assert.ok(Math.abs(square - box.square) < 0.1, `${at}: the same size everywhere`);
+          assert.ok(x >= 0 && x + wide <= width, `${at}: from ${x} to ${x + wide}`);
+        }
+        assert.deepEqual([box, pack, rig].map(({ wide }) => Math.round(wide)), [5, packGrid[0], rigGrid[0]], at);
+        assert.equal(pack.items.length, packGrid[0] * packGrid[1]);
+        for (const { items } of grids) {
+          const clash = ([ax, ay, aw, ah], [bx, by, bw, bh]) => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+          assert.ok(!items.some((a, i) => items.slice(i + 1).some((b) => clash(a, b))), `${at}: items overlap`);
+        }
+        const covered = await page.evaluate(() => {
+          const parts = [...document.querySelectorAll('.run > :not(.run-side), .run-side > :not(.run-again)')].filter((node) => node.getClientRects().length);
+          const boxes = parts.map((node) => [node.className, node.getBoundingClientRect()]);
+          const isOver = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+          return boxes.flatMap(([name, a], i) => boxes.slice(i + 1).filter(([, b]) => isOver(a, b)).map(([other]) => `${name} and ${other}`));
+        });
+        assert.deepEqual(covered, [], at);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${at}: no scrolling sideways`);
+      });
+    }
+  }
+});
+
+for (const [width, height] of [[360, 740], [375, 812], [1280, 800]]) {
+  test(`container and backpack are side by side, with the largest backpack (${width}×${height})`, async () => {
+    await onPage({ width, height, state: searching(['bust'], { packGrid: [6, 7] }) }, async (page) => {
+      const [box, pack] = [await layout(page, 'Container'), await layout(page, 'Backpack')];
+      assert.ok(box.x + box.width < pack.x);
+      assert.ok(pack.y < box.y + box.height && box.y < pack.y + pack.height);
+    });
+  });
+}
+
+/** Notes every place that a part of the run screen has been in. */
+const watchPlaces = (page) => page.evaluate(() => {
+  const parts = ['.map-frame', '.now-box', '.gun', '.pack .grid', '.rig .grid', '.loot', '.picked', '.vitals', '.run-again .again', '.box-room'];
+  window.places = new Set();
+  const look = () => {
+    window.places.add(parts.map((part) => {
+      const { x, y } = document.querySelector(part).getBoundingClientRect();
+      return `${part} ${Math.round(x)},${Math.round(y)}`;
+    }).join(' '));
+    requestAnimationFrame(look);
+  };
+  look();
+});
+
+atBothSizes('nothing on the run screen moves while searching', () => ({
+  state: (() => {
+    // A full backpack, so that things are dropped and left behind, and a second container of another size.
+    const state = searching(['sunflower', 'cloth', { id: 'm_heavy_x', n: 2, rounds: [20, 20] }, 'bandage', 'rice'], {
+      pack: ['beans', 'wire', 'photo', 'phone', 'scrapm', 'poster', 'cloth'].map((id) => ({ id, n: ITEMS[id].stack })), packGrid: [4, 3],
+    });
+    Object.assign(state.run.containers[1], { x: 28, y: 25 }); // on the way out
+    return state;
+  })(),
+  query: '?speed=2',
+}), async (page) => {
+  await watchPlaces(page);
+  await eventually(async () => (await snapshot(page)).run.containers[1].open, 'the next container is opened', 300);
+  await eventually(() => allKnown(page), 'and searched', 300);
+  const places = await page.evaluate(() => [...window.places]);
+  assert.equal(places.length, 1, places.join('\n'));
+});
+
+atBothSizes('tapping an item names it with its rarity', () => ({
+  state: searching(['oil', 'bust', 'beans'], {
+    pack: [{ id: 'paper', n: 3 }, 'master'],
+    rig: [{ id: 'm_light', n: 2, rounds: [30, 12] }, { id: 'r_heavy', n: 25 }],
+  }),
+}), async (page, { width }) => {
+  const said = page.locator('.picked');
+  const tap = (locator) => (width < 500 ? locator.tap() : locator.click());
+  const item = (name, text) => grid(page, name).getByRole('button', { name: text });
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await height();
+  await item('Backpack', /^Water-stained/).scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => scrollY);
+  await tap(item('Backpack', /^Water-stained/));
+  assert.match(await said.textContent(), /^Water-stained paperback ×3, Common, 1×2/);
+  await tap(item('Backpack', /^Lost master/));
+  assert.match(await said.textContent(), /^Lost master portrait, Epic, 2×3/);
+  assert.equal(await page.evaluate(() => scrollY), scroll);
+  await tap(itemsIn(page, 'Container').last());
+  assert.match(await said.textContent(), /^Not identified yet/);
+  await tap(item('Rig', /^Light magazine/));
+  assert.match(await said.textContent(), /^Light magazine ×2, Common, 42 of 60 rounds, 1×2/);
+  await tap(item('Rig', /^Heavy rounds/));
+  assert.match(await said.textContent(), /^Heavy rounds ×25, Common, 1×1/);
+  assert.equal(await height(), before, 'the page is as long as it was');
+});
+
+atBothSizes('items can be named with the keyboard', () => ({
+  state: searching(['oil', 'bust'], { pack: ['paper', 'master', 'beans'] }),
+}), async (page) => {
+  const said = page.locator('.picked');
+  const stops = await grid(page, 'Backpack').locator('button:not([tabindex="-1"])').count();
+  assert.equal(stops, 1, 'one stop for the whole grid');
+  await grid(page, 'Backpack').locator('button:not([tabindex="-1"])').focus();
+  await page.keyboard.press('ArrowRight');
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+  assert.match(await focused(), /^Lost master portrait, Epic/);
+  assert.match(await said.textContent(), /^Lost master portrait, Epic/);
+  await page.keyboard.press('ArrowLeft');
+  assert.match(await said.textContent(), /^Water-stained paperback, Common/);
+  await page.keyboard.press('Escape');
+  assert.match(await said.textContent(), /^Tap an item/);
+});
+
+test('reduced motion places items at once', async () => {
+  for (const [width, height] of [[375, 812], [1280, 800]]) {
+    await onPage({ width, height, state: searching(['bust', 'vinyl']), reducedMotion: 'reduce' }, async (page) => {
+      // In the frame in which it becomes known, it is where it belongs, and nothing moves.
+      const { places, moving } = await page.evaluate(async () => {
+        const pack = document.querySelector('.pack .grid');
+        while (!pack.querySelector('li')) await new Promise(requestAnimationFrame);
+        const [item, box] = [pack.querySelector('li').getBoundingClientRect(), pack.getBoundingClientRect()];
+        return { places: [item.x - box.x, item.y - box.y], moving: document.querySelector('.run').getAnimations({ subtree: true }).length };
+      });
+      assert.deepEqual(places.map(Math.round), [0, 0]);
+      assert.equal(moving, 0);
+    });
+  }
+});
+
+atBothSizes('a find lights up where it lay, then moves to its place', () => ({
+  state: searching(['bust', 'vinyl', 'beans']),
+}), async (page) => {
+  const { start, end } = await page.evaluate(async () => {
+    const pack = document.querySelector('.pack .grid');
+    while (!pack.querySelector('li')) await new Promise(requestAnimationFrame);
+    const node = pack.querySelector('li');
+    const lay = document.querySelector('.box .grid li').getBoundingClientRect();
+    const middle = (rect) => [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    const away = (from) => Math.hypot(...middle(node.getBoundingClientRect()).map((n, i) => n - middle(from)[i]));
+    const begun = away(lay);
+    await Promise.all(node.getAnimations({ subtree: true }).map(({ finished }) => finished));
+    return { start: begun, end: away(lay) };
+  });
+  assert.ok(start < 3, `it starts ${start} px from where it lay`);
+  assert.ok(end > 100, `it ends ${end} px from there`);
+});
+
+atBothSizes('the page never shows what an unknown item is, also not in its text or attributes', () => ({}), async (page) => {
+  const result = await page.evaluate(async () => {
+    const { runView } = await import('/src/ui/runView.js');
+    const { newSearch } = await import('/src/sim/search.js');
+    const { newState } = await import('/src/state/state.js');
+    const { go } = await import('/src/sim/home.js');
+    const { stepRun } = await import('/src/sim/run.js');
+    const { makeGun } = await import('/src/sim/equipment.js');
+    // What each screen is made of, with the same shapes and the same first item.
+    const screen = (ids, gun, rarity) => {
+      const state = newState(1, 0);
+      go(state, 'blocks');
+      Object.assign(state.run, { groups: [], pos: [20, 20] });
+      Object.assign(state.run.containers[0], { type: 'crate', open: true });
+      const found = { items: ids.map((id) => ({ id, n: 1 })), equipment: [makeGun(state, state, gun, rarity)] };
+      state.run.search = newSearch({ from: state.run.containers[0].id, group: null }, found, [5, 4]);
+      Object.assign(state.run, { target: null });
+      while (state.run.phase !== 'identify') stepRun(state);
+      const view = runView({ state, time: () => 0, speed: 1 });
+      document.body.append(view);
+      const parts = [];
+      const look = () => {
+        view.update();
+        parts.push(view.outerHTML);
+      };
+      look();
+      while (!state.run.search.stacks[0].known) {
+        view.play(stepRun(state));
+        look();
+      }
+      const places = [...view.querySelectorAll('.box li')].map((node) => JSON.stringify(getComputedStyle(node.firstChild).backgroundColor));
+      view.remove();
+      return { parts, order: state.run.search.stacks.map(({ id }) => id), places: places.slice(1) };
+    };
+    const dull = screen(['oil', 'beans', 'water'], 'smg', 0);
+    const rich = screen(['oil', 'moonrock', 'gutenberg'], 'hsmg', 3);
+    return { dull, rich };
+  });
+  const { dull, rich } = result;
+  assert.notDeepEqual(dull.order, rich.order);
+  assert.equal(dull.order[0], rich.order[0], 'only the first is the same');
+  assert.ok(dull.parts.length > 5);
+  assert.deepEqual(dull.parts, rich.parts);
+  assert.deepEqual(dull.places, rich.places);
+});
+
+atBothSizes('what is left behind is dimmed and said, and what is dropped leaves visibly', () => ({
+  state: searching(['cloth', 'sunflower'], {
+    pack: ['beans', 'wire', 'photo', 'phone', 'scrapm', 'poster'].map((id) => ({ id, n: 1 })), packGrid: [3, 3],
+    equipment: (state) => [makeGun(state, state, 'arifle', 0)],
+  }),
+}), async (page) => {
+  await page.evaluate(() => {
+    window.texts = new Set();
+    window.gone = 0;
+    const look = () => {
+      window.texts.add(document.querySelector('.loot').textContent);
+      window.gone = Math.max(window.gone, document.querySelectorAll('.pack .going').length);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await eventually(() => allKnown(page), 'everything is known', 200);
+  await settled(page);
+  const { texts, gone } = await page.evaluate(() => ({ texts: [...window.texts].join(' | '), gone: window.gone }));
+  assert.match(texts, /Swapped .+ for Van Gogh sunflower study/);
+  assert.match(texts, /Common Assault rifle left behind/);
+  assert.ok(gone > 0, 'the dropped ones are seen to go');
+  assert.equal(await page.locator('.going').count(), 0, 'and are gone');
+  assert.match((await labels(page, 'Container')).join(' | '), /Common Assault rifle, 2×4, left behind/);
+});
+
+atBothSizes('between containers the last one stays, dimmed', () => ({
+  state: searching(['beans', 'cloth']),
+}), async (page) => {
+  const isDim = () => grid(page, 'Container').evaluate((node) => node.classList.contains('dim'));
+  assert.equal(await isDim(), false);
+  await eventually(async () => /^Walking/.test(await page.getByTestId('now').textContent()), 'the runner moves on', 200);
+  assert.equal(await isDim(), true);
+  assert.equal((await labels(page, 'Container')).length, 2);
+});
+
+atBothSizes('before the first container there is an empty box with a line in it', () => ({ state: walking() }), async (page) => {
+  await seen(page.locator('.box').getByText('Nothing opened yet'));
+  assert.equal(await itemsIn(page, 'Container').count(), 0);
+});
+
+atBothSizes('a container with nothing in it says so', () => ({
+  state: (() => {
+    const state = walking();
+    state.run.containers[0].open = true;
+    state.run.search = { from: 1, group: null, w: 5, h: 4, stacks: [], next: null };
+    return state;
+  })(),
+}), async (page) => {
+  await seen(page.locator('.box').getByText('Empty', { exact: true }));
+});
+
+atBothSizes('the rig shows how full magazines are, and those that had no room', () => ({
+  state: (() => {
+    const state = searching(['oil'], { rig: [{ id: 'm_pistol', n: 3, rounds: [18, 9, 0] }, { id: 'bandage', n: 2 }], rigGrid: [4, 2] });
+    state.run.rig.held = [{ id: 'm_light', n: 1, rounds: [7] }];
+    return state;
+  })(),
+}), async (page) => {
+  const fills = await grid(page, 'Rig').locator('.mag i').evaluateAll((nodes) => (
+    nodes.map((node) => node.getBoundingClientRect().height / node.parentElement.clientHeight)));
+  assert.deepEqual(fills.map((share) => Math.round(share * 10) / 10), [1, 0.5, 0]);
+  await seen(page.getByText('No room in the rig'));
+  assert.deepEqual(await labels(page, 'No room in the rig'), ['Light magazine, Common, 7 of 30 rounds, 1×2']);
+});
+
+atBothSizes('the live region announces rare and better finds, and stays quiet for the rest', () => ({
+  state: searching(['beans', 'bust', 'cloth', 'paper']),
+}), async (page) => {
+  await page.evaluate(() => {
+    window.said = [];
+    const region = document.querySelector('#runner > [role=status]');
+    new MutationObserver(() => window.said.push(region.textContent.trim())).observe(region, { subtree: true, childList: true, characterData: true });
+  });
+  await eventually(() => allKnown(page), 'everything is known', 200);
+  assert.deepEqual(await page.evaluate(() => window.said), ['Rare find: Bronze bust']);
+});
+
+atBothSizes('at high speed no backlog of movement builds up', () => ({
+  state: game(() => {}, 3), query: '?speed=60',
+}), async (page) => {
+  await page.getByRole('button', { name: /^Go/ }).click();
+  await seen(runScreen(page));
+  const most = await page.evaluate(async () => {
+    let [count, stray, seenAny] = [0, 0, 0];
+    for (let n = 0; n < 120 && !document.querySelector('.run').hidden; n++) {
+      const running = [...document.querySelectorAll('.run .moving')];
+      count = Math.max(count, running.length);
+      stray = Math.max(stray, document.querySelectorAll('.run .fx > *').length);
+      seenAny += document.querySelectorAll('.pack li').length;
+      await new Promise(requestAnimationFrame);
+    }
+    return { count, stray, seenAny };
+  });
+  assert.ok(most.seenAny > 0);
+  assert.ok(most.count <= 24, `${most.count} items on the move`);
+  assert.ok(most.stray <= 24, `${most.stray} effects`);
+});
+
+/** In a fight with these guards, and on the way out. */
+function fighting(kinds) {
+  const state = searching(['beans'], { change: equipped() });
+  const group = { id: 1, area: 0, x: 22, y: 22, done: false, guards: kinds.map((kind) => ({ kind, hp: 50 })) };
+  Object.assign(state.run, {
+    groups: [group], phase: 'fight', fight: startFight(group), now: fightingText(group), leaving: 'supplies', target: 'exit',
+  });
+  return state;
+}
+
+for (const [width, height] of [[568, 320], [667, 375]]) {
+  test(`run again covers none of the gun in a fight with a mixed group (${width}×${height})`, async () => {
+    await onPage({ width, height, state: fighting(['riot', 'enforcer', 'enforcer']) }, async (page) => {
+      assert.match(await page.getByTestId('now').textContent(), /^Fighting a riot trooper and 2 enforcers/);
+      await seen(page.getByTestId('why'));
+      const [gun, bar, tabs] = [await page.locator('.gun').boundingBox(), await page.locator('.run-again').boundingBox(), await page.locator('#tabs').boundingBox()];
+      assert.ok(gun.y + gun.height <= bar.y || gun.x + gun.width <= bar.x, `the gun is ${JSON.stringify(gun)}, run again ${JSON.stringify(bar)}`);
+      assert.ok(gun.y + gun.height <= tabs.y, 'nor do the tabs');
+    });
+  });
+}
+
+for (const [width, height] of [[320, 640], [360, 740], [375, 812], [568, 320], [812, 375], [1280, 800]]) {
+  test(`the grids stay where they are when the longest fight begins (${width}×${height})`, async () => {
+    const places = [];
+    for (const state of [searching(['beans'], { change: equipped() }), fighting(['enforcer', 'riot', 'marksman', 'medic'])]) {
+      const at = [];
+      places.push(at);
+      await onPage({ width, height, state }, async (page) => {
+        for (const name of ['Container', 'Backpack']) at.push(Math.round((await layout(page, name)).y));
+      });
+    }
+    assert.deepEqual(places[0], places[1]);
+  });
+}
+
+atBothSizes('a find whose container is no longer on screen still gets to its place', () => ({}), async (page) => {
+  const moved = await page.evaluate(async () => {
+    const { gridView } = await import('/src/ui/gridView.js');
+    const [box, pack] = [gridView({ label: 'From' }), gridView({ label: 'To' })];
+    document.body.append(box, pack);
+    box.update({ w: 5, h: 4, stacks: [] });
+    pack.update({ w: 5, h: 5, stacks: [{ key: 1, x: 2, y: 3, w: 1, h: 1, known: true, id: 'beans', n: 1, rarity: 0 }] });
+    pack.bringIn(1, box.itemOf(0) ?? box, false);
+    await Promise.all(pack.getAnimations({ subtree: true }).map(({ finished }) => finished));
+    const { style, className } = pack.itemOf(1);
+    return [style.getPropertyValue('--x'), style.getPropertyValue('--y'), className];
+  });
+  assert.deepEqual(moved, ['2', '3', '']);
+});

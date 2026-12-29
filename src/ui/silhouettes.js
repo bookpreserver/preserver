@@ -48,6 +48,23 @@ const gunArt = (id) => svg('0 0 64 24', `<path fill-rule="evenodd" d="${GUNS[id]
 const gearArt = (id) => svg('0 0 24 24', `<path d="${GEAR[id]}"/>`, 'icon');
 export const equipmentArt = (id) => (GUNS[id] ? gunArt(id) : gearArt(id));
 
+const crops = new Map(); // id to the viewBox that fits its drawing
+
+/** The picture of something with the empty edges cut off, so that it fills the squares it takes. */
+export function cropped(id, art) {
+  if (!crops.has(id)) {
+    const probe = art.cloneNode(true);
+    probe.style.cssText = 'position: fixed; visibility: hidden';
+    document.body.append(probe);
+    const { x, y, width, height } = probe.getBBox();
+    probe.remove();
+    const edge = GUNS[id] ? 0 : 1; // half the width of a line, which the box leaves out
+    crops.set(id, [x - edge, y - edge, width + 2 * edge, height + 2 * edge].map((n) => n.toFixed(1)).join(' '));
+  }
+  art.setAttribute('viewBox', crops.get(id));
+  return art;
+}
+
 // The runner from the front, on a 120 by 224 grid, so their right arm is on the left.
 export const BODY = {
   viewBox: '0 0 120 224',

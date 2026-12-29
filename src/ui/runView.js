@@ -8,14 +8,16 @@ import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
 import { el, setText, show } from './dom.js';
 import { duration, number, shortMoney } from './format.js';
+import { pickedLine } from './gridView.js';
 import { icon } from './icons.js';
 import { showLoot } from './lootbox.js';
 import { drawMap, fitCanvas } from './mapCanvas.js';
 import { createFx, playEvents, trackRunner } from './mapFx.js';
-import { gunPanel, haulPanel, vitals } from './runPanels.js';
+import { boxPanel, gunPanel, LARGEST, packPanel, rigPanel, vitals } from './runPanels.js';
 import { summaryLine } from './summary.js';
 
 const BEHIND = 220; // ms the map is behind the game, so that there is always a next step to move to
+const MOST_FINDS = 3; // the latest of a batch that are seen moving
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The map and the same facts in words. */
@@ -62,6 +64,16 @@ const latestFind = (events) => events.findLast(({ type, cash, coins, stacks }) =
 /** Where an event found it, in a word or two. Guards' drops have no container. */
 const sourceOf = (run, { container, from = container ?? null }) => titleOf(run, { from });
 
+/** The stacks of the search on screen that these events identified, as events with the `index` in it. */
+function findsAt(search, events) {
+  if (!search) return [];
+  const latest = events.slice(events.findLastIndex(({ type }) => type === 'opened' || type === 'looted') + 1);
+  const found = latest.filter(({ type, from }) => type === 'identified' && from === search.from);
+  // They are identified in order, so these are the last of the known ones.
+  const known = search.stacks.filter((stack) => stack.known).length;
+  return found.map((event, i) => ({ ...event, index: known - found.length + i }));
+}
+
 export function runView(ctx) {
   const title = el('h2', { tabIndex: -1 });
   const time = el('span', { class: 'time' });
@@ -73,9 +85,13 @@ export function runView(ctx) {
   const loot = el('div', { class: 'loot', role: 'group', 'aria-label': 'Latest find' });
   const body = vitals();
   const gun = gunPanel();
-  const haul = haulPanel();
+  const box = boxPanel();
+  const pack = packPanel();
+  const rig = rigPanel();
+  const picked = pickedLine([box.grid, pack.grid, rig.grid, rig.heldGrid], 'Tap an item to see what it is.');
   const again = againButton(ctx, 'again-reason-run');
   let shown = null; // the run on screen
+  let finds = []; // the latest to show moving
 
   const node = el('div', { class: 'run', role: 'group', 'aria-label': 'Run in progress' },
     el('div', { class: 'run-head' },
@@ -85,7 +101,8 @@ export function runView(ctx) {
     map,
     el('div', { class: 'now-box' }, now, why),
     body,
-    el('div', { class: 'run-side' }, loot, gun, haul, el('div', { class: 'run-again' }, again.button, again.reason)));
+    el('div', { class: 'run-side' },
+      el('div', { class: 'grids' }, box, pack), loot, picked, gun, rig, el('div', { class: 'run-again' }, again.button, again.reason)));
 
   /**
    * Shows what just happened. Called after every step, also while another tab is open. `last` is the
@@ -97,12 +114,33 @@ export function runView(ctx) {
     if (!run) return;
     if (run !== shown) {
       shown = run;
+      const sizes = { 'box-w': LARGEST[0], 'box-h': LARGEST[1], 'pack-w': run.pack.w, 'rig-w': run.rig.w };
+      for (const [name, size] of Object.entries(sizes)) node.style.setProperty(`--${name}`, size);
       loot.replaceChildren(el('p', { class: 'loot-none' }, last ? `Last run: ${summaryLine(last)}.` : 'What the runner finds shows up here.'));
     }
     const current = events.slice(events.findLastIndex(({ type }) => type === 'finished') + 1);
+    finds = findsAt(run.search, current).slice(-MOST_FINDS);
     const find = latestFind(current);
     if (find) showLoot(loot, find, sourceOf(run, find));
   };
+
+  /** Draws the container, backpack and rig, with the latest finds on their way from one to the other. */
+  function updateGrids(state) {
+    const { pack: { stacks }, rig: { stacks: rigged, held } } = state.run;
+    const bags = [[pack.grid, stacks], [rig.grid, rigged], [rig.heldGrid, held]];
+    const before = new Set(bags.flatMap(([grid, list]) => list.filter((stack) => grid.itemOf(stack))));
+    for (const panel of [box, pack, rig]) panel.update(state);
+    for (const { index, id, inst, kept } of finds) {
+      box.grid.light(index);
+      if (!kept) continue;
+      const [grid, stack] = bags.map(([where, list]) => [where, list.findLast((each) => each.id === id && each.inst?.uid === inst?.uid)])
+        .find(([, found]) => found) ?? [];
+      // At high speed the next container can be on screen already.
+      grid?.bringIn(stack, box.grid.itemOf(index) ?? box.grid, before.has(stack));
+    }
+    finds = [];
+    picked.update();
+  }
 
   node.update = () => {
     const { state } = ctx;
@@ -119,7 +157,7 @@ export function runView(ctx) {
     if (show(why, reason && run.now !== reason)) setText(why, reason);
     body.update(state);
     gun.update(state);
-    haul.update(state);
+    updateGrids(state);
     again.update();
   };
   return node;

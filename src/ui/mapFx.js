@@ -15,7 +15,6 @@ const LIFE = { tracer: 170, beam: 220, spread: 190, bite: 240, number: 900, miss
 const APART = 45; // ms between shots that came at the same moment
 const MERGE = 300; // ms after a hit within which the next on the same target adds to its number
 const SHAKE = 260; // ms
-const OPENING = 420; // ms before finds show on the map, when the lootbox opens too
 const STAND = 2.6; // map units the runner is drawn from the container they search
 const SAMPLES = 6;
 
@@ -56,7 +55,7 @@ function add(fx, kind, more, delay = 0) {
   if (fx.list.length > MAX_EFFECTS) fx.list.shift();
 }
 
-const pop = (fx, place, text, colour, line = 0, delay = 0) => add(fx, 'pop', { place, text, colour, line }, delay + line * 120);
+const pop = (fx, place, text, colour, line = 0, more = {}) => add(fx, 'pop', { place, text, colour, line, ...more }, line * 120);
 
 /** Shows damage, added to the number already over the same target if that is fresh. */
 function addNumber(fx, { to, place, dmg, crit, colour }) {
@@ -112,9 +111,12 @@ function findsOf({ type, id, inst, rarity, kept, cash, coins }) {
 
 function playFinds(fx, place, event) {
   const finds = findsOf(event);
-  finds.forEach(({ text, rarity }, line) => pop(fx, place, text, rarity === undefined ? 'white' : `rarity-${rarity}`, line, OPENING));
+  // The next find comes before the last has faded, and at the same place.
+  if (finds.length) fx.list = fx.list.filter(({ isFind }) => !isFind);
+  finds.forEach(({ text, rarity }, line) => (
+    pop(fx, place, text, rarity === undefined ? 'white' : `rarity-${rarity}`, line, { isFind: true })));
   const empty = event.stacks === 0 && !finds.length;
-  if (!fx.reduced && (finds.length || empty)) add(fx, 'burst', { place, rarity: finds[0]?.rarity ?? null, empty }, OPENING);
+  if (!fx.reduced && (finds.length || empty)) add(fx, 'burst', { place, rarity: finds[0]?.rarity ?? null, empty });
 }
 
 function playEvent(fx, state, event, delay) {
