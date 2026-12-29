@@ -164,9 +164,10 @@ export function gridView({ label: name }) {
 
   const keyAt = (target) => [...rows].find(([, row]) => row.contains(target))?.[0];
 
-  list.addEventListener('click', ({ target }) => {
+  list.addEventListener('click', ({ target, detail }) => {
     const key = keyAt(target);
-    if (key !== undefined) pick(key);
+    // A second tap lets go of it. The keyboard, which has picked it on the way there, uses Escape.
+    if (key !== undefined) pick(key === picked && detail > 0 ? null : key);
   });
   list.addEventListener('focusin', ({ target }) => {
     if (target.matches(':focus-visible')) pick(keyAt(target));
@@ -264,14 +265,19 @@ export function gridView({ label: name }) {
   return node;
 }
 
-/** The line that names what was tapped in any of these grids, with a place of its own. Call `update` after theirs. */
-export function pickedLine(grids, hint) {
+/**
+ * The line that names what was tapped in any of these grids. Call `update` after theirs. It has a place of its
+ * own, but for a stack in one of the `upper` grids it is `over` the line above it where that is all there is in view.
+ */
+export function pickedLine(grids, upper, hint) {
   const name = el('b');
   const rest = el('span');
-  const node = el('p', { class: 'picked' }, name, rest);
+  const node = el('p', { class: 'picked' }, el('span', { class: 'picked-text' }, name, rest));
   node.update = () => {
     const stack = grids.map((grid) => grid.picked()).find(Boolean);
     const words = stack ? wordsFor(stack) : { name: '', rest: hint };
+    node.classList.toggle('none', !stack);
+    node.classList.toggle('over', upper.some((grid) => grid.picked()));
     setText(name, words.name);
     setText(rest, words.rest);
     setAttr(name, 'class', stack?.known && `rarity-${stack.rarity}`);
@@ -282,5 +288,6 @@ export function pickedLine(grids, hint) {
       node.update();
     };
   }
+  node.unpick = () => { for (const grid of grids) grid.unpick(); };
   return node;
 }

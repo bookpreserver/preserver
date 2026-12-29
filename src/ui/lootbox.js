@@ -6,7 +6,7 @@ import { el } from './dom.js';
 import { money, number } from './format.js';
 import { isGood } from './gridView.js';
 
-const MOST_NAMED = 2; // of the things dropped for a find
+const LONGEST = 42; // characters of the names of two things dropped for a find, or only one is named
 
 const times = (n) => (n > 1 ? ` ×${n}` : '');
 
@@ -30,7 +30,8 @@ function nameOf({ name, rarity, named, kept, left }) {
 
 /** What was given up for the find above it: "Swapped Canned beans, Wire ×3 and 1 more for it". */
 function swapText({ dropped }) {
-  const names = dropped.slice(0, MOST_NAMED).map(({ id, n, inst }) => (inst ? label(inst) : ITEMS[id].name + times(n)));
+  let names = dropped.slice(0, 2).map(({ id, n, inst }) => (inst ? label(inst) : ITEMS[id].name + times(n)));
+  if (names.join('').length > LONGEST) names = names.slice(0, 1);
   const more = dropped.length - names.length;
   const all = more ? `${names.join(', ')} and ${more} more` : names.join(' and ');
   return `Swapped ${all} for it`;

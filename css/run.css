@@ -3,12 +3,14 @@
   /* The room for container and backpack side by side, and the largest squares with which both fit in it. */
   --room: calc(100vw - max(var(--side), env(safe-area-inset-left)) - max(var(--side), env(safe-area-inset-right)));
   --between: 12px;
+  --find-height: 47px;
+  --row-gap: 6px;
   --sq: clamp(26px, round(down, (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)), 1px), 34px);
 
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   padding: 8px 0 calc(var(--dock-height) + 14px);
-  gap: 6px var(--between);
+  gap: var(--row-gap) var(--between);
 }
 
 .run > *,
@@ -175,22 +177,31 @@
   height: calc(var(--box-h) * var(--sq) + 1px);
 }
 
+/* On the grid, whatever its size. */
+.box-over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--w) * var(--sq));
+  height: calc(var(--h) * var(--sq));
+  pointer-events: none;
+}
+
 .box-text {
   position: absolute;
   inset: 0;
   display: grid;
-  padding: 8px;
+  padding: 0 8px;
   color: var(--dim);
   font-size: 13.5px;
   place-items: center;
-  pointer-events: none;
   text-align: center;
 }
 
 .lid {
   position: absolute;
   right: 18%;
-  bottom: calc(50% - 20px);
+  bottom: calc(50% - 16px);
   left: 18%;
   height: 4px;
 }
@@ -213,7 +224,7 @@
 .loot {
   position: relative;
   z-index: 1;
-  height: 47px;
+  height: var(--find-height);
   font-size: 13.5px;
   font-stretch: 78%;
   line-height: 15px;
@@ -389,6 +400,31 @@
   }
 }
 
+/* --- A phone: what is tapped in the container or backpack is named over the find, which is always in view --- */
+
+@media (max-width: 559px) {
+  .picked {
+    position: relative;
+    z-index: 2;
+  }
+
+  .picked.none {
+    visibility: hidden;
+  }
+
+  .picked.over .picked-text {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--row-gap));
+    left: 0;
+    height: var(--find-height);
+    padding: 1px 0 1px 9px;
+    background: var(--bg);
+    border-left: 3px solid #fff;
+    line-height: 15px;
+  }
+}
+
 /* --- A short phone: the grids and the find first, all above run again, and the gun below them --- */
 
 @media (max-width: 559px) and (max-height: 799px) {
@@ -400,8 +436,8 @@
       (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)),
       var(--tall) / max(var(--box-h), var(--pack-h))
     ), 1px), 34px);
+    --row-gap: 4px;
 
-    row-gap: 4px;
     padding-top: 4px;
   }
 
@@ -436,8 +472,8 @@
     font-stretch: 62%;
   }
 
-  .loot {
-    height: 62px;
+  .run {
+    --find-height: 62px;
   }
 
   .vitals {
@@ -621,8 +657,8 @@
     font-stretch: 62%;
   }
 
-  .loot {
-    height: 62px;
+  .run {
+    --find-height: 62px;
   }
 
   .vitals {

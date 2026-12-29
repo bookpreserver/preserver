@@ -110,7 +110,8 @@ export function boxPanel() {
   const grid = gridView({ label: 'Container' });
   const said = el('p', { class: 'box-text' });
   const lid = bar('lid');
-  const node = el('div', { class: 'box' }, head(title, ' ', count), el('div', { class: 'box-room' }, grid, said, lid));
+  const over = el('div', { class: 'box-over' }, said, lid);
+  const node = el('div', { class: 'box' }, head(title, ' ', count), el('div', { class: 'box-room' }, grid, over));
   node.grid = grid;
 
   node.update = (state) => {
@@ -122,9 +123,12 @@ export function boxPanel() {
     setText(said, emptyText(view, isOpening));
     if (show(lid, isOpening)) lid.update(view.progress);
     const stacks = (view?.stacks ?? []).map((stack, key) => ({ ...stack, key, progress: stack.active ? view.progress : 0 }));
+    const [w, h] = view ? [view.w, view.h] : LARGEST;
+    over.style.setProperty('--w', w);
+    over.style.setProperty('--h', h);
     grid.update({
       of: isOpening ? target : search,
-      w: view?.w ?? LARGEST[0], h: view?.h ?? LARGEST[1], stacks,
+      w, h, stacks,
       dim: !isOpening && phase !== 'identify',
     });
   };

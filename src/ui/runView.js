@@ -63,9 +63,15 @@ function mapPanel(ctx) {
 const findsIn = (events) => events.filter(({ type, cash, coins, stacks }) => (
   type === 'identified' || cash || coins || stacks === 0));
 
+/** Whether a find stays named for a while. */
+const isSpecial = ({ rarity, dropped }) => isGood(rarity) || dropped?.length > 0;
+
+/** The higher, the more it matters which find is named. */
+const rank = (event) => (isSpecial(event) ? 10 : 0) + (event.rarity ?? -1);
+
 /**
  * Chooses which find to name. A good one, or one that something was dropped for, stays for a while unless one
- * at least as rare comes. Of what is found meanwhile only the latest is kept, to be named after it.
+ * at least as rare comes. Of what is found meanwhile one is kept, to be named after it: the latest of the best.
  */
 function findPicker() {
   let named = null;
@@ -77,13 +83,13 @@ function findPicker() {
     const before = named;
     const name = (event) => {
       named = event;
-      waiting = null;
-      until = isGood(event.rarity) || event.dropped?.length ? time + STAYS : 0;
+      until = isSpecial(event) ? time + STAYS : 0;
+      if (event === waiting || (waiting && !isSpecial(waiting))) waiting = null;
     };
     if (waiting && time >= until) name(waiting);
     for (const event of findsIn(events)) {
       if (time >= until || event.rarity >= (named.rarity ?? 0)) name(event);
-      else waiting = event;
+      else if (!waiting || rank(event) >= rank(waiting)) waiting = event;
     }
     return named === before ? null : named;
   };
@@ -116,7 +122,7 @@ export function runView(ctx) {
   const box = boxPanel();
   const pack = packPanel();
   const rig = rigPanel();
-  const picked = pickedLine([box.grid, pack.grid, rig.grid, rig.heldGrid], 'Tap an item to see what it is.');
+  const picked = pickedLine([box.grid, pack.grid, rig.grid, rig.heldGrid], [box.grid, pack.grid], 'Tap an item to see what it is.');
   const again = againButton(ctx, 'again-reason-run');
   let shown = null; // the run on screen
   let finds = []; // the latest to show moving
@@ -134,6 +140,9 @@ export function runView(ctx) {
     body,
     el('div', { class: 'run-side' },
       el('div', { class: 'grids' }, box, pack), loot, picked, gun, rig, el('div', { class: 'run-again' }, again.button, again.reason)));
+
+  // Anything that is tapped beside the items lets go of the one that is named.
+  node.addEventListener('click', ({ target }) => { if (!target.closest('.grid-item')) picked.unpick(); });
 
   /**
    * Shows what just happened. Called after every step, also while another tab is open. `last` is the

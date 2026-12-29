@@ -569,6 +569,15 @@ atBothSizes('a good find, or one that something was swapped for, stays named for
   assert.deepEqual(await named(page, [[0, { ...vinyl, dropped: [{ id: 'beans', n: 1 }] }], [800, beans], [2100]]),
     ['Vinyl record', 'Vinyl record', 'Canned beans'], 'and so with a swap');
   assert.deepEqual(await named(page, [[0, beans], [800, cloth]]), ['Canned beans', 'Cloth scraps']);
+  const [oil, sunflower, tele] = [['master', 3], ['sunflower', 4], ['bust', 2]].map(([id, rarity]) => ({ id, rarity }));
+  assert.deepEqual(await named(page, [[0, oil], [800, bust], [1600, cloth], [2100], [4200]]),
+    ['Lost master portrait', 'Lost master portrait', 'Lost master portrait', 'Bronze bust', 'Bronze bust'], 'a better one that waits is not lost');
+  assert.deepEqual(await named(page, [[0, oil], [800, tele], [1600, sunflower], [3700]]).then((names) => names.slice(2)),
+    ['Van Gogh sunflower study', 'Bronze bust'], 'also when a still better one takes over');
+  assert.deepEqual(await named(page, [[0, oil], [800, { ...beans, dropped: [{ id: 'cloth', n: 1 }] }], [1600, vinyl], [2100]]).then((names) => names[3]),
+    'Canned beans', 'nor one that something was swapped for');
+  assert.deepEqual(await named(page, [[0, oil], [400, bust], [800, mbox], [2100], [4200]]).then((names) => names.slice(3)),
+    ['Music box', 'Music box'], 'and only one waits');
   assert.deepEqual(await named(page, [[0, bust, beans, cloth], [2100]]), ['Bronze bust', 'Cloth scraps'], 'also when they come at once');
 });
 
@@ -623,12 +632,122 @@ test('the find line never covers what is below it', async () => {
         const node = document.querySelector('.loot');
         showLoot(node, {
           type: 'identified', id: 'shakes', n: 3, rarity: 2, kept: 1, left: 2,
-          dropped: ['paper', 'phone', 'photo', 'scrapm'].map((id) => ({ id, n: 3 })),
+          dropped: ['photo', 'scrapm', 'paper', 'phone'].map((id) => ({ id, n: 3 })),
         }, 'Dropped by guards');
         return { text: node.textContent, needs: node.firstChild.offsetHeight, has: node.clientHeight };
       });
-      assert.match(text, /Swapped Water-stained paperback ×3, Pre-ban smartphone ×3 and 2 more for it/);
+      assert.match(text, /Swapped Darkroom photographs ×3, Scrap metal ×3 and 2 more for it/);
       assert.ok(needs <= has, `${width}×${height}: it takes ${needs} px and has ${has}`);
     });
   }
+});
+
+test('the longest finds and swaps there can be fit the find line', async () => {
+  for (const [width, height] of [[320, 640], [360, 640], [375, 812], [568, 320], [667, 375], [812, 375], [1000, 700], [1280, 800]]) {
+    await onPage({ width, height, state: searching(['beans']) }, async (page) => {
+      const { has, needs, text } = await page.evaluate(async () => {
+        const { showLoot } = await import('/src/ui/lootbox.js');
+        const { ITEMS } = await import('/src/data/items.js');
+        const { GEAR } = await import('/src/data/gear.js');
+        const { GUNS } = await import('/src/data/guns.js');
+        const { label } = await import('/src/sim/equipment.js');
+        const node = document.querySelector('.loot');
+        const items = Object.values(ITEMS).map(({ id, name, rarity, stack }) => ({ id, n: stack, rarity, name }));
+        const equipment = [...Object.keys(GEAR), ...Object.keys(GUNS)].flatMap((id) => [0, 1, 2, 3, 4].map((rarity) => {
+          const inst = { id, rarity };
+          return { id, n: 1, rarity, inst, name: label(inst) };
+        }));
+        const all = [...items, ...equipment];
+        const droppable = [...items, ...equipment.toSorted((a, b) => b.name.length - a.name.length).slice(0, 14)];
+        const show = (event) => {
+          showLoot(node, { type: 'identified', left: 0, dropped: [], ...event }, 'Dropped by guards');
+          return node.querySelector('.loot-card');
+        };
+        let hero = { height: 0 };
+        for (const item of all) {
+          for (const left of new Set([0, item.n - 1])) {
+            const { offsetHeight } = show({ ...item, kept: item.n - left, left });
+            if (offsetHeight > hero.height) hero = { height: offsetHeight, event: { ...item, kept: item.n - left, left } };
+          }
+        }
+        let most = { height: 0 };
+        for (const [i, a] of droppable.entries()) for (const b of droppable.slice(i)) {
+          const dropped = [a, b, ...Array(12).fill(a)];
+          const { offsetHeight, textContent } = show({ ...hero.event, dropped });
+          if (offsetHeight > most.height) most = { height: offsetHeight, text: textContent };
+        }
+        return { has: node.clientHeight, needs: most.height, text: most.text };
+      });
+      assert.ok(needs <= has, `${width}×${height}: it takes ${needs} px and has ${has}: ${text}`);
+    });
+  }
+});
+
+/** What there is at the middle of the first line of an element, and whether it is that element. */
+const isInSight = (page, selector) => page.evaluate((wanted) => {
+  const node = document.querySelector(wanted);
+  const [first, ...rest] = node.getClientRects();
+  const last = rest.at(-1) ?? first;
+  const isAt = (x, y) => node.contains(document.elementFromPoint(x, y));
+  return isAt(first.x + 3, first.y + 2) && isAt(last.right - 3, last.bottom - 3);
+}, selector);
+
+for (const [width, height] of [...SHORT, [375, 812]]) {
+  test(`the name of a tapped item is in sight (${width}×${height})`, async () => {
+    for (const packGrid of [[6, 6], [5, 5], [4, 4]]) {
+      const state = searching(['paper', 'phone'], { packGrid, pack: [{ id: 'cloth', n: 7 }, 'shakes'] });
+      const { search } = state.run;
+      Object.assign(search.stacks[0], { known: true, fate: 'left', n: 3 });
+      search.next = 1;
+      await onPage({ width, height, state }, async (page) => {
+        await seen(findLine(page).getByText(/smartphone/));
+        const places = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.run *:not(.picked, .picked *, .grid-item *, .rays)')]
+          .filter((node) => !node.closest('.map-frame, .fx')).map((node) => { const { x, y, width: w, height: h } = node.getBoundingClientRect(); return [x, y, w, h].map(Math.round); })));
+        await settled(page);
+        const before = await places();
+        const at = `backpack ${packGrid.join('×')}`;
+        const line = page.locator('.picked');
+        const last = grid(page, 'Backpack').getByRole('button', { name: /^Complete works/ });
+        for (const [item, text] of [
+          [itemsIn(page, 'Container').first(), 'Water-stained paperback ×3, Common, 1×2, no room'],
+          [grid(page, 'Backpack').getByRole('button', { name: /^Cloth/ }), 'Cloth scraps ×7, Common, 1×1'],
+          [last, 'Complete works of Shakespeare, Rare, 1×2'],
+        ]) {
+          await item.tap();
+          assert.equal(await line.textContent(), text);
+          assert.ok(await isInSight(page, '.picked b'), `${text} is in sight, ${at}`);
+          assert.ok(await isInSight(page, '.picked b + span'), `the rest of ${text} is in sight, ${at}`);
+          assert.equal(await page.evaluate(() => scrollY), 0);
+          assert.equal(await places(), before, 'nothing moves');
+        }
+        await last.tap();
+        assert.ok(await isInSight(page, '.hero b'), 'tapped again, the find is back');
+        await last.tap();
+        assert.ok(!await isInSight(page, '.hero b'));
+        await page.locator('.now-box').tap();
+        assert.ok(await isInSight(page, '.hero b'), 'and so when something else is tapped');
+      });
+    }
+  });
+}
+
+atBothSizes('what is said about a container of two rows stays inside it', () => ({
+  state: (() => {
+    const state = walking();
+    Object.assign(state.run.containers[1], { x: 21, y: 20 });
+    return state;
+  })(),
+}), async (page) => {
+  const said = page.locator('.box').getByText('Opening', { exact: true });
+  await seen(said);
+  const { box, parts } = await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('.box-text'));
+    const edges = ({ top, bottom }) => [top, bottom];
+    return {
+      box: edges(document.querySelector('.box .grid').getBoundingClientRect()),
+      parts: [range, document.querySelector('.box .lid')].map((part) => edges(part.getBoundingClientRect())),
+    };
+  });
+  for (const [top, bottom] of parts) assert.ok(top >= box[0] && bottom <= box[1], `${top} to ${bottom} in ${box}`);
 });
