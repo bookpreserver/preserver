@@ -175,7 +175,7 @@ for (const [width, height] of [[360, 740], [375, 812], [1280, 800]]) {
 
 /** Notes every place that a part of the run screen has been in. */
 const watchPlaces = (page) => page.evaluate(() => {
-  const parts = ['.map-frame', '.now-box', '.gun', '.pack .grid', '.rig .grid', '.loot', '.picked', '.vitals', '.run-again .again', '.box-room'];
+  const parts = ['.map-frame', '.now-box', '.gun', '.pack .grid', '.rig .grid', '.loot', '.run .picked', '.vitals', '.run-again .again', '.box-room'];
   window.places = new Set();
   const look = () => {
     window.places.add(parts.map((part) => {
@@ -211,7 +211,7 @@ atBothSizes('tapping an item names it with its rarity', () => ({
     rig: [{ id: 'm_light', n: 2, rounds: [30, 12] }, { id: 'r_heavy', n: 25 }],
   }),
 }), async (page, { width }) => {
-  const said = page.locator('.picked');
+  const said = page.locator('.run .picked');
   const tap = (locator) => (width < 500 ? locator.tap() : locator.click());
   const item = (name, text) => grid(page, name).getByRole('button', { name: text });
   const height = () => page.evaluate(() => document.documentElement.scrollHeight);
@@ -235,7 +235,7 @@ atBothSizes('tapping an item names it with its rarity', () => ({
 atBothSizes('items can be named with the keyboard', () => ({
   state: searching(['oil', 'bust'], { pack: ['paper', 'master', 'beans'] }),
 }), async (page) => {
-  const said = page.locator('.picked');
+  const said = page.locator('.run .picked');
   const stops = await grid(page, 'Backpack').locator('button:not([tabindex="-1"])').count();
   assert.equal(stops, 1, 'one stop for the whole grid');
   await grid(page, 'Backpack').locator('button:not([tabindex="-1"])').focus();
@@ -581,6 +581,17 @@ atBothSizes('a good find, or one that something was swapped for, stays named for
   assert.deepEqual(await named(page, [[0, bust, beans, cloth], [2100]]), ['Bronze bust', 'Cloth scraps'], 'also when they come at once');
 });
 
+atBothSizes('a swap keeps its time against a plain find that is no rarer', () => ({ state: searching(['beans']) }), async (page) => {
+  const swap = (id, rarity) => ({ id, rarity, dropped: [{ id: 'beans', n: 1 }] });
+  const [radio, bust, mbox] = [['radio', 1], ['bust', 2], ['mbox', 2]].map(([id, rarity]) => ({ id, rarity }));
+  const name = Object.fromEntries(['vinyl', 'radio', 'bust', 'mbox'].map((id) => [id, ITEMS[id].name]));
+  assert.deepEqual(await named(page, [[0, swap('vinyl', 1)], [800, radio], [1900], [2100]]), [name.vinyl, name.vinyl, name.vinyl, name.radio], 'as rare');
+  assert.deepEqual(await named(page, [[0, swap('bust', 2)], [800, mbox], [2100]]), [name.bust, name.bust, name.mbox], 'also when both are rare');
+  assert.deepEqual(await named(page, [[0, swap('vinyl', 1), radio], [2100]]), [name.vinyl, name.radio], 'also when they come at once');
+  assert.deepEqual(await named(page, [[0, swap('vinyl', 1)], [800, bust]]), [name.vinyl, name.bust], 'a rarer one takes over');
+  assert.deepEqual(await named(page, [[0, swap('vinyl', 1)], [800, swap('radio', 1)], [2700], [2900]]), [name.vinyl, name.radio, name.radio, name.radio], 'and so does another swap');
+});
+
 atBothSizes('the last thing guards dropped is revealed before an interrupted container comes back', () => ({
   state: (() => {
     const state = searching(['beans', 'cloth', 'paper']);
@@ -706,7 +717,7 @@ for (const [width, height] of [...SHORT, [375, 812]]) {
         await settled(page);
         const before = await places();
         const at = `backpack ${packGrid.join('×')}`;
-        const line = page.locator('.picked');
+        const line = page.locator('.run .picked');
         const last = grid(page, 'Backpack').getByRole('button', { name: /^Complete works/ });
         for (const [item, text] of [
           [itemsIn(page, 'Container').first(), 'Water-stained paperback ×3, Common, 1×2, no room'],
@@ -715,8 +726,8 @@ for (const [width, height] of [...SHORT, [375, 812]]) {
         ]) {
           await item.tap();
           assert.equal(await line.textContent(), text);
-          assert.ok(await isInSight(page, '.picked b'), `${text} is in sight, ${at}`);
-          assert.ok(await isInSight(page, '.picked b + span'), `the rest of ${text} is in sight, ${at}`);
+          assert.ok(await isInSight(page, '.run .picked b'), `${text} is in sight, ${at}`);
+          assert.ok(await isInSight(page, '.run .picked b + span'), `the rest of ${text} is in sight, ${at}`);
           assert.equal(await page.evaluate(() => scrollY), 0);
           assert.equal(await places(), before, 'nothing moves');
         }
@@ -751,3 +762,61 @@ atBothSizes('what is said about a container of two rows stays inside it', () => 
   });
   for (const [top, bottom] of parts) assert.ok(top >= box[0] && bottom <= box[1], `${top} to ${bottom} in ${box}`);
 });
+
+/** What has the focus in a grid, whether that is seen, and whether an item is named. */
+const focusIn = (page, name) => grid(page, name).evaluate((node) => {
+  const { activeElement } = document;
+  return {
+    isHere: node.contains(activeElement), outline: getComputedStyle(activeElement).outlineStyle, isNamed: !document.querySelector('.run .picked').matches('.none'),
+  };
+});
+
+for (const [width, height] of [[360, 640], [375, 812]]) {
+  test(`the find line stays in sight when the item with the focus is swapped out (${width}×${height})`, async () => {
+    // Everything in the backpack is dropped for the painting, which gets the focus.
+    const state = searching(['sunflower', 'cloth'], { pack: Array(6).fill('beans'), packGrid: [2, 3] });
+    await onPage({ width, height, state }, async (page) => {
+      await itemsIn(page, 'Backpack').first().focus();
+      await page.keyboard.press('ArrowRight');
+      assert.match(await page.locator('.run .picked').textContent(), /^Canned beans/);
+      await seen(findLine(page).getByText(/Swapped/));
+      await settled(page);
+      assert.deepEqual(await focusIn(page, 'Backpack'), { isHere: true, outline: 'solid', isNamed: false });
+      assert.ok(await isInSight(page, '.hero b'));
+      await page.keyboard.press('Enter');
+      assert.match(await page.locator('.run .picked').textContent(), /^Van Gogh/, 'the keyboard can still name it');
+      await page.keyboard.press('Escape');
+      assert.ok(await isInSight(page, '.hero b'));
+    });
+  });
+
+  test(`the find line stays in sight when another container takes the place of the one with the focus (${width}×${height})`, async () => {
+    const state = searching(['beans']);
+    Object.assign(state.run.containers[1], { x: 21, y: 20 });
+    await onPage({ width, height, state }, async (page) => {
+      await itemsIn(page, 'Container').first().focus();
+      await page.keyboard.press('ArrowRight');
+      await eventually(async () => {
+        const { run } = await snapshot(page);
+        return run.search.from === 2 && run.search.stacks.length;
+      }, 'the next container is open', 200);
+      await page.waitForTimeout(200);
+      assert.deepEqual(await focusIn(page, 'Container'), { isHere: true, outline: 'solid', isNamed: false });
+      assert.ok(await isInSight(page, '.hero b'));
+    });
+  });
+
+  test(`the find line is back in sight after tabbing past the grids (${width}×${height})`, async () => {
+    await onPage({ width, height, state: searching(['paper', 'phone'], { pack: ['cloth', 'shakes'] }) }, async (page) => {
+      await seen(findLine(page).getByText(/paperback/));
+      await itemsIn(page, 'Container').first().focus();
+      await page.keyboard.press('Tab');
+      assert.equal((await focusIn(page, 'Backpack')).isHere, true);
+      assert.match(await page.locator('.run .picked').textContent(), /^Cloth scraps/, 'named while the focus is on it');
+      for (let i = 0; i < 2; i++) await page.keyboard.press('Tab'); // the rig, then on
+      assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('.grid'))), false);
+      assert.match(await page.locator('.run .picked').textContent(), /^Tap an item/);
+      assert.ok(await isInSight(page, '.hero b'));
+    });
+  });
+}

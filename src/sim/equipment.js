@@ -99,6 +99,13 @@ export function gearStats(inst) {
   return stats;
 }
 
+/** The squares a backpack or rig gives, as [width, height], or null for anything else. */
+export function gridInside(inst) {
+  if (!GEAR[inst.id]) return null;
+  const { packGrid, rigGrid } = gearStats(inst);
+  return packGrid ?? rigGrid ?? null;
+}
+
 /** What all worn gear adds up to, with the squares of the backpack and rig. Guns and empty slots are ignored. */
 export function runnerStats(equipped) {
   const worn = Object.values(equipped).filter((inst) => inst && GEAR[inst.id]);

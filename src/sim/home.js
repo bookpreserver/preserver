@@ -12,7 +12,7 @@ import { add, LOCKED, refuse, stow, take } from './storage.js';
 import { gainXp } from './xp.js';
 
 export { buy, confirmsSale, itemPrice, itemSellPrice, sellEquipment, sellItem, shopStock } from './shop.js';
-export { checkGo, defaultLoadout, fitsLoadout, go, kitOffered, packPlan, refill, saveLoadout, takeKit } from './loadout.js';
+export { checkGo, defaultLoadout, fitsLoadout, go, kitOffered, packPlan, previewLoadout, refill, saveLoadout, takeKit } from './loadout.js';
 
 // Rounding slack, so that many small steps add up the same as one big one.
 const EPSILON = 1e-6;

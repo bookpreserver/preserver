@@ -63,15 +63,23 @@ function mapPanel(ctx) {
 const findsIn = (events) => events.filter(({ type, cash, coins, stacks }) => (
   type === 'identified' || cash || coins || stacks === 0));
 
+/** Whether something was dropped for a find. */
+const isSwap = ({ dropped }) => dropped?.length > 0;
+
 /** Whether a find stays named for a while. */
-const isSpecial = ({ rarity, dropped }) => isGood(rarity) || dropped?.length > 0;
+const isSpecial = (event) => isGood(event.rarity) || isSwap(event);
+
+/** Whether a find may take the place of the one that is named, before its time is over. */
+const replaces = (event, named) => (isSwap(named)
+  ? isSwap(event) || event.rarity > named.rarity
+  : event.rarity >= (named.rarity ?? 0));
 
 /** The higher, the more it matters which find is named. */
 const rank = (event) => (isSpecial(event) ? 10 : 0) + (event.rarity ?? -1);
 
 /**
- * Chooses which find to name. A good one, or one that something was dropped for, stays for a while unless one
- * at least as rare comes. Of what is found meanwhile one is kept, to be named after it: the latest of the best.
+ * Chooses which find to name. A good one stays for a while unless one at least as rare comes, and one that
+ * something was dropped for unless a rarer one or another such comes. Of what is found meanwhile one is kept, to be named after it: the latest of the best.
  */
 function findPicker() {
   let named = null;
@@ -88,7 +96,7 @@ function findPicker() {
     };
     if (waiting && time >= until) name(waiting);
     for (const event of findsIn(events)) {
-      if (time >= until || event.rarity >= (named.rarity ?? 0)) name(event);
+      if (time >= until || replaces(event, named)) name(event);
       else if (!waiting || rank(event) >= rank(waiting)) waiting = event;
     }
     return named === before ? null : named;

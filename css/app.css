@@ -321,11 +321,14 @@ button:active:enabled {
 }
 
 button:disabled,
+[aria-disabled='true'],
 input:disabled {
   cursor: not-allowed;
 }
 
 .button:disabled,
+.button[aria-disabled='true'],
+.button[aria-disabled='true']:hover:enabled,
 .button.main:disabled {
   background: #181b1c;
   color: #8a9293;
@@ -528,6 +531,14 @@ input:disabled {
   color: var(--dim);
 }
 
+.entry-size {
+  margin-left: 6px;
+  color: var(--dim);
+  font-size: 12.5px;
+  font-stretch: 85%;
+  white-space: nowrap;
+}
+
 .entry-numbers {
   display: grid;
   flex: none;
@@ -681,6 +692,13 @@ input:disabled {
 
 .details > .dim {
   margin-top: 8px;
+}
+
+/* Kept on one line beside the buttons of the shop. */
+@media (max-width: 479px) {
+  .entry-top:has(.entry-side) .entry-sub {
+    font-stretch: 76%;
+  }
 }
 
 /* --- Wider screens --- */

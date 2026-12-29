@@ -266,7 +266,7 @@ test('a run whose bags or container do not pack any more comes home with everyth
       Object.assign(old.run.found, { cash: 30, coins: 2 });
       change(old.run);
       const { state, note } = load(memory({ [KEY]: JSON.stringify(old) }), LATER);
-      assert.equal(note, null, name);
+      assert.equal(note, 'home', name);
       assert.deepEqual([state.run, state.cash, state.coins, state.at], [null, 70, old.coins + 2, LATER], name);
       assert.deepEqual([state.again, state.againOff], [false, 'The game was updated, so your runner came home.'], name);
       const extracted = structuredClone(old);
@@ -332,7 +332,7 @@ test('version 1 saves in every run phase come home with everything found', () =>
   assert.deepEqual([...new Set(runs.map(({ save: { run } }) => run.phase))].sort(), ['eat', 'fight', 'open', 'refill', 'treat', 'walk']);
   for (const { name, save: old, home } of runs) {
     const { state, note } = loadOld(old);
-    assert.equal(note, null, name);
+    assert.equal(note, 'home', name);
     const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, ...rest } = state;
     assert.deepEqual([run, version, at], [null, 2, LATER], name);
     assert.deepEqual([items, cells], [home.items, home.cells], name);

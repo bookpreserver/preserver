@@ -131,15 +131,29 @@ function packList(items, list, grid, missing) {
   });
 }
 
-/** Packs both lists. */
-function packSupplies({ items, equipped }, { rig, pack }, missing) {
+/** Packs both lists, as { rig, pack }, each with its stacks and `noRoom`. */
+function packBoth({ items, equipped }, { rig, pack }, missing) {
   const { rigGrid, packGrid } = runnerStats(equipped);
-  const packedRig = packList(items, rig, rigGrid, missing);
-  const packedPack = packList(items, pack, packGrid, missing);
+  return { rig: packList(items, rig, rigGrid, missing), pack: packList(items, pack, packGrid, missing) };
+}
+
+/** The `supplies` packed from both lists, and `notes` on what has no room. */
+function packSupplies(home, lists, missing) {
+  const { rig, pack } = packBoth(home, lists, missing);
   const notes = [];
-  if (packedRig.noRoom.length) notes.push(`Your rig is too small for ${listText(packedRig.noRoom)}.`);
-  if (packedPack.noRoom.length) notes.push(`Your backpack is too small for ${listText(packedPack.noRoom)}.`);
-  return { supplies: { rig: packedRig.stacks, pack: packedPack.stacks }, notes };
+  if (rig.noRoom.length) notes.push(`Your rig is too small for ${listText(rig.noRoom)}.`);
+  if (pack.noRoom.length) notes.push(`Your backpack is too small for ${listText(pack.noRoom)}.`);
+  return { supplies: { rig: rig.stacks, pack: pack.stacks }, notes };
+}
+
+/**
+ * How lists of { id, n } would be packed now that the guns are loaded first, as { rig, pack }, each with its
+ * `stacks` and `noRoom`. Only what is in storage gets a place. Changes nothing.
+ */
+export function previewLoadout(state, rig, pack) {
+  const home = draftOf(state);
+  loadGuns(home);
+  return packBoth(home, { rig, pack }, {});
 }
 
 /** What to pack with no saved loadout, as { rig, pack } lists of { id, n }. Never more than there is. */
@@ -203,9 +217,10 @@ function listText(entries) {
   return names.length ? `${names.join(', ')} and ${last}` : last;
 }
 
+const withNote = (notes) => (notes.length ? { note: notes.join(' ') } : {});
+
 function success(missing, notes) {
-  const all = missing.length ? [...notes, `Short of ${listText(missing)}.`] : notes;
-  return all.length ? { ok: true, missing, note: all.join(' ') } : { ok: true, missing };
+  return { ok: true, missing, ...withNote(missing.length ? [...notes, `Short of ${listText(missing)}.`] : notes) };
 }
 
 /** The stored item to put on for a piece of loadout gear: the same rarity, else the lowest. */
@@ -295,7 +310,8 @@ function usedToHeal({ healedWith = [] }, short) {
 }
 
 /**
- * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or the same with why not.
+ * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or the same with why not, where
+ * the note only says what has no room.
  * `complete` is for run again: it refuses to leave with anything missing, or to take an own gun that
  * cannot be loaded on a kit run.
  */
@@ -303,7 +319,10 @@ function planRun(state, complete) {
   const home = draftOf(state);
   const guns = carriedGuns(home);
   const supplyList = () => state.loadout ?? chooseSupplies(home);
-  if (!guns.length) return { ...refuse('You have no gun equipped.'), ...packSupplies(home, supplyList(), {}) };
+  if (!guns.length) {
+    const { supplies, notes } = packSupplies(home, supplyList(), {});
+    return { ...refuse('You have no gun equipped.'), ...withNote(notes), supplies };
+  }
   const own = guns.filter(({ kit }) => !kit);
   const kitRun = isKitRun(home);
   const missing = loadGuns(home);
@@ -320,7 +339,7 @@ function planRun(state, complete) {
   // The default is only what there is, so it cannot be short.
   const { supplies, notes } = packSupplies(home, supplyList(), state.loadout ? missing : {});
   const short = [...lackingGear(state), ...asList(missing)];
-  if (empty.length === own.length) return { ...refuse(empty[0]), missing: short, home, supplies };
+  if (empty.length === own.length) return { ...refuse(empty[0]), ...withNote(notes), missing: short, home, supplies };
   if (complete && short.length) {
     const why = [`Short of ${listText(short)}.`, usedToHeal(state, short)].filter(Boolean).join(' ');
     return { ...refuse(why), missing: short, home };

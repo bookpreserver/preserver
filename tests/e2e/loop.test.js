@@ -48,14 +48,19 @@ function assertSameRun(start, now) {
   assert.deepEqual(now.run, copy.run);
 }
 
-atBothSizes('go, loot, extract, sell, buy, equip, go again', () => ({
+atBothSizes('go, search, identify, extract, sell, go again', () => ({
   state: game(() => {}, GOOD.seed), query: '?speed=30',
 }), async (page) => {
   const lines = new Set();
+  const identified = new Set(); // what an item in a container turned out to be, on the element that was unknown before
   await page.exposeFunction('sawLine', (line) => lines.add(line));
+  await page.exposeFunction('sawItem', (name) => identified.add(name));
   await page.evaluate(() => {
     const now = document.querySelector('[data-testid=now]');
     new MutationObserver(() => window.sawLine(now.textContent)).observe(now, { childList: true, characterData: true, subtree: true });
+    new MutationObserver((changes) => {
+      for (const { target, oldValue } of changes) if (oldValue?.startsWith('Not identified yet')) window.sawItem(target.getAttribute('aria-label'));
+    }).observe(document.querySelector('.box .grid'), { attributeFilter: ['aria-label'], attributeOldValue: true, subtree: true });
   });
   await button(page, /^Go/).click();
   await seen(runScreen(page));
@@ -66,6 +71,7 @@ atBothSizes('go, loot, extract, sell, buy, equip, go again', () => ({
   for (const start of ['Walking to', 'Searching', 'Fighting', 'Heading out']) {
     assert.ok([...lines].some((line) => line.startsWith(start)), `never saw "${start}" among ${[...lines].join(', ')}`);
   }
+  assert.ok(identified.size > 0 && [...identified].every((name) => /, (Common|Uncommon|Rare|Epic)|^(Common|Uncommon|Rare|Epic) /.test(name)), `identified: ${[...identified].join(' | ')}`);
   await summary(page).getByRole('button', { name: 'Back home' }).click();
 
   await tab(page, 'Storage');

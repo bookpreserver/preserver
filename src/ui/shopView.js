@@ -3,8 +3,9 @@
 import { GEAR } from '../data/gear.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
+import { shapeOf } from '../data/shapes.js';
 import { effectOf } from '../sim/describe.js';
-import { definition, label, rarityName } from '../sim/equipment.js';
+import { definition, gridInside, label, rarityName } from '../sim/equipment.js';
 import { buy, shopStock } from '../sim/home.js';
 import { el, keyed, setText, show } from './dom.js';
 import { equipmentDetails } from './equipmentRow.js';
@@ -48,9 +49,13 @@ function itemMore(id) {
   return node;
 }
 
+/** A gun or piece of gear as it is sold. */
+const pieceOf = ({ id, rarity }) => ({ uid: null, id, rarity, perks: [], bonus: null });
+
 /** What is inside a gun's or a piece of gear's row. */
-function equipmentMore(ctx, { id, rarity }) {
-  const inst = { uid: null, id, rarity, perks: [], bonus: null };
+function equipmentMore(ctx, stock) {
+  const { id, rarity } = stock;
+  const inst = pieceOf(stock);
   const details = equipmentDetails(inst);
   const extra = rarity > 0 && el('p', { class: 'dim' }, `${rarityName(rarity)} also comes with one small stat bonus.`);
   const node = el('div', {}, details, extra);
@@ -71,6 +76,8 @@ function shopRow(ctx, stock, ontoggle) {
     title: item ? item.name : label({ id, rarity }),
     rarity,
     tinted: item ? 'sub' : 'title',
+    size: shapeOf(id),
+    inside: item ? null : gridInside(pieceOf(stock)),
     ontoggle,
     more: () => (item ? itemMore(id) : equipmentMore(ctx, stock)),
     side: el('div', { class: 'entry-side' }, buttons, lock),

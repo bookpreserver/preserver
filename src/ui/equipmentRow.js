@@ -2,8 +2,9 @@
 
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
+import { shapeOf } from '../data/shapes.js';
 import { compare, statLines, traits } from '../sim/describe.js';
-import { definition, label, sellPrice } from '../sim/equipment.js';
+import { definition, gridInside, label, sellPrice } from '../sim/equipment.js';
 import { confirmsSale, equip, sellEquipment } from '../sim/home.js';
 import { cellTimeLeft, reloadSize } from '../sim/rig.js';
 import { LOCKED } from '../sim/storage.js';
@@ -83,7 +84,9 @@ export function equipmentRow(ctx, inst, ontoggle) {
     return node;
   };
 
-  const row = entry({ art: equipmentArt(id), title: label(inst), rarity, tinted: 'title', ontoggle, more });
+  const row = entry({
+    art: equipmentArt(id), title: label(inst), rarity, tinted: 'title', size: shapeOf(id), inside: gridInside(inst), ontoggle, more,
+  });
   const { update } = row;
   row.update = (current, open) => {
     const load = current.loaded ? `, ${current.loaded.rounds}/${reloadSize(current)}` : GUNS[id] ? ', empty' : '';

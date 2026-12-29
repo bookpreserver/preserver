@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeGear, makeGun } from '../../src/sim/equipment.js';
+import { readFileSync } from 'node:fs';
+import { ITEMS } from '../../src/data/items.js';
+import { gridInside, makeGear, makeGun } from '../../src/sim/equipment.js';
+import { placedShape } from '../../src/sim/grid.js';
+import { checkGo } from '../../src/sim/home.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
-import { atBothSizes, button, eventually, KEY, open, saved, seen, SIZES, tab } from './helpers.js';
+import { atBothSizes, button, eventually, KEY, open, saved, seen, SIZES, snapshot, tab } from './helpers.js';
 
 const ELSEWHERE = 'Preserver is open in another tab. Tap to play here.';
 const NOT_SAVING = "This browser isn't saving your progress.";
@@ -18,6 +22,8 @@ function game(change = () => {}) {
 
 const row = (page, name) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name }) });
 const cash = (page) => page.getByTestId('cash').textContent();
+/** An item in the rig or backpack of the loadout. */
+const inBag = (page, bag, name) => page.getByRole('group', { name: bag, exact: true }).getByRole('button', { name });
 
 atBothSizes('new game shows Go, the runner and the free kit', () => ({}), async (page, { height }) => {
   await seen(page.getByRole('img', { name: 'Your runner' }));
@@ -34,7 +40,8 @@ atBothSizes('new game shows Go, the runner and the free kit', () => ({}), async 
   assert.equal(await cash(page), '$50');
   const pistol = button(page, /Sidearm.*Common Pistol/);
   assert.match(await pistol.textContent(), /Free kit/);
-  for (const text of [/Pistol rounds ×36/, /Water bottle ×1/]) await seen(page.getByText(text).first());
+  await seen(inBag(page, 'Rig', /^Pistol rounds ×36, Common/));
+  await seen(inBag(page, 'Backpack', /^Water bottle, Common/));
 
   await go.click();
   await seen(page.getByText(/^(Walking to|Searching)/));
@@ -68,7 +75,7 @@ atBothSizes('buy a bandage, pack it, save and refill the loadout', () => ({
   while (await button(page, 'Less Bandage').isEnabled()) await button(page, 'Less Bandage').click();
   await button(page, 'More Bandage').click();
   await button(page, 'Save loadout').click();
-  await seen(page.getByText('Bandage ×1').first());
+  await seen(inBag(page, 'Rig', /^Bandage, Common/));
   const { loadout } = await saved(page);
   assert.equal(loadout.gear.primary.id, 'smg');
   assert.deepEqual(loadout.rig.filter(({ id }) => id === 'bandage'), [{ id: 'bandage', n: 1 }]);
@@ -79,6 +86,316 @@ atBothSizes('buy a bandage, pack it, save and refill the loadout', () => ({
   await seen(button(page, /Primary.*Common SMG/));
   assert.equal((await saved(page)).equipped.primary.id, 'smg');
 });
+
+// --- The loadout as grids ---
+
+const PHONES = [[320, 640], [360, 640], [375, 812]];
+
+/** Gives gear in the page these squares, since what it has in the data can change. */
+const setSizes = (page, sizes) => page.evaluate(async (wanted) => {
+  const { GEAR } = await import('/src/data/gear.js');
+  for (const [id, grid] of Object.entries(wanted)) GEAR[id][id.startsWith('rig') ? 'rigGrid' : 'packGrid'] = grid;
+}, sizes);
+
+/** Where everything in a grid of the loadout is, in squares, and how large a square is in px. */
+const layout = (page, bag) => page.getByRole('group', { name: bag, exact: true }).evaluate((node) => {
+  const box = node.getBoundingClientRect();
+  const square = box.height / Number(node.style.getPropertyValue('--h'));
+  const items = [...node.querySelectorAll('.grid-items > li')].map((item) => {
+    const at = item.getBoundingClientRect();
+    return [at.left - box.left, at.top - box.top, at.width, at.height].map((px) => Math.round((px / square) * 10) / 10);
+  });
+  return { square, wide: box.width / square, high: box.height / square, left: box.left, right: box.right, items };
+});
+const byPlace = (a, b) => a[1] - b[1] || a[0] - b[0];
+const settled = (page) => page.waitForFunction(() => !document.querySelector('.loadout').getAnimations({ subtree: true }).length);
+
+async function loadoutPage({ width, height, sizes = {}, ...options }, body) {
+  const { page, close, problems } = await open({ width, height, ...options });
+  try {
+    await setSizes(page, sizes);
+    await body(page);
+    assert.deepEqual(problems, []);
+  } finally {
+    await close();
+  }
+}
+
+/** A runner with an own rifle, wearing these, with things for the rig and backpack at home and `loadout` saved. */
+const owner = (wears = {}, loadout = null) => (state) => {
+  for (const slot of Object.keys(state.equipped)) state.equipped[slot] = null;
+  state.equipped.primary = makeGun(state, state, 'arifle', 1);
+  for (const [slot, id] of Object.entries(wears)) state.equipped[slot] = makeGear(state, state, id, 0);
+  Object.assign(state.items, {
+    m_light: 3, r_light: 45, m_pistol: 2, r_pistol: 60, bandage: 9, medkit: 9, tourniquet: 2, splint: 2, water: 9, beans: 9, rice: 4,
+  });
+  if (loadout) state.loadout = { gear: {}, rig: [], pack: [], ...loadout };
+};
+
+atBothSizes('the loadout shows the rig and backpack as grids and refuses what does not fit', () => ({
+  state: game(owner({}, { rig: [{ id: 'medkit', n: 1 }, { id: 'm_light', n: 1 }], pack: [{ id: 'water', n: 3 }, { id: 'rice', n: 1 }] })),
+}), async (page) => {
+  const { supplies } = checkGo(await saved(page), 'blocks');
+  for (const [bag, stacks] of [['Rig', supplies.rig], ['Backpack', supplies.pack]]) {
+    const { items } = await layout(page, bag);
+    assert.ok(items.length > 1);
+    assert.deepEqual(items.sort(byPlace), stacks.map((stack) => [stack.x, stack.y, ...placedShape(stack)]).sort(byPlace), `${bag}, as the rules place it`);
+  }
+
+  await button(page, 'Edit loadout').click();
+  const before = (await layout(page, 'Rig')).items.length;
+  await button(page, 'More Bandage').click();
+  await seen(inBag(page, 'Rig', /^Bandage, Common/));
+  await settled(page);
+  assert.equal((await layout(page, 'Rig')).items.length, before + 1, 'the grid follows at once');
+
+  for (const [bag, name] of [['Rig', 'Medkit'], ['Backpack', 'Rice sack']]) {
+    const more = button(page, `More ${name}`);
+    for (let n = 0; n < 40 && await more.isEnabled(); n++) await more.click();
+    assert.equal(await more.isEnabled(), false);
+    const amount = () => page.getByRole('listitem').filter({ has: more }).locator('output').textContent();
+    const [had, { items }] = [await amount(), await layout(page, bag)];
+    await more.click({ force: true }); // it says why, instead of doing nothing
+    await seen(page.getByRole('status').getByText(`No room in the ${bag.toLowerCase()}`));
+    assert.deepEqual([await amount(), (await layout(page, bag)).items.length], [had, items.length]);
+  }
+  await button(page, 'Save loadout').click();
+  await seen(button(page, 'Edit loadout'));
+});
+
+atBothSizes('magazines in the loadout show how full they will be, and a tapped item is named', () => ({
+  state: game(owner({ rig: 'rig2' }, { rig: [{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }] })),
+}), async (page, { width }) => {
+  // The rifle is full, so 45 rounds fill one magazine and half of the next.
+  const shares = () => page.getByRole('group', { name: 'Rig', exact: true }).locator('.mag i').evaluateAll((nodes) => (
+    nodes.map((node) => Math.round((node.getBoundingClientRect().height / node.parentElement.clientHeight) * 10) / 10)));
+  const line = () => page.locator('.loadout .picked').filter({ visible: true }).first();
+  const tap = (locator) => (width < 500 ? locator.tap() : locator.click());
+  for (const isEditing of [false, true]) {
+    if (isEditing) await button(page, 'Edit loadout').click();
+    assert.deepEqual(await shares(), [1, 0.5, 0]);
+    await seen(line());
+    assert.match(await line().textContent(), /^Tap an item/);
+    const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await height();
+    await tap(inBag(page, 'Rig', /^Light magazine/));
+    assert.equal(await line().textContent(), 'Light magazine ×3, Common, 45 of 90 rounds, 1×2');
+    await page.waitForTimeout(250); // the screen has been drawn again since
+    assert.equal(await line().textContent(), 'Light magazine ×3, Common, 45 of 90 rounds, 1×2');
+    await tap(inBag(page, 'Rig', /^Bandage/));
+    assert.equal(await line().textContent(), 'Bandage ×2, Common, 1×1');
+    assert.equal(await height(), before);
+    await tap(inBag(page, 'Rig', /^Bandage/));
+    assert.match(await line().textContent(), /^Tap an item/);
+  }
+});
+
+atBothSizes('with a smaller rig on, what does not come along is listed', () => ({
+  state: game((state) => {
+    owner({ rig: 'rig3' }, { rig: [{ id: 'bandage', n: 1 }, { id: 'medkit', n: 9 }] })(state);
+    state.equipment.push(makeGear(state, state, 'rig1', 0));
+  }),
+}), async (page) => {
+  await setSizes(page, { rig1: [4, 2], rig3: [4, 5] });
+  const medkits = async () => ((await inBag(page, 'Rig', /^Medkit/).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))));
+  assert.equal((await medkits()).length, 3);
+  await button(page, 'Edit loadout').click();
+  await button(page, /^Rig .*Large rig/).click();
+  await button(page, /^Common Small rig/).click();
+  await button(page, 'Equip').click();
+  const row = page.getByRole('listitem').filter({ has: button(page, 'More Medkit') });
+  await seen(row.getByText('room for 3'));
+  await settled(page);
+  assert.equal((await medkits()).length, 1);
+  await button(page, 'Save loadout').click();
+  await seen(page.getByRole('status').getByText('That does not fit in your rig.'));
+  await button(page, 'Cancel').click();
+  await seen(page.locator('.loadout').getByText('Your rig is too small for medkit ×6.'));
+
+  // Also when Go is refused for another reason.
+  await button(page, /^Primary /).click();
+  await button(page, 'Take off').click();
+  await seen(page.getByText('You have no gun equipped.').first());
+  await seen(page.locator('.loadout').getByText('Your rig is too small for medkit ×6.'));
+});
+
+atBothSizes('more than there is at home is said, and only what there is comes along', () => ({
+  state: game(owner({}, { rig: [{ id: 'splint', n: 2 }] })),
+}), async (page) => {
+  await button(page, 'Edit loadout').click();
+  await button(page, 'More Splint').click();
+  const row = page.getByRole('listitem').filter({ has: button(page, 'More Splint') });
+  assert.equal(await row.locator('output').textContent(), '3');
+  assert.ok(await row.getByText('have 2').evaluate((node) => node.classList.contains('short')));
+  await seen(inBag(page, 'Rig', /^Splint ×2/));
+});
+
+test('squares of the loadout are at least 26 px, and nothing scrolls sideways', async () => {
+  for (const [width, height] of [...PHONES, [768, 1024], [1000, 700], [1280, 800]]) {
+    for (const [pack, rig] of [[[4, 4], [4, 3]], [[5, 5], [4, 4]], [[6, 6], [4, 5]], [[6, 7], [4, 6]]]) {
+      const state = game(owner({ rig: 'rig3', backpack: 'backpack3' }));
+      await loadoutPage({ width, height, state, sizes: { rig3: rig, backpack3: pack } }, async (page) => {
+        for (const isEditing of [false, true]) {
+          if (isEditing) await button(page, 'Edit loadout').click();
+          await eventually(async () => {
+            const { wide, high } = await layout(page, 'Backpack');
+            return String([wide, high].map(Math.round)) === String(pack);
+          }, 'the new size is shown');
+          const at = `${width} wide, backpack ${pack.join('×')}${isEditing ? ', editing' : ''}`;
+          const inner = await page.locator('.loadout').evaluate((node) => {
+            const [{ left, right }, style] = [node.getBoundingClientRect(), getComputedStyle(node)];
+            return [left + parseFloat(style.paddingLeft), right - parseFloat(style.paddingRight)];
+          });
+          const [a, b] = [await layout(page, 'Rig'), await layout(page, 'Backpack')];
+          assert.deepEqual([a.wide, a.high, b.high].map(Math.round), [...rig, pack[1]], at);
+          assert.ok(a.square >= 26 && Math.abs(a.square - b.square) < 0.1, `${at}: ${a.square} and ${b.square} px`);
+          for (const { left, right } of [a, b]) assert.ok(left >= inner[0] - 1 && right <= inner[1] + 2, `${at}: ${left} to ${right} in ${inner}`);
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at);
+          const small = await page.locator('.loadout .step').evaluateAll((nodes) => nodes.filter((node) => {
+            const { width: w, height: h, right } = node.getBoundingClientRect();
+            return w < 43.9 || h < 43.9 || right > node.closest('.loadout').getBoundingClientRect().right;
+          }).length);
+          assert.equal(small, 0, `${at}: buttons are large enough and inside`);
+        }
+      });
+    }
+  }
+});
+
+test('the longest name of an item in the loadout fits the room kept for it', async () => {
+  for (const [width, height] of [...PHONES, [1000, 700], [1280, 800]]) {
+    for (const wide of [4, 5, 6]) {
+      const state = game((it) => {
+        owner({ rig: 'rig3', backpack: 'backpack3' }, {
+          rig: [{ id: 'm_light_x', n: 3 }, { id: 'm_heavy_x', n: 3 }, { id: 'm_pistol_x', n: 3 }, { id: 'r_pistol', n: 60 }],
+          pack: Object.values(ITEMS).filter(({ type }) => ['food', 'drink'].includes(type)).map(({ id }) => ({ id, n: 2 })),
+        })(it);
+        for (const { id } of Object.values(ITEMS)) it.items[id] = 999;
+      });
+      await loadoutPage({ width, height, state, sizes: { rig3: [4, 5], backpack3: [wide, wide] } }, async (page) => {
+        for (const isEditing of [false, true]) {
+          if (isEditing) await button(page, 'Edit loadout').click();
+          await eventually(async () => Math.round((await layout(page, 'Backpack')).wide) === wide, 'the new size is shown');
+          const over = await page.evaluate(() => {
+            const shown = [...document.querySelectorAll('.loadout .grid-item')].filter((node) => node.getClientRects().length);
+            return shown.flatMap((node) => {
+              node.click();
+              const line = [...document.querySelectorAll('.loadout .picked:not(.none)')].find((other) => other.getClientRects().length);
+              const { height: needs } = line.firstChild.getBoundingClientRect();
+              return needs > line.clientHeight ? `${line.textContent} takes ${needs} of ${line.clientHeight} px` : [];
+            });
+          });
+          assert.deepEqual(over, [], `${width} wide, backpack ${wide} wide${isEditing ? ', editing' : ''}`);
+        }
+      });
+    }
+  }
+});
+
+test('nothing in the loadout moves while amounts change', async () => {
+  for (const [width, height] of [...PHONES, [1000, 700], [1280, 800]]) {
+    const state = game(owner({ rig: 'rig1', backpack: 'backpack2' }, { rig: [], pack: [] }));
+    await loadoutPage({ width, height, state, sizes: { rig1: [4, 3], backpack2: [5, 5] } }, async (page) => {
+      await button(page, 'Edit loadout').click();
+      // The grid stays in view while the page scrolls to a button, so it has no fixed height on the page.
+      const places = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.loadout .step, .loadout output, .loadout .grid, .loadout .picked, .loadout .actions, .loadout')]
+        .filter((node) => node.getClientRects().length).map((node) => { const { x, y, height: h } = node.getBoundingClientRect(); return [x, node.matches('output, .bag-now *') ? 0 : y + scrollY, h].map(Math.round); })));
+      await page.waitForTimeout(250);
+      const before = await places();
+      for (const [name, times] of [['Light magazine', 4], ['Medkit', 5], ['Splint', 4], ['Canned beans', 12], ['Rice sack', 6]]) {
+        for (let i = 0; i < times; i++) await button(page, `More ${name}`).click({ force: true });
+        assert.equal(await places(), before, `${width} wide, after more ${name}`);
+      }
+      await button(page, 'Less Medkit').click();
+      assert.equal(await places(), before, `${width} wide, after less`);
+    });
+  }
+});
+
+atBothSizes('the loadout can be edited with the keyboard', () => ({
+  state: game(owner({}, { rig: [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 1 }] })),
+}), async (page) => {
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+  await button(page, 'Edit loadout').focus();
+  await page.keyboard.press('Enter');
+  assert.match(await focused(), /^(Less|More) /, 'on an amount');
+  await button(page, 'More Medkit').focus();
+  for (let i = 0; i < 40 && await button(page, 'More Medkit').isEnabled(); i++) await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await seen(page.getByRole('status').getByText('No room in the rig'));
+  assert.equal(await focused(), 'More Medkit', 'a refusal leaves the focus where it is');
+  await button(page, 'Cancel').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await focused(), 'Edit loadout');
+});
+
+test('tabbing through the amounts never leaves the focus out of sight', async () => {
+  for (const [width, height] of [[320, 640], [360, 640], [1280, 800]]) {
+    const state = game(owner({ rig: 'rig3', backpack: 'backpack3' }));
+    await loadoutPage({ width, height, state, sizes: { rig3: [4, 5], backpack3: [6, 6] } }, async (page) => {
+      await button(page, 'Edit loadout').click();
+      for (const key of ['Tab', 'Shift+Tab']) {
+        await (key === 'Tab' ? button(page, 'More Light rounds') : button(page, 'Cancel')).focus();
+        for (let i = 0; i < 24; i++) {
+          await page.keyboard.press(key);
+          const at = await focused(page);
+          assert.ok(!at || at.visible, `${width} wide, ${key}: ${at?.name} is hidden`);
+        }
+      }
+    });
+  }
+});
+
+atBothSizes('storage and shop show what size things are', () => ({
+  state: game((state) => {
+    Object.assign(state.items, { rice: 2, oil: 1 });
+    state.equipment.push(makeGun(state, state, 'arifle', 0), makeGear(state, state, 'backpack2', 0), { ...makeGear(state, state, 'rig1', 1), bonus: 'rigGrid' });
+  }),
+}), async (page) => {
+  const { equipment } = await saved(page);
+  const check = async (name, seenText, spoken) => {
+    const line = page.locator('main section:not([hidden])').getByRole('button', { name }).first();
+    const shown = line.locator('.entry-size');
+    assert.equal(await shown.evaluate((node) => [...node.childNodes].filter((part) => !part.matches?.('.hidden-text')).map((part) => part.textContent).join('')), seenText);
+    assert.match(await line.ariaSnapshot(), new RegExp(spoken.replace(',', ' ?,')));
+    assert.doesNotMatch(await line.ariaSnapshot(), /\d×\d/, 'never read as a sign');
+  };
+  await tab(page, 'Storage');
+  await check(/^Rice sack/, '2×2', '2 by 2');
+  await check(/^Common Assault rifle/, '4×2', '4 by 2');
+  const [pack, rig] = equipment.slice(1).map(gridInside);
+  await check(/^Common Medium backpack/, `2×3, ${pack.join('×')} inside`, `2 by 3, ${pack.join(' by ')} inside`);
+  await check(/^Uncommon Small rig/, `2×2, ${rig.join('×')} inside`, `2 by 2, ${rig.join(' by ')} inside`);
+  await tab(page, 'Shop');
+  await check(/^Bandage/, '1×1', '1 by 1');
+  await check(/^Common SMG/, '3×2', '3 by 2');
+  await check(/^Common Medium backpack/, `2×3, ${pack.join('×')} inside`, `2 by 3, ${pack.join(' by ')} inside`);
+});
+
+// --- A save from before the grids ---
+
+const VERSION_1 = JSON.parse(readFileSync(new URL('../sim/fixtures/version1.json', import.meta.url), 'utf8'));
+
+for (const wanted of ['walk, free kit', 'open, full pack']) {
+  atBothSizes(`a version 1 save with a run on opens at home with everything found and a plain message (${wanted})`, () => ({
+    state: { ...VERSION_1.find(({ name }) => name.startsWith(wanted)).save, at: Date.now() },
+  }), async (page) => {
+    const { save: { run, ...old }, home } = VERSION_1.find(({ name }) => name.startsWith(wanted));
+    await seen(button(page, /^Go/));
+    const message = page.getByText('The game was updated, so your runner came home with everything they found.');
+    await seen(message);
+    const now = await snapshot(page);
+    assert.deepEqual([now.run, now.version, now.cash, now.items], [null, 2, old.cash + run.found.cash, home.items]);
+    assert.deepEqual(now.equipment.map(({ uid }) => uid), home.equipment);
+    await tab(page, 'Storage');
+    for (const id of Object.keys(home.items).slice(0, 3)) await seen(page.locator('#storage').getByText(ITEMS[id].name, { exact: true }));
+
+    await button(page, 'Dismiss').click();
+    await page.reload();
+    await seen(button(page, /^Go/));
+    assert.equal(await message.count(), 0, 'it is said once');
+  });
+}
 
 atBothSizes('equip, unequip and sell a gun', () => ({
   state: game((state) => { state.equipment.push(makeGun(state, state, 'smg', 2), makeGun(state, state, 'arifle', 0)); }),
@@ -141,7 +458,7 @@ atBothSizes('eat, treat, read and sell from storage', () => ({
   await tab(page, 'Storage');
   await button(page, /^Canned beans/).click();
   await button(page, 'Eat').click();
-  await seen(row(page, /^Canned beans/).getByText('×1'));
+  await seen(row(page, /^Canned beans/).getByText('×1', { exact: true }));
   await button(page, /^Sell for \$2/).click();
   assert.equal(await cash(page), '$52');
   await button(page, /^Splint/).click();
@@ -355,7 +672,7 @@ for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) 
     const check = async (where) => {
       const { wide, small } = await page.evaluate(() => ({
         wide: document.documentElement.scrollWidth - innerWidth,
-        small: [...document.querySelectorAll('button, input')].filter((node) => {
+        small: [...document.querySelectorAll('button:not(.grid-item), input')].filter((node) => {
           const { width: w, height: h } = node.getBoundingClientRect();
           return w && (w < 43.9 || h < 43.9);
         }).map((node) => node.textContent || node.type),

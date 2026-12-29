@@ -21,7 +21,7 @@ const MOST_EFFECTS = 12; // in one grid at a time
 
 export const isGood = (rarity) => rarity >= GOOD;
 
-/** The stacks of a backpack or rig as `gridView` takes them. The stack itself is the key. */
+/** The stacks of a backpack or rig as `gridView` takes them. The stack itself is the key, so it has to stay the same object. */
 export const stacksIn = (bag) => bag.stacks.map((stack) => {
   const [w, h] = placedShape(stack);
   const { x, y, id, n, inst, rounds } = stack;
@@ -124,7 +124,8 @@ function neighbour(stacks, from, [dx, dy]) {
  * stay with their key and move; a stack that goes is seen leaving. When `of` changes, it is another container
  * or bag, and everything is replaced at once.
  *
- * Tapping a stack, or moving to it with the arrow keys, sets `picked`, for `pickedLine`.
+ * Tapping a stack, or moving to it with the keyboard, sets `picked`, for `pickedLine`. It is let go when the
+ * focus leaves the grid. A stack that is only handed the focus, since the one that had it went, is not picked.
  */
 export function gridView({ label: name }) {
   const list = el('ul', { class: 'grid-items' });
@@ -134,6 +135,8 @@ export function gridView({ label: name }) {
   let stacks = [];
   let shown; // what `of` was
   let picked = null; // the key of the stack to name
+  let isUpdating = false; // the focus is handed on, which is not the player moving to something
+  let isAway = false; // the browser itself has lost the focus, and will give it back
 
   /** Shows something that is only there while it moves. The oldest make way. */
   function addEffect(thing, frames, options) {
@@ -170,7 +173,12 @@ export function gridView({ label: name }) {
     if (key !== undefined) pick(key === picked && detail > 0 ? null : key);
   });
   list.addEventListener('focusin', ({ target }) => {
-    if (target.matches(':focus-visible')) pick(keyAt(target));
+    if (!isUpdating && !isAway && target.matches(':focus-visible')) pick(keyAt(target));
+    isAway = false;
+  });
+  node.addEventListener('focusout', ({ relatedTarget }) => {
+    isAway = !document.hasFocus();
+    if (!isUpdating && !isAway && !node.contains(relatedTarget)) node.unpick();
   });
   list.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') pick(null);
@@ -181,7 +189,7 @@ export function gridView({ label: name }) {
     if (next) rows.get(next.key).firstChild.focus();
   });
 
-  node.update = ({ of, w, h, stacks: next, dim = false }) => {
+  function draw({ of, w, h, stacks: next, dim = false }) {
     const isOther = of !== shown;
     const hadFocus = isOther && node.contains(document.activeElement);
     if (isOther) {
@@ -208,6 +216,12 @@ export function gridView({ label: name }) {
     // Tab stops once at every grid, and the arrow keys go on from there.
     if (stacks.length && !list.querySelector('[tabindex="0"]')) list.querySelector('button').tabIndex = 0;
     if (hadFocus) (list.querySelector('button') ?? node).focus({ preventScroll: true });
+  }
+
+  node.update = (content) => {
+    isUpdating = true;
+    draw(content);
+    isUpdating = false;
   };
 
   /** The stack that was tapped, or null. */

@@ -403,16 +403,16 @@
 /* --- A phone: what is tapped in the container or backpack is named over the find, which is always in view --- */
 
 @media (max-width: 559px) {
-  .picked {
+  .run .picked {
     position: relative;
     z-index: 2;
   }
 
-  .picked.none {
+  .run .picked.none {
     visibility: hidden;
   }
 
-  .picked.over .picked-text {
+  .run .picked.over .picked-text {
     position: absolute;
     right: 0;
     bottom: calc(100% + var(--row-gap));

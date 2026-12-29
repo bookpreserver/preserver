@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeGun, makeGear, gunStats, runnerStats, label, sellPrice } from '../../src/sim/equipment.js';
+import { gridInside, makeGun, makeGear, gunStats, runnerStats, label, sellPrice } from '../../src/sim/equipment.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GEAR, GEAR_PERKS } from '../../src/data/gear.js';
 
@@ -262,4 +262,12 @@ test('sellPrice is half the rarity price, and nothing for kit', () => {
   assert.deepEqual([0, 1, 2, 3].map(rarity => sellPrice(item('smg', { rarity }))), [40, 64, 120, 240]);
   assert.equal(sellPrice(item('tool1', { rarity: 1 })), 16);
   assert.equal(sellPrice(item('smg', { rarity: 3, kit: true })), 0);
+});
+
+test('gridInside gives the squares of a backpack or rig with its bonus, and nothing for the rest', () => {
+  const { packGrid: [w, h] } = GEAR.backpack2;
+  assert.deepEqual(gridInside(item('backpack2')), [w, h]);
+  assert.deepEqual(gridInside(item('backpack2', { bonus: 'packGrid' })), runnerStats({ backpack: item('backpack2', { bonus: 'packGrid' }) }).packGrid);
+  assert.deepEqual(gridInside(item('rig1')), GEAR.rig1.rigGrid);
+  for (const id of ['boots1', 'smg']) assert.equal(gridInside(item(id, { bonus: id === 'smg' ? 'dmg' : null })), null);
 });

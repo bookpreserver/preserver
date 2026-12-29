@@ -10,7 +10,7 @@ import { makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipme
 import { isValid } from '../../src/sim/grid.js';
 import {
   buy, checkGo, confirmsSale, defaultLoadout, equip, fitsLoadout, go, itemSellPrice, KEEP_TYPES, kitOffered, learnXp, recoverHome,
-  packPlan, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, tryAgain,
+  packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, tryAgain,
   unequip, use, waitingFor,
 } from '../../src/sim/home.js';
 import { cellTimeLeft } from '../../src/sim/rig.js';
@@ -1230,6 +1230,38 @@ test('packPlan gives stacks their places, magazines first, and says what does no
   assert.deepEqual(noRoom, [{ id: 'medkit', n: 5 }]);
   // Part of an entry can fit.
   assert.deepEqual(packPlan([{ id: 'medkit', n: 7 }], [4, 2]).noRoom, [{ id: 'medkit', n: 1 }]);
+});
+
+test('previewLoadout gives what would be packed of two lists, as go would, and changes nothing', () => {
+  const state = owner(['arifle'], { m_light: 3, r_light: 95, bandage: 1, water: 2 });
+  state.equipped.primary.loaded.rounds = 10;
+  const [rig, pack] = [[{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }], [{ id: 'water', n: 2 }]];
+  const before = structuredClone(state);
+  const preview = previewLoadout(state, rig, pack);
+  assert.deepEqual(state, before);
+  // The gun takes 20 rounds first, so the last magazine is only part full. The second bandage is not there.
+  assert.deepEqual(preview.rig.stacks.map(({ id, n, rounds }) => [id, n, rounds]), [['m_light', 3, [30, 30, 15]], ['bandage', 1, undefined]]);
+  assert.deepEqual([preview.rig.noRoom, preview.pack.noRoom], [[], []]);
+  assert.ok(saveLoadout(state, rig, pack).ok);
+  assert.ok(go(state, 'blocks').ok);
+  assert.deepEqual([preview.rig.stacks, preview.pack.stacks], [state.run.rig.stacks, state.run.pack.stacks]);
+
+  const none = owner(['arifle'], { medkit: 9, water: 40 });
+  const { rigGrid: [w, h] } = runnerStats(none.equipped);
+  const most = Math.floor(w / 2) * Math.floor(h / 2) * ITEMS.medkit.stack;
+  const small = previewLoadout(none, [{ id: 'medkit', n: most + 2 }], []);
+  assert.deepEqual(small.rig.noRoom, [{ id: 'medkit', n: 2 }]);
+});
+
+test('checkGo also says what has no room when it refuses', () => {
+  for (const gun of [null, 'arifle']) {
+    const state = owner(gun ? [gun] : [], { medkit: 40 }); // no gun, or one with nothing to load
+    if (gun) state.equipped.primary.loaded = null;
+    state.loadout = { gear: {}, rig: [{ id: 'medkit', n: 40 }], pack: [] };
+    const { ok, note } = checkGo(state, 'blocks');
+    assert.equal(ok, false);
+    assert.match(note, /^Your rig is too small for medkit ×\d+\.$/);
+  }
 });
 
 test('fitsLoadout goes by size, with the gear that is worn', () => {

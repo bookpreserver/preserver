@@ -22,6 +22,7 @@ const VIEWS = {
 };
 
 const WARNINGS = {
+  home: 'The game was updated, so your runner came home with everything they found.',
   bad: "Your save couldn't be read, so we kept a copy and started a new game.",
   blocked: "This browser isn't saving your progress.",
 };
