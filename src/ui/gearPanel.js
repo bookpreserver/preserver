@@ -8,7 +8,8 @@ import { equipmentDetails, equipmentRow, loadText } from './equipmentRow.js';
 import { button, confirmButton, panel, SLOT_NAMES } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
 
-const EMPTY = {
+/** What is shown faintly where nothing is worn. */
+export const EMPTY = {
   primary: 'smg', sidearm: 'pistol', helmet: 'helmet1', armor: 'armor1', rig: 'rig1', backpack: 'backpack1', boots: 'boots1', tool: 'tool1',
 };
 

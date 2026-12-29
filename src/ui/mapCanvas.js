@@ -1,5 +1,5 @@
-// The map of a run: the ground, containers, guards and the runner, seen through a camera. On a narrow
-// screen the camera follows the runner. Wherever it does not show the whole map, a small one is in the corner.
+// The map of a run: the ground, containers, guards and the runner, seen through a camera. Where it does not
+// show the whole map, a small one is in a strip beside it.
 
 import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
@@ -7,14 +7,13 @@ import { MAPS } from '../data/maps.js';
 import { total } from '../sim/body.js';
 import { areaStatus, progress, squares } from '../sim/watch.js';
 import { drawEffects, drawWords } from './mapEffects.js';
-import { drawLabel, drawOverview } from './mapLabels.js';
-import { expire, guardSpot, moveRunner, shakeAt } from './mapFx.js';
+import { largerAt, moveCamera, projection } from './mapCamera.js';
+import { drawHud, drawLabel } from './mapLabels.js';
+import { expire, moveGuards, moveRunner, shakeAt } from './mapFx.js';
+import { nearest } from './mapWindow.js';
 import { colour, drawContainer, drawDowned, drawExit, drawGuard, drawRunner } from './mapSprites.js';
 
 const MAX_RATIO = 2; // more pixels than this cost time and cannot be seen
-const MIN_WHOLE = 4.4; // pixels per map unit under which the whole map is too small to read
-const ACROSS = { follow: 88, fight: 66, wideFight: 115 }; // map units shown across the canvas
-const OVERSCROLL = 9; // map units shown past the edge, which keeps the runner clear of the small map
 const DOWN_FOR = 500; // ms a downed guard takes to fade
 
 /** Keeps the canvas as sharp as the screen, whatever its size. A new size empties it, so `redraw` is called at once. */
@@ -28,33 +27,6 @@ export function fitCanvas(canvas, redraw) {
     redraw();
   });
   observer.observe(canvas);
-}
-
-// --- Camera ---
-
-const middle = (size, shown) => (at) => {
-  const least = shown / 2 - OVERSCROLL;
-  return least > size - least ? size / 2 : Math.min(size - least, Math.max(least, at));
-};
-
-/** Moves the camera towards what matters: the fight, else the whole map if it is readable, else the runner. */
-function moveCamera(fx, { run }, map, width, height, dt) {
-  const fit = Math.min(width / map.w, height / map.h);
-  const isWhole = fit >= MIN_WHOLE;
-  const base = isWhole ? fit : width / ACROSS.follow;
-  const group = !fx.reduced && run.fight && run.groups.find(({ id }) => id === run.fight.group);
-
-  const scale = group ? Math.max(base, width / (isWhole ? ACROSS.wideFight : ACROSS.fight)) : base;
-  let [px, py] = fx.runner;
-  if (group) [px, py] = [(px + group.x) / 2, (py + group.y) / 2];
-  const wanted = isWhole && !group
-    ? { x: map.w / 2, y: map.h / 2, scale }
-    : { x: middle(map.w, width / scale)(px), y: middle(map.h, height / scale)(py), scale };
-
-  const share = fx.camera && !fx.reduced ? 1 - Math.exp(-dt / 260) : 1;
-  const from = fx.camera ?? wanted;
-  fx.camera = Object.fromEntries(Object.keys(wanted).map((key) => [key, from[key] + (wanted[key] - from[key]) * share]));
-  fx.zoomed = isWhole ? Math.min(1, (fx.camera.scale / fit - 1) * 4) : 1;
 }
 
 // --- The ground ---
@@ -137,21 +109,27 @@ function ring(x, px, py, radius, share, stroke, width) {
   x.stroke();
 }
 
-function drawContainers(x, { containers }, areas) {
+function drawContainers(x, { containers }, areas, size) {
   for (const box of containers) {
-    at(x, box.x, box.y, () => drawContainer(x, box.type, box.open ? 'open' : areas[box.area].isOut ? 'away' : 'closed'));
+    larger(x, box.x, box.y, size, () => drawContainer(x, box.type, box.open ? 'open' : areas[box.area].isOut ? 'away' : 'closed'));
   }
 }
 
+/** Draws around a point that much larger than the ground. */
+const larger = (x, px, py, size, draw) => at(x, px, py, () => {
+  x.scale(size, size);
+  draw();
+});
+
 /** The way to go, as a dotted line that turns where the runner will. */
-function drawWay(x, run, map, [px, py], now) {
+function drawWay(x, run, map, [px, py], now, size) {
   if (run.phase !== 'walk') return;
   const target = run.containers.find(({ id }) => id === run.target);
   const [gx, gy] = target ? [target.x, target.y] : map.exit;
   x.strokeStyle = colour('lime');
   x.globalAlpha = 0.6;
-  x.lineWidth = 0.28;
-  x.setLineDash([0.9, 1.1]);
+  x.lineWidth = 0.28 * size;
+  x.setLineDash([0.9 * size, 1.1 * size]);
   x.beginPath();
   x.moveTo(px, py);
   x.lineTo(gx, py);
@@ -159,7 +137,7 @@ function drawWay(x, run, map, [px, py], now) {
   x.stroke();
   x.setLineDash([]);
   x.globalAlpha = 0.45 + 0.25 * Math.sin(now / 200);
-  if (target) ring(x, gx, gy, 2.6, 1, colour('lime'), 0.28);
+  if (target) ring(x, gx, gy, 2.6 * size, 1, colour('lime'), 0.28 * size);
   x.globalAlpha = 1;
 }
 
@@ -171,35 +149,34 @@ function drawHealth(x, px, py, share, tint) {
 }
 
 function drawGroup(x, fx, { run }, group, isAway, now) {
+  const size = fx.larger;
   const isFighting = run.fight?.group === group.id;
   if (!group.done && !run.skipped[group.area] && !isFighting) { // how close the runner can come
     x.globalAlpha = 0.07;
     x.fillStyle = colour(GUARDS[group.guards[0].kind].side);
     x.beginPath();
-    x.arc(group.x, group.y, B.run.notice, 0, Math.PI * 2);
+    x.arc(...fx.places[group.id], B.run.notice, 0, Math.PI * 2);
     x.fill();
   }
   group.guards.forEach(({ kind, hp }, i) => {
     const { side, hp: full } = GUARDS[kind];
-    const [gx, gy] = guardSpot(group, i);
+    const { spot: [gx, gy], facing } = fx.guards[`${group.id}:${i}`];
     const isUp = hp > 0 && !group.done; // a group that gave up has left
     const fade = isUp ? 1 : 1 - (now - (fx.downs[`${group.id}:${i}`] ?? -Infinity)) / DOWN_FOR;
     x.globalAlpha = isAway ? 0.4 : 1;
     if (!isUp && hp <= 0) {
       x.globalAlpha = 0.35;
-      at(x, gx, gy, () => drawDowned(x, side));
+      larger(x, gx, gy, size, () => drawDowned(x, side));
     }
     if (fade <= 0) return;
     if (!isUp) x.globalAlpha = Math.min(1, fade);
-    const idle = fx.reduced ? 0 : Math.sin(now / 1900 + group.id + i) * 0.7;
-    const [rx, ry] = fx.runner;
-    at(x, gx, gy, () => {
-      x.rotate(isFighting ? Math.atan2(ry - gy, rx - gx) : group.id * 2.4 + i + idle);
+    larger(x, gx, gy, size, () => {
+      x.rotate(facing);
       if (!isUp) x.scale(fade, fade);
       drawGuard(x, kind, side, fx.reduced ? 0 : now + i * 400);
     });
     x.globalAlpha = 1;
-    if (isUp && (isFighting || hp < full)) drawHealth(x, gx, gy, hp / full, colour(side));
+    if (isUp && (isFighting || hp < full)) larger(x, gx, gy, size, () => drawHealth(x, 0, 0, hp / full, colour(side)));
   });
   x.globalAlpha = 1;
 }
@@ -207,6 +184,7 @@ function drawGroup(x, fx, { run }, group, isAway, now) {
 function drawTheRunner(x, fx, state, now) {
   const { run, body } = state;
   const [px, py] = fx.runner;
+  const size = fx.larger;
   const glow = x.createRadialGradient(px, py, 0, px, py, 8);
   glow.addColorStop(0, 'rgb(200 255 0 / 20%)');
   glow.addColorStop(1, 'rgb(200 255 0 / 0%)');
@@ -215,22 +193,37 @@ function drawTheRunner(x, fx, state, now) {
 
   const hurt = fx.list.some(({ kind, target, at: since }) => kind === 'number' && target === 'runner' && now - since < 90);
   const pack = squares(run.pack);
-  at(x, px, py, () => {
+  larger(x, px, py, size, () => {
     x.rotate(fx.facing);
     x.scale(1.12, 1.12);
     drawRunner(x, fx.moving ? now / 520 : 0, pack.used / pack.total, hurt);
   });
 
   const done = progress(state);
-  if (run.fight) drawHealth(x, px, py - 0.2, total(body), colour('lime'));
+  if (run.fight) larger(x, px, py, size, () => drawHealth(x, 0, -0.2, total(body), colour('lime')));
   if (done === null) return;
   const searched = { open: run.target, identify: run.search?.from }[run.phase];
   const box = run.containers.find(({ id }) => id === searched);
   const [cx, cy] = box ? [box.x, box.y] : [px, py];
   x.globalAlpha = 0.9;
-  ring(x, cx, cy, 2.75, 1, '#2b3335', 0.5);
+  ring(x, cx, cy, 2.75 * size, 1, '#2b3335', 0.5 * size);
   x.globalAlpha = 1;
-  ring(x, cx, cy, 2.75, done, colour(box || run.target === 'exit' ? 'lime' : 'cyan'), 0.5);
+  ring(x, cx, cy, 2.75 * size, done, colour(box || run.target === 'exit' ? 'lime' : 'cyan'), 0.5 * size);
+}
+
+/** The line between what is searched and its window. */
+function drawTie(x, { box }, [px, py], size) {
+  const [ex, ey] = nearest(box, [px, py]);
+  const length = Math.hypot(ex - px, ey - py);
+  const from = Math.min(1, (3.1 * size) / length); // outside the ring around it
+  x.strokeStyle = colour('cyan');
+  x.lineWidth = 2;
+  x.beginPath();
+  x.moveTo(px + (ex - px) * from, py + (ey - py) * from);
+  x.lineTo(ex, ey);
+  x.stroke();
+  x.fillStyle = colour('cyan');
+  x.fillRect(ex - 3, ey - 3, 6, 6);
 }
 
 // --- All of it ---
@@ -242,43 +235,61 @@ export function drawMap(canvas, state, fx) {
   if (!ratio || !canvas.width || !fx.samples.length) return;
   const map = MAPS[run.map];
   const now = performance.now();
-  const dt = Math.min(100, now - fx.drawnAt);
+  const gone = now - fx.drawnAt;
+  const dt = Math.min(100, gone);
   fx.drawnAt = now;
   const [width, height] = [canvas.width / ratio, canvas.height / ratio];
   expire(fx, now);
   moveRunner(fx, state, dt);
-  moveCamera(fx, state, map, width, height, dt);
+  moveCamera(fx, run, width, height, gone);
 
-  const { x: cx, y: cy, scale } = fx.camera;
+  const { scale } = fx.camera;
+  fx.larger = largerAt(scale);
+  moveGuards(fx, state, dt, now);
+  const { port, hud } = fx.frame;
+  const steady = projection(fx.camera, fx.frame);
   const [sx, sy] = shakeAt(fx, now);
-  const [ox, oy] = [width / 2 - cx * scale + sx, height / 2 - cy * scale + sy];
+  const [ox, oy] = steady([0, 0]).map((n, i) => n + [sx, sy][i]);
   const project = ([mx, my]) => [mx * scale + ox, my * scale + oy];
   const areas = areaStatus(state);
   const still = fx.reduced ? 0 : now;
 
   const x = canvas.getContext('2d');
-  x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
+  const inUnits = () => x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
+  const inPixels = () => x.setTransform(ratio, 0, 0, ratio, 0, 0);
+  x.save();
+  inPixels();
+  x.beginPath();
+  x.rect(port[0], port[1], port[2] - port[0], port[3] - port[1]);
+  x.clip();
+
+  inUnits();
   drawStreets(x, map);
   for (const area of areas) drawArea(x, area);
-  drawContainers(x, run, areas);
-  at(x, ...map.exit, () => drawExit(x, still, Boolean(run.leaving)));
 
-  drawWay(x, run, map, fx.runner, still);
-  for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
-
-  x.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const steady = (point) => project(point).map((n, i) => n - [sx, sy][i]); // shaking would make names come and go
+  // Names lie on the ground, beside what is there if they can. They don't shake, or they would come and go.
+  inPixels();
+  const things = [map.exit, ...run.containers.map((box) => [box.x, box.y])]; // what moves would make the names move
+  const taken = things.map(steady).map(([px, py]) => [px, py, px, py].map((n, i) => n + (i < 2 ? -1 : 1) * 2 * scale * fx.larger));
   const labels = [];
-  for (const area of areas) {
-    const box = drawLabel(x, area, steady, width, height, labels);
+  areas.forEach((area, index) => {
+    if (hud && index === fx.view.room) return; // its name is in the strip
+    const box = drawLabel(x, area, steady, port, [...labels, ...taken], labels);
     if (box) labels.push(box);
-  }
+  });
 
-  x.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * ox, ratio * oy);
+  inUnits();
+  drawContainers(x, run, areas, fx.larger);
+  larger(x, ...map.exit, fx.larger, () => drawExit(x, still, Boolean(run.leaving)));
+  drawWay(x, run, map, fx.runner, still, fx.larger);
+  for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
   drawTheRunner(x, fx, state, now);
   drawEffects(x, fx, now);
 
-  x.setTransform(ratio, 0, 0, ratio, 0, 0);
-  drawOverview(x, fx, state, map, areas, width, height);
-  drawWords(x, fx, now, project, width, labels);
+  inPixels();
+  drawWords(x, fx, now, project, port, labels);
+  x.restore();
+  inPixels();
+  if (hud) drawHud(x, hud, fx, state, map, areas);
+  if (fx.window) drawTie(x, fx.window, steady(fx.window.spot), scale * fx.larger);
 }

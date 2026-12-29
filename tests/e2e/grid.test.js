@@ -139,9 +139,10 @@ test('squares are at least 26 px and nothing overlaps at 360, 375, 812x375 and 1
         const grids = [];
         for (const name of ['Container', 'Backpack', 'Rig']) grids.push(await layout(page, name));
         const [box, pack, rig] = grids;
+        assert.ok(Math.abs(pack.square - rig.square) < 0.1, `${at}: the same size in backpack and rig`);
         for (const { square, x, width: wide } of grids) {
           assert.ok(square >= 26, `${at}: squares of ${square} px`);
-          assert.ok(Math.abs(square - box.square) < 0.1, `${at}: the same size everywhere`);
+          assert.ok(square < pack.square + 0.1, `${at}: none larger than in the backpack`); // the window can have less room
           assert.ok(x >= 0 && x + wide <= width, `${at}: from ${x} to ${x + wide}`);
         }
         assert.deepEqual([box, pack, rig].map(({ wide }) => Math.round(wide)), [5, packGrid[0], rigGrid[0]], at);
@@ -151,7 +152,7 @@ test('squares are at least 26 px and nothing overlaps at 360, 375, 812x375 and 1
           assert.ok(!items.some((a, i) => items.slice(i + 1).some((b) => clash(a, b))), `${at}: items overlap`);
         }
         const covered = await page.evaluate(() => {
-          const parts = [...document.querySelectorAll('.run > :not(.run-side), .run-side > :not(.run-again)')].filter((node) => node.getClientRects().length);
+          const parts = [...document.querySelectorAll('.run > :not(.run-side, .flights), .run-side > :not(.run-again)')].filter((node) => node.getClientRects().length && getComputedStyle(node).visibility === 'visible');
           const boxes = parts.map((node) => [node.className, node.getBoundingClientRect()]);
           const isOver = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
           return boxes.flatMap(([name, a], i) => boxes.slice(i + 1).filter(([, b]) => isOver(a, b)).map(([other]) => `${name} and ${other}`));
@@ -164,18 +165,18 @@ test('squares are at least 26 px and nothing overlaps at 360, 375, 812x375 and 1
 });
 
 for (const [width, height] of [[360, 740], [375, 812], [1280, 800]]) {
-  test(`container and backpack are side by side, with the largest backpack (${width}×${height})`, async () => {
-    await onPage({ width, height, state: searching(['bust'], { packGrid: [6, 7] }) }, async (page) => {
-      const [box, pack] = [await layout(page, 'Container'), await layout(page, 'Backpack')];
-      assert.ok(box.x + box.width < pack.x);
-      assert.ok(pack.y < box.y + box.height && box.y < pack.y + pack.height);
+  test(`backpack and rig are side by side, with the largest of both (${width}×${height})`, async () => {
+    await onPage({ width, height, state: searching(['bust'], { packGrid: [6, 7], rig: [], rigGrid: [4, 6] }) }, async (page) => {
+      const [pack, rig] = [await layout(page, 'Backpack'), await layout(page, 'Rig')];
+      assert.ok(pack.x + pack.width < rig.x);
+      assert.ok(Math.abs(pack.y - rig.y) < 1);
     });
   });
 }
 
 /** Notes every place that a part of the run screen has been in. */
 const watchPlaces = (page) => page.evaluate(() => {
-  const parts = ['.map-frame', '.now-box', '.gun', '.pack .grid', '.rig .grid', '.loot', '.run .picked', '.vitals', '.run-again .again', '.box-room'];
+  const parts = ['.map-frame', '.now-box', '.gun', '.pack .grid', '.rig .grid', '.loot', '.run .picked', '.vitals', '.run-again .again'];
   window.places = new Set();
   const look = () => {
     window.places.add(parts.map((part) => {
@@ -271,13 +272,18 @@ atBothSizes('a find lights up where it lay, then moves to its place', () => ({
   const { start, end } = await page.evaluate(async () => {
     const pack = document.querySelector('.pack .grid');
     while (!pack.querySelector('li')) await new Promise(requestAnimationFrame);
-    const node = pack.querySelector('li');
+    const node = document.querySelector('.flights li');
     const lay = document.querySelector('.box .grid li').getBoundingClientRect();
     const middle = (rect) => [rect.x + rect.width / 2, rect.y + rect.height / 2];
     const away = (from) => Math.hypot(...middle(node.getBoundingClientRect()).map((n, i) => n - middle(from)[i]));
     const begun = away(lay);
-    await Promise.all(node.getAnimations({ subtree: true }).map(({ finished }) => finished));
-    return { start: begun, end: away(lay) };
+    const last = () => node.isConnected && node.getAnimations()[0]?.currentTime < node.getAnimations()[0]?.effect.getTiming().duration - 40;
+    let end = 0;
+    while (last()) {
+      end = away(lay);
+      await new Promise(requestAnimationFrame);
+    }
+    return { start: begun, end };
   });
   assert.ok(start < 3, `it starts ${start} px from where it lay`);
   assert.ok(end > 100, `it ends ${end} px from there`);
@@ -346,6 +352,7 @@ atBothSizes('what is left behind is dimmed and said, and what is dropped leaves 
     look();
   });
   await eventually(() => allKnown(page), 'everything is known', 200);
+  const inside = (await labels(page, 'Container')).join(' | '); // before it closes
   await seen(findLine(page).getByText(/left behind/)); // the painting stays named for a while first
   await settled(page);
   const { texts, gone } = await page.evaluate(() => ({ texts: [...window.texts].join(' | '), gone: window.gone }));
@@ -353,10 +360,10 @@ atBothSizes('what is left behind is dimmed and said, and what is dropped leaves 
   assert.match(texts, /Common Assault rifle, left behind, no room/);
   assert.ok(gone > 0, 'the dropped ones are seen to go');
   assert.equal(await page.locator('.going').count(), 0, 'and are gone');
-  assert.match((await labels(page, 'Container')).join(' | '), /Common Assault rifle, 2×4, no room/);
+  assert.match(inside, /Common Assault rifle, 2×4, no room/);
 });
 
-atBothSizes('between containers the last one stays, dimmed', () => ({
+atBothSizes('a container that is done with stays for a moment, dimmed', () => ({
   state: searching(['beans', 'cloth']),
 }), async (page) => {
   const isDim = () => grid(page, 'Container').evaluate((node) => node.classList.contains('dim'));
@@ -364,22 +371,6 @@ atBothSizes('between containers the last one stays, dimmed', () => ({
   await eventually(async () => /^Walking/.test(await page.getByTestId('now').textContent()), 'the runner moves on', 200);
   assert.equal(await isDim(), true);
   assert.equal((await labels(page, 'Container')).length, 2);
-});
-
-atBothSizes('before the first container there is an empty box with a line in it', () => ({ state: walking() }), async (page) => {
-  await seen(page.locator('.box').getByText('Nothing opened yet'));
-  assert.equal(await itemsIn(page, 'Container').count(), 0);
-});
-
-atBothSizes('a container with nothing in it says so', () => ({
-  state: (() => {
-    const state = walking();
-    state.run.containers[0].open = true;
-    state.run.search = { from: 1, group: null, w: 5, h: 4, stacks: [], next: null };
-    return state;
-  })(),
-}), async (page) => {
-  await seen(page.locator('.box').getByText('Empty', { exact: true }));
 });
 
 atBothSizes('the rig shows how full magazines are, and those that had no room', () => ({
@@ -444,6 +435,8 @@ for (const [width, height] of [[568, 320], [667, 375]]) {
     await onPage({ width, height, state: fighting(['riot', 'enforcer', 'enforcer']) }, async (page) => {
       assert.match(await page.getByTestId('now').textContent(), /^Fighting a riot trooper and 2 enforcers/);
       await seen(page.getByTestId('why'));
+      // It is below the grids now, so it can take scrolling to get to.
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       const [gun, bar, tabs] = [await page.locator('.gun').boundingBox(), await page.locator('.run-again').boundingBox(), await page.locator('#tabs').boundingBox()];
       assert.ok(gun.y + gun.height <= bar.y || gun.x + gun.width <= bar.x, `the gun is ${JSON.stringify(gun)}, run again ${JSON.stringify(bar)}`);
       assert.ok(gun.y + gun.height <= tabs.y, 'nor do the tabs');
@@ -458,7 +451,7 @@ for (const [width, height] of [[320, 640], [360, 640], [375, 635], [360, 740], [
       const at = [];
       places.push(at);
       await onPage({ width, height, state }, async (page) => {
-        for (const name of ['Container', 'Backpack']) at.push(Math.round((await layout(page, name)).y));
+        for (const name of ['Backpack', 'Rig']) at.push(Math.round((await layout(page, name)).y));
       });
     }
     assert.deepEqual(places[0], places[1]);
@@ -492,9 +485,9 @@ atBothSizes('every find starts where it lay, also more of the same while one is 
     const until = performance.now() + 4000;
     while (found.length < 3 && performance.now() < until) {
       wide = Math.max(wide, document.documentElement.scrollWidth - innerWidth);
-      for (const animation of document.querySelector('.pack').getAnimations({ subtree: true })) {
+      for (const animation of document.querySelector('.run').getAnimations({ subtree: true })) {
         const { target } = animation.effect;
-        if (target.tagName !== 'LI' || seenOnes.has(animation) || animation instanceof CSSTransition) continue;
+        if (!target.matches('.flights li') || seenOnes.has(animation) || animation instanceof CSSTransition) continue;
         seenOnes.add(animation);
         const time = animation.currentTime;
         animation.currentTime = 0;
@@ -516,7 +509,7 @@ const SHORT = [[360, 640], [375, 635], [390, 664]];
 
 for (const [width, height] of SHORT) {
   for (const packGrid of [[5, 5], [6, 6]]) {
-    test(`container, backpack and find are in view without scrolling (${width}×${height}, backpack ${packGrid.join('×')})`, async () => {
+    test(`backpack, rig and find are in view without scrolling (${width}×${height}, backpack ${packGrid.join('×')})`, async () => {
       const state = fighting(['enforcer', 'riot', 'marksman', 'medic']);
       state.run.pack = bagWith(packGrid, []);
       state.run.containers.forEach((container) => { container.open = false; });
@@ -527,7 +520,7 @@ for (const [width, height] of SHORT) {
           const box = document.querySelector('.now-box');
           return {
             bar: document.querySelector('.run-again').getBoundingClientRect().top,
-            parts: ['.box-room', '.pack .grid', '.loot'].map(bottom),
+            parts: ['.pack .grid', '.rig .grid', '.loot'].map(bottom),
             map: document.querySelector('.map-frame').offsetHeight,
             now: [box.scrollHeight, box.clientHeight],
           };
@@ -610,7 +603,7 @@ atBothSizes('the last thing guards dropped is revealed before an interrupted con
     const known = document.querySelector('.box .grid [aria-label^="Vinyl"]');
     const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
     if (!known) return { lit: false };
-    const [a, b] = [known, vinyl().parentElement].map((node) => middle(node.getBoundingClientRect()));
+    const [a, b] = [known, document.querySelector('.flights li:last-child')].map((node) => middle(node.getBoundingClientRect()));
     return { lit: true, start: Math.hypot(a[0] - b[0], a[1] - b[1]) };
   });
   assert.ok(lit, 'it is seen among the drops');
@@ -716,6 +709,8 @@ for (const [width, height] of [...SHORT, [375, 812]]) {
         const places = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.run *:not(.picked, .picked *, .grid-item *, .rays)')]
           .filter((node) => !node.closest('.map-frame, .fx')).map((node) => { const { x, y, width: w, height: h } = node.getBoundingClientRect(); return [x, y, w, h].map(Math.round); })));
         await settled(page);
+        // The container closes soon, so time stops here.
+        await page.evaluate(() => { for (const clock of [Date, performance]) { const at = clock.now(); clock.now = () => at; } });
         const before = await places();
         const at = `backpack ${packGrid.join('×')}`;
         const line = page.locator('.run .picked');
@@ -814,7 +809,7 @@ for (const [width, height] of [[360, 640], [375, 812]]) {
       await page.keyboard.press('Tab');
       assert.equal((await focusIn(page, 'Backpack')).isHere, true);
       assert.match(await page.locator('.run .picked').textContent(), /^Cloth scraps/, 'named while the focus is on it');
-      for (let i = 0; i < 2; i++) await page.keyboard.press('Tab'); // the rig, then on
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Tab'); // the rig, the worn gear, then on
       assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('.grid'))), false);
       assert.match(await page.locator('.run .picked').textContent(), /^Tap an item/);
       assert.ok(await isInSight(page, '.hero b'));

@@ -1,9 +1,17 @@
 /* The Runner tab at home. */
 .home {
+  --tall: 100vh;
+
   display: flex;
-  min-height: calc(100dvh - var(--header-height) - var(--bottom-bar)); /* so the dock is always at the bottom */
+  min-height: calc(var(--tall) - var(--header-height) - var(--bottom-bar)); /* so the dock is always at the bottom */
   flex-direction: column;
   gap: 14px;
+}
+
+@supports (height: 100svh) {
+  .home {
+    --tall: 100svh;
+  }
 }
 
 /* --- The runner --- */

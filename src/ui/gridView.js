@@ -31,7 +31,8 @@ export const stacksIn = (bag) => bag.stacks.map((stack) => {
 const FATES = { left: 'no room', part: 'no room for all', kept: 'taken' };
 
 /** What a stack is, as its `name` and the `rest`: its rarity, rounds, size and what became of it. */
-function wordsFor({ known, id, n, inst, rounds, rarity, w, h, fate }) {
+function wordsFor({ words, known, id, n, inst, rounds, rarity, w, h, fate }) {
+  if (words) return words;
   const size = `${w}×${h}`;
   if (!known) return { name: 'Not identified yet', rest: `, ${size}` };
   const { name, rounds: holds } = ITEMS[id] ?? definition(id);
@@ -52,7 +53,8 @@ const magazines = ({ id, rounds }) => el('span', { class: 'mags' }, rounds.map((
 
 /** The picture of a stack across its squares, turned if the stack lies on its side. */
 function pictureOf(stack) {
-  const { id, rounds, w, h } = stack;
+  const { id, rounds, w, h, isTile } = stack;
+  if (isTile) return el('span', { class: 'tile-art' }, equipmentArt(id));
   const isTurned = shapeOf(id)[0] !== w;
   const art = rounds ? magazines(stack) : cropped(id, ITEMS[id] ? icon(ITEMS[id].icon) : equipmentArt(id));
   const node = el('span', { class: `art ${isTurned ? 'turned' : ''}` }, art);
@@ -83,8 +85,9 @@ function makeItem(stack) {
       count = known && !rounds && el('span', { class: 'count' });
       scan = null;
       button.replaceChildren(...(known ? [pictureOf(next), count] : [el('span', { class: 'mark' }, '?')]).filter(Boolean));
-      button.className = `grid-item ${known ? `edge-${rarity}` : 'unknown'}`;
+      button.className = `grid-item ${next.isVacant ? 'vacant' : known ? `edge-${rarity}` : 'unknown'}`;
     }
+    button.classList.toggle('in-hand', Boolean(next.isInHand));
     if (count) setText(count, n > 1 ? number(n) : '');
     for (const name of Object.keys(FATES)) button.classList.toggle(name, fate === name);
     button.classList.toggle('active', Boolean(active));
@@ -120,17 +123,21 @@ function neighbour(stacks, from, [dx, dy]) {
 
 /**
  * A grid. `update({ of, w, h, stacks, dim })` draws { key, x, y, w, h, known } with, once known, { id, n, rarity }
- * and, if it has them, { inst, rounds, fate }. An unknown one can be `active`, with its `progress`. Elements
+ * and, if it has them, { inst, rounds, fate }. One that `isTile` is shown whole in its square, whatever its shape,
+ * can be `isVacant` or `isInHand`, and has its own `words`. An unknown one can be `active`, with its `progress`. Elements
  * stay with their key and move; a stack that goes is seen leaving. When `of` changes, it is another container
  * or bag, and everything is replaced at once.
  *
  * Tapping a stack, or moving to it with the keyboard, sets `picked`, for `pickedLine`. It is let go when the
  * focus leaves the grid. A stack that is only handed the focus, since the one that had it went, is not picked.
+ *
+ * `sky` is an element over the whole screen that stacks fly across on their way here, by default the grid itself.
  */
-export function gridView({ label: name }) {
+export function gridView({ label: name, sky: given }) {
   const list = el('ul', { class: 'grid-items' });
   const effects = el('div', { class: 'fx', 'aria-hidden': 'true' });
   const node = el('div', { class: 'grid', role: 'group', 'aria-label': name, tabIndex: -1 }, list, effects);
+  const sky = given ?? effects;
   const rows = new Map(); // key to element
   let stacks = [];
   let shown; // what `of` was
@@ -139,9 +146,9 @@ export function gridView({ label: name }) {
   let isAway = false; // the browser itself has lost the focus, and will give it back
 
   /** Shows something that is only there while it moves. The oldest make way. */
-  function addEffect(thing, frames, options) {
-    effects.append(thing);
-    while (effects.childElementCount > MOST_EFFECTS) effects.firstChild.remove();
+  function addEffect(thing, frames, options, layer = effects) {
+    layer.append(thing);
+    while (layer.childElementCount > MOST_EFFECTS) layer.firstChild.remove();
     thing.animate(frames, options).finished.then(() => thing.remove(), () => {});
   }
 
@@ -248,33 +255,47 @@ export function gridView({ label: name }) {
   };
 
   /**
-   * Brings a stack in from where it lay, `from` an element of another grid. It is in its place already, and
-   * only drawn on the way there. What went onto a stack that `wasHere` is drawn by itself.
+   * Brings a stack in from where it lay, `from` an element of another grid, whose squares can have another size.
+   * It is in its place already, and hidden there until what flies over the `sky` arrives. If it went onto a stack
+   * that `wasHere`, that one stays visible.
    */
   node.bringIn = (key, from, wasHere) => {
     const stack = stacks.find((other) => other.key === key);
-    if (REDUCED.matches || !stack) return;
-    const row = wasHere ? makeItem({ ...stack, n: 1 }) : rows.get(key);
-    // Its own element can still be on the way from an earlier find, so its place is worked out from the grid's.
-    const [start, all] = [from, node].map((at) => at.getBoundingClientRect());
+    const start = from.getBoundingClientRect();
+    if (REDUCED.matches || !stack || !start.width) return;
+    const flyer = makeItem({ ...stack, n: wasHere ? 1 : stack.n });
+    flyer.classList.add('moving');
+    flyer.firstChild.tabIndex = -1;
+    // Its own element can still move within the grid, so its place is worked out from the grid's.
+    const [all, base] = [node, sky].map((at) => at.getBoundingClientRect());
     const square = all.width / Number(node.style.getPropertyValue('--w'));
-    const dx = start.x + start.width / 2 - all.x - (stack.x + stack.w / 2) * square;
-    const dy = start.y + start.height / 2 - all.y - (stack.y + stack.h / 2) * square;
+    const [wide, tall] = [stack.w * square, stack.h * square];
+    const [x, y] = [all.x + stack.x * square, all.y + stack.y * square];
+    flyer.style.left = `${x - base.x}px`;
+    flyer.style.top = `${y - base.y}px`;
+    const dx = start.x + start.width / 2 - x - wide / 2;
+    const dy = start.y + start.height / 2 - y - tall / 2;
     // It lay the other way round if its sides have changed places.
     const isTurned = (start.width > start.height) !== (stack.w > stack.h) && stack.w !== stack.h;
     const there = `translate(${dx}px, ${dy}px) rotate(${isTurned ? 90 : 0}deg)`;
+    const size = Math.sqrt((start.width * start.height) / (wide * tall));
     const lit = isGood(stack.rarity) ? LIT_GOOD : LIT;
-    const frames = [
-      { transform: `${there} scale(1)` },
-      { transform: `${there} scale(${isGood(stack.rarity) ? 1.2 : 1.08})`, offset: (lit * 0.6) / (lit + MOVE) },
-      { transform: `${there} scale(1)`, offset: lit / (lit + MOVE), easing: 'cubic-bezier(0.5, 0, 0.2, 1)' },
+    const time = lit + MOVE;
+    addEffect(flyer, [
+      { transform: `${there} scale(${size})` },
+      { transform: `${there} scale(${size * (isGood(stack.rarity) ? 1.2 : 1.08)})`, offset: (lit * 0.6) / time },
+      { transform: `${there} scale(${size})`, offset: lit / time, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' },
       { transform: 'none' },
-    ];
-    const options = { duration: lit + MOVE };
-    row.firstChild.animate([{ filter: 'brightness(2.4)' }, { filter: 'none' }], lit);
-    row.classList.add('moving');
-    if (wasHere) addEffect(row, frames, options);
-    else row.animate(frames, options).finished.then(() => row.classList.remove('moving'), () => {});
+    ], { duration: time }, sky);
+    flyer.firstChild.animate([{ filter: 'brightness(2.4)' }, { filter: 'none' }], lit);
+    if (!wasHere) rows.get(key).animate([{ opacity: 0 }, { opacity: 0 }], time);
+  };
+
+  /** Takes over the focus from something that goes. That is not the player moving here, so nothing is picked. */
+  node.takeFocus = () => {
+    isUpdating = true;
+    (list.querySelector('[tabindex="0"]') ?? node).focus({ preventScroll: true });
+    isUpdating = false;
   };
   return node;
 }
@@ -294,7 +315,7 @@ export function pickedLine(grids, upper, hint) {
     node.classList.toggle('over', upper.some((grid) => grid.picked()));
     setText(name, words.name);
     setText(rest, words.rest);
-    setAttr(name, 'class', stack?.known && `rarity-${stack.rarity}`);
+    setAttr(name, 'class', stack?.known && !stack.isVacant && `rarity-${stack.rarity}`);
   };
   for (const grid of grids) {
     grid.onpick = () => {

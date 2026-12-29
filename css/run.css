@@ -1,38 +1,59 @@
-/* The run screen. runView.js sets --box-w, --box-h, --pack-w, --pack-h and --rig-w, in squares. */
+/*
+ * The run screen: the map with the Now line, and .run-side with all the runner finds and has. On a phone held
+ * upright the map is on top, otherwise on the left. Either way it stays in view while the rest scrolls.
+ * runView.js sets --box-w, --box-h, --pack-w, --pack-h, --rig-w and --rig-h, in squares.
+ */
 .run {
-  /* The room for container and backpack side by side, and the largest squares with which both fit in it. */
-  --room: calc(100vw - max(var(--side), env(safe-area-inset-left)) - max(var(--side), env(safe-area-inset-right)));
+  --tall: 100vh;
   --between: 12px;
+  --row-gap: 4px;
+  --head: 23px; /* these are fixed, so that the map can have what they leave */
+  --now: 45px;
+  --again: 55px;
   --find-height: 47px;
-  --row-gap: 6px;
-  --sq: clamp(26px, round(down, (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)), 1px), 34px);
+  --worn-room: var(--room);
+  --columns: (var(--pack-w) + var(--rig-w));
+  --rows: max(var(--pack-h), var(--rig-h));
+  --screen: calc(var(--tall) - var(--header-height) - var(--bottom-bar)); /* between the header and the tabs */
 
+  /* Upright: squares as wide as fit, the map as high as they leave it, and squares smaller if that is too little. */
+  --room: calc(100vw - max(var(--side), env(safe-area-inset-left)) - max(var(--side), env(safe-area-inset-right)));
+  --fit: clamp(26px, round(down, (var(--room) - var(--between) - 2px) / var(--columns), 1px), 44px);
+  --rest: calc(var(--screen) - var(--again) - var(--head) - var(--now) - var(--find-height) - 5 * var(--row-gap) - 22px);
+  --map: clamp(max(135px, min(150px, var(--rest) - var(--rows) * 26px)), var(--rest) - var(--rows) * var(--fit), 75vw);
+  --sq: clamp(26px, round(down, (var(--rest) - var(--map)) / var(--rows), 1px), var(--fit));
+  --box-sq: clamp(26px, round(down, 0.1 * var(--map), 1px), min(var(--sq), 30px)); /* small, to cover little of the map */
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--row-gap) 0 calc(var(--dock-height) + 14px);
+  gap: var(--row-gap);
+}
+
+/* The height with the bars of a phone's browser on screen, so that nothing moves when they go or come back. */
+@supports (height: 100svh) {
+  .run {
+    --tall: 100svh;
+  }
+}
+
+.run-side {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  padding: 8px 0 calc(var(--dock-height) + 14px);
+  grid-template-columns: calc(var(--pack-w) * var(--sq) + 1px) calc(var(--rig-w) * var(--sq) + 1px) minmax(0, 1fr);
   gap: var(--row-gap) var(--between);
 }
 
-.run > *,
 .run-side > * {
   grid-column: 1 / -1;
 }
 
-/* On one column the grids go above health, which is beside the rig. */
-.run-side { display: contents; }
-.gun { order: 1; }
-.grids { order: 2; }
-.loot { order: 3; }
-.picked { order: 4; }
-
-.run .rig {
+.run-side > .pack {
   grid-column: 1;
-  order: 5;
 }
 
-.run .vitals {
+.run-side > .rig {
   grid-column: 2;
-  order: 6;
 }
 
 .run h2:focus {
@@ -40,6 +61,8 @@
 }
 
 .run-head {
+  height: var(--head);
+  flex: none;
   display: flex;
   align-items: baseline;
   gap: 9px;
@@ -78,7 +101,11 @@
 /* --- The map --- */
 
 .map-frame {
-  height: clamp(230px, 100dvh - var(--header-height) - var(--bottom-bar) - 460px, 420px);
+  position: sticky;
+  z-index: 3; /* the rest goes under it */
+  top: var(--header-height);
+  height: var(--map);
+  flex: none;
   margin: 0 calc(-1 * var(--side));
   background: #0a0d0e;
   border-block: 1px solid var(--line);
@@ -94,25 +121,26 @@
 
 .now-box {
   display: grid;
-  min-height: 53px; /* room for the longest fight and the reason to leave, since the grids are below it */
+  height: var(--now); /* room for the longest fight and the reason to leave, since the grids are below it */
+  flex: none;
   align-content: center;
-  padding: 2px 12px;
+  padding: 0 12px;
   background: #0b2026;
   border-left: 3px solid var(--cyan);
 }
 
 .now {
-  font-size: 15.5px;
-  font-stretch: 86%;
+  font-size: 14px;
+  font-stretch: 80%;
   font-weight: 700;
   line-height: 1.1;
 }
 
 .why-leaving {
   color: var(--lime);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .leaving .now-box {
@@ -122,25 +150,26 @@
 
 /* --- Container, backpack and rig --- */
 
-/* Side by side, or below each other where even the smallest squares don't fit. */
-.grids {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 8px var(--between);
-}
-
+/* A container that is searched, in a window on the map. runView.js gives it its place. */
 .box {
-  width: calc(var(--box-w) * var(--sq) + 1px);
+  --sq: var(--box-sq);
+
+  position: absolute;
+  z-index: 1;
+  min-width: 139px;
+  padding: 1px 3px 3px;
+  background: rgb(10 13 14 / 96%);
+  border: 1px solid var(--cyan);
+  box-shadow: 0 0 0 2px rgb(7 9 10 / 60%);
 }
 
-.pack {
-  width: calc(var(--pack-w) * var(--sq) + 1px);
+.box.unplaced {
+  visibility: hidden;
 }
 
-.rig {
-  width: calc(var(--rig-w) * var(--sq) + 1px);
-  align-self: start;
+.box .grid-head {
+  height: 18px;
+  font-stretch: 72%;
 }
 
 .grid-head {
@@ -171,10 +200,47 @@
   margin-left: auto;
 }
 
-/* As large as the largest container, so that nothing moves when another one is opened. */
+.worth .icon {
+  width: 13px;
+  height: 13px;
+  margin-bottom: -2px;
+}
+
 .box-room {
   position: relative;
-  height: calc(var(--box-h) * var(--sq) + 1px);
+}
+
+/* What is worn, in one row. */
+.worn {
+  --sq: clamp(26px, round(down, (var(--worn-room) - 1px) / 8, 1px), 44px);
+
+  height: calc(var(--sq) + 1px);
+}
+
+.tile-art {
+  position: absolute;
+  display: grid;
+  inset: 3px;
+  place-items: center;
+}
+
+.tile-art svg {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.worn .vacant {
+  background: none;
+  border-color: transparent;
+}
+
+.worn .vacant .tile-art {
+  opacity: 0.25;
+}
+
+.worn .in-hand {
+  box-shadow: inset 0 -4px 0 var(--lime);
 }
 
 /* On the grid, whatever its size. */
@@ -208,10 +274,6 @@
 
 .lid i {
   background: var(--cyan);
-}
-
-.held {
-  margin-top: 6px;
 }
 
 .held .grid-head {
@@ -272,22 +334,18 @@
   display: grid;
   align-content: start;
   align-self: start;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px 10px;
 }
 
-/* The head by itself, the pairs side by side, and food and water last. */
-.vitals li:first-child {
-  grid-column: 1 / -1;
-}
-
-.vitals .supply {
-  order: 1;
+/* Room for a line of wounds, so that the first ones move nothing. */
+.vitals li {
+  min-height: 36px;
 }
 
 .vitals .readout {
   align-content: start;
-  gap: 2px 4px;
+  gap: 1px 4px;
   font-size: 13px;
 }
 
@@ -317,7 +375,7 @@
   grid-template-columns: 58px 1fr auto;
   align-items: center;
   gap: 1px 10px;
-  height: 52px; /* always, since the grids are below it */
+  height: 52px;
   padding: 4px 10px 5px;
   background: var(--panel);
   line-height: 1.2;
@@ -361,7 +419,7 @@
 /* A bar of its own above the tabs, so that nothing on the run screen can move it away from a tap. */
 .run-again {
   position: fixed;
-  z-index: 2;
+  z-index: 4;
   right: 0;
   bottom: var(--bottom-bar);
   left: 0;
@@ -387,9 +445,78 @@
   align-self: center;
 }
 
-/* --- Wider screens --- */
+.condition {
+  display: none; /* where the panels for it are in view */
+}
 
-@media (max-width: 479px) {
+/* --- Phones: health and rounds in the head line, in place of the name of the only map there is --- */
+
+@media (max-width: 699.98px), (max-width: 999.98px) and (max-height: 480px) {
+  .run-head h2 {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .condition {
+    display: flex;
+    flex: none;
+    gap: 9px;
+    font-size: 15px;
+    font-stretch: 85%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .condition .bad {
+    padding: 0 4px;
+    background: var(--pink);
+    color: #000;
+    font-weight: 800;
+  }
+
+  .condition .bad > span:first-child {
+    margin-right: 3px;
+  }
+
+  .found .dim {
+    display: none;
+  }
+
+  /* It stays in view, like the map. */
+  .run > .run-head {
+    position: sticky;
+    z-index: 4;
+    top: var(--header-height);
+    background: var(--bg);
+  }
+}
+
+@media (max-width: 559.98px), (max-width: 699.98px) and (min-height: 480.02px) {
+  .run {
+    padding-top: 0;
+  }
+
+  .run-head {
+    height: calc(var(--head) + 2 * var(--row-gap));
+    padding-block: var(--row-gap);
+    margin-bottom: calc(-1 * var(--row-gap));
+  }
+
+  .map-frame {
+    top: calc(var(--header-height) + var(--head) + 2 * var(--row-gap));
+  }
+
+  /* What gets the focus is not scrolled to under them. */
+  .run-side button {
+    scroll-margin-top: calc(var(--head) + 2 * var(--row-gap) + var(--map));
+  }
+}
+
+/* --- Narrow screens. Fractions close the gaps between widths: a zoomed page can be 699.5 px wide --- */
+
+@media (max-width: 479.98px) {
   .gun > b:first-of-type {
     font-stretch: 80%;
   }
@@ -400,72 +527,13 @@
   }
 }
 
-/* --- A phone: what is tapped in the container or backpack is named over the find, which is always in view --- */
-
-@media (max-width: 559px) {
-  .run .picked {
-    position: relative;
-    z-index: 2;
-  }
-
-  .run .picked.none {
-    visibility: hidden;
-  }
-
-  .run .picked.over .picked-text {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + var(--row-gap));
-    left: 0;
-    height: var(--find-height);
-    padding: 1px 0 1px 9px;
-    background: var(--bg);
-    border-left: 3px solid #fff;
-    line-height: 15px;
-  }
-}
-
-/* --- A short phone: the grids and the find first, all above run again, and the gun below them --- */
-
-@media (max-width: 559px) and (max-height: 799px) {
-  .run {
-    --map: clamp(135px, 100dvh - var(--header-height) - var(--bottom-bar) - 383px, 230px);
-    /* What is left for the taller of the two after everything around them. */
-    --tall: calc(100dvh - var(--header-height) - var(--bottom-bar) - var(--map) - 208px);
-    --sq: clamp(26px, round(down, min(
-      (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)),
-      var(--tall) / max(var(--box-h), var(--pack-h))
-    ), 1px), 34px);
-    --row-gap: 4px;
-
-    padding-top: 4px;
-  }
-
-  .map-frame {
-    height: var(--map);
-  }
-
-  .now-box {
-    min-height: 45px;
-    padding-block: 0;
-  }
-
-  .now {
+@media (max-width: 359.98px) {
+  .condition {
+    gap: 6px;
     font-size: 14px;
-    font-stretch: 80%;
+    font-stretch: 70%;
   }
 
-  .why-leaving {
-    font-size: 12.5px;
-    line-height: 1.1;
-  }
-
-  .run .gun {
-    order: 4;
-  }
-}
-
-@media (max-width: 359px) {
   .gun > b:first-of-type,
   .loaded,
   .spare {
@@ -474,10 +542,6 @@
 
   .run {
     --find-height: 62px;
-  }
-
-  .vitals {
-    grid-template-columns: 1fr;
   }
 
   .run-head {
@@ -495,123 +559,233 @@
   }
 }
 
-@media (min-width: 1000px), (min-width: 720px) and (min-height: 481px) {
-  .map-frame {
-    height: min(56vw, 100dvh - var(--header-height) - var(--bottom-bar) - 372px);
-    min-height: 300px;
-    margin: 0;
-    border: 1px solid var(--line);
+/* --- Upright: what is tapped in the container or backpack is named over the find, which is always in view --- */
+
+@media (max-width: 559.98px), (max-width: 699.98px) and (min-height: 480.02px) {
+  /* Rows: grids, find, worn gear, gun, health, what is tapped of the magazines without room, and those. */
+  .run-side {
+    grid-template-rows: auto auto auto auto auto 16px auto;
+  }
+
+  .loot {
+    grid-row: 2;
+  }
+
+  .worn {
+    grid-row: 3;
+  }
+
+  .gun {
+    grid-row: 4;
+  }
+
+  .vitals {
+    grid-row: 5;
+  }
+
+  .held {
+    grid-row: 7;
+  }
+
+  .run .picked {
+    z-index: 2;
+    grid-row: 6;
+  }
+
+  .run .picked.none {
+    visibility: hidden;
+  }
+
+  .run .picked.over {
+    height: var(--find-height);
+    grid-row: 2;
+    padding: 1px 0 1px 9px;
+    background: var(--bg);
+    border-left: 3px solid #fff;
+    line-height: 15px;
   }
 }
 
-@media (min-width: 1000px) {
+/*
+ * --- Side by side ---
+ * From 700 px: there the smallest side with room for everything (310 px) leaves a room on the map nearly as large
+ * as it is on a phone held upright (5.5 px per map unit). Phones held sideways have it from 560 px, since their height limits the map.
+ * Head, map and Now are all in the first row, each pushed down to its place, so that they stay in view next to
+ * the whole of the other side.
+ */
+@media (min-width: 700px), (min-width: 560px) and (max-height: 480px) {
   .run {
-    --room: clamp(330px, 32vw, 410px);
+    --pad: 10px;
+    --gap: 10px; /* between the lines on the right */
+    --column: 16px; /* between the two halves */
+    --now: 53px;
+    --head: 28px;
+    --main: min(100vw - var(--tabs-width, 0px) - 2 * var(--side), 1672px);
+    --right: clamp(310px, 0.36 * var(--main), max(440px, 50px * var(--columns) + 14px));
+    /* Everything on the right that is not a square, so that all of it fits on screen where it can. */
+    --fixed: calc(2 * var(--pad) + 44px + 20px + 2 * var(--find-height) + 52px + 113px + 45px + 6 * var(--gap));
+    --worn-room: var(--right);
+    --sq: clamp(26px, round(down, min(
+      (var(--right) - var(--between) - 2px) / var(--columns),
+      (var(--screen) - var(--fixed)) / var(--rows)
+    ), 1px), 50px);
+    --box-sq: clamp(26px, round(down, 0.08 * var(--map), 1px), var(--sq));
+    /* Taller than this there is nothing more to see. */
+    --map: clamp(150px, var(--screen) - 2 * var(--pad) - var(--head) - var(--now) - var(--row-gap), 1.6 * (var(--main) - var(--column) - var(--right)));
 
-    grid-template-columns: minmax(0, 1fr) var(--room);
-    grid-template-rows: auto auto auto auto 1fr;
+    display: grid;
     align-items: start;
-    gap: 10px 20px;
-    padding-block: 14px;
+    grid-template-columns: minmax(0, 1fr) var(--right);
+    gap: 0 var(--column);
+    padding-block: var(--pad);
+  }
+
+  .run > .run-head,
+  .run > .map-frame,
+  .run > .now-box {
+    position: sticky;
+    top: calc(var(--header-height) + var(--pad));
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .run > .map-frame {
+    top: calc(var(--header-height) + var(--pad) + var(--head));
+    margin: var(--head) 0 0;
+    border: 1px solid var(--line);
+  }
+
+  .run > .now-box {
+    top: calc(var(--header-height) + var(--pad) + var(--head) + var(--map) + var(--row-gap));
+    margin-top: calc(var(--head) + var(--map) + var(--row-gap));
+  }
+
+  .now {
+    font-size: 15.5px;
+    font-stretch: 86%;
+  }
+
+  .why-leaving {
+    font-size: 13px;
+  }
+
+  .run-side {
+    grid-column: 2;
+    grid-row: 1;
+    row-gap: var(--gap);
+  }
+
+  /* Room for the longest words about any piece, so that nothing has to move or be covered. */
+  .run .picked {
+    height: var(--find-height);
+    line-height: 15px;
   }
 
   /* First beside the map, with nothing above it. */
   .run-again {
     position: static;
     order: -1;
+    height: 44px;
     align-items: start; /* so that the button stays put when the text beside it wraps */
     padding: 0;
     border-top: 0;
   }
 
-  .run > .run-head,
-  .run > .map-frame,
-  .run > .now-box,
-  .run > .vitals {
-    grid-column: 1;
+  .run-again .again-reason {
+    font-size: 13px;
+    line-height: 14.5px;
   }
 
-  .run-side {
-    display: grid;
-    grid-column: 2;
-    grid-row: 1 / -1;
-    gap: 10px;
+  /* Room for a larger map than other screens have use for. */
+  main:has(.run:not([hidden])) {
+    max-width: calc(1672px + 2 * var(--side));
   }
+}
 
-  .vitals {
-    grid-template-columns: repeat(20, 1fr);
-    gap: 7px 16px;
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .run {
+    --find-height: 62px;
   }
+}
 
-  .vitals .readout {
-    order: 1;
-    grid-column: span 5;
-  }
-
-  .vitals .supply,
-  .vitals .readout:nth-child(-n + 3) {
-    order: 0;
-    grid-column: span 4;
+@media (min-width: 1000px) {
+  .run {
+    --column: 20px;
+    --pad: 14px;
   }
 
   .run-head h2 {
     font-size: 20px;
   }
-
-  .map-frame {
-    height: clamp(300px, 100dvh - var(--header-height) - 250px, 600px);
-  }
 }
 
-/* --- A phone held sideways: the map on the left, everything else beside it --- */
+/* --- A phone held sideways: the head goes to the right, so that the map has all the height there is --- */
 
-@media (min-width: 560px) and (max-width: 999px) and (max-height: 480px) {
+@media (min-width: 560px) and (max-width: 999.98px) and (max-height: 480px) {
   .run {
-    --room: min(340px, 52vw - 1.04 * var(--side));
-    --rig: calc(var(--rig-w) * var(--sq) + 1px);
+    --pad: 6px;
+    --gap: 6px;
+    --column: 12px;
+    --now: 47px;
+    --find-height: 62px;
+    --map: calc(var(--screen) - 2 * var(--pad) - var(--now) - var(--row-gap));
+    /* The map needs the width for a room and the strip beside it, and 320 px for a window beside any container. */
+    --right: clamp(min(300px, var(--main) - var(--column) - 320px), var(--main) - var(--column) - 1.62 * var(--map) - 94px, 480px);
+    --sq: clamp(26px, round(down, min(
+      (var(--right) - var(--between) - 2px) / var(--columns),
+      (var(--screen) - 49px - var(--pad) - var(--head) - 22px) / var(--rows)
+    ), 1px), 44px);
+    --box-sq: clamp(26px, round(down, 0.14 * var(--map), 1px), var(--sq));
 
-    grid-template-columns: minmax(0, 1fr) var(--rig) calc(var(--room) - var(--rig) - var(--between));
-    align-items: start;
+    padding-bottom: 0;
   }
 
-  .run > *,
-  .run-side > * {
-    grid-column: 2 / -1;
-  }
-
-  .run .rig {
+  .run > .run-head {
+    top: calc(var(--header-height) + var(--pad));
+    z-index: 2; /* the rest of the right side goes under it */
     grid-column: 2;
-  }
-
-  .run .vitals {
-    grid-column: 3;
-  }
-
-  /* The map with the gun under it stays in view while the rest scrolls. */
-  .run > .map-frame,
-  .run .gun {
-    --map: calc(100dvh - var(--header-height) - var(--bottom-bar) - 16px - 58px);
-
-    position: sticky;
-    top: calc(var(--header-height) + 8px);
-    grid-column: 1;
-    grid-row: 1 / span 20;
+    box-shadow: 0 calc(-1 * var(--pad)) 0 var(--bg);
   }
 
   .run > .map-frame {
-    height: var(--map);
-    margin: 0;
-    border: 1px solid var(--line);
+    top: calc(var(--header-height) + var(--pad));
+    margin-top: 0;
   }
 
-  .run .gun {
-    top: calc(var(--header-height) + 8px + var(--map) + 6px);
-    margin-top: calc(var(--map) + 6px);
-    grid-template-columns: 44px 1fr auto;
+  .run > .now-box {
+    top: calc(var(--header-height) + var(--pad) + var(--map) + var(--row-gap));
+    margin-top: calc(var(--map) + var(--row-gap));
   }
 
-  .run .gun-pic .gun-art {
-    width: 44px;
+  .now {
+    font-size: 14px;
+    font-stretch: 78%;
+  }
+
+  .why-leaving {
+    font-size: 12.5px;
+  }
+
+  .run-side {
+    margin-top: var(--head);
+    padding-bottom: calc(var(--dock-height) + 8px); /* in here, for the map and Now to stay put to the end */
+  }
+
+  /* What is tapped is named over the Now line: everything on the right can be out of view, or be tapped next. */
+  .run .picked {
+    position: fixed;
+    z-index: 4;
+    top: calc(var(--header-height) + var(--pad) + var(--map) + var(--row-gap));
+    left: max(var(--side), env(safe-area-inset-left));
+    width: calc(var(--main) - var(--column) - var(--right));
+    height: var(--now);
+    padding: 1px 6px 0 9px;
+    background: var(--bg);
+    border-left: 3px solid #fff;
+  }
+
+  .run .picked.none {
+    visibility: hidden;
   }
 
   .run-head {
@@ -628,23 +802,112 @@
     font-stretch: 85%;
   }
 
-  /* Under the panels only, so that the map keeps its height. */
+  /* On the right only, so that the map keeps its height. */
   .run-again {
+    position: fixed;
     right: max(var(--side), env(safe-area-inset-right));
     left: auto;
-    width: min(340px, 52% - 1.04 * var(--side));
+    width: var(--right);
+    height: auto;
     padding: 4px 0;
+    border-top: 1px solid var(--line);
   }
 }
 
-@media (min-width: 560px) and (max-width: 640px) and (max-height: 480px) {
-  /* Too narrow for its picture. */
-  .run .gun {
-    grid-template-columns: 1fr auto;
+/* The smallest: the rig goes below the backpack. */
+@media (min-width: 560px) and (max-width: 666.98px) and (max-height: 480px) {
+  .run {
+    --find-height: 77px;
+    --now: 50px;
+    --sq: 28px;
   }
 
-  .gun > b:first-of-type {
-    font-stretch: 80%;
+  .run-head {
+    gap: 5px;
+  }
+
+  .found {
+    font-size: 13px;
+    font-stretch: 62%;
+  }
+
+  .found .coins {
+    margin-left: 3px;
+  }
+
+  .found .icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  .condition {
+    gap: 4px;
+    font-stretch: 62%;
+  }
+
+  .condition .bad {
+    padding: 0 2px;
+  }
+
+  .condition .bad > span:first-child {
+    margin-right: 1px;
+  }
+
+  .now {
+    font-stretch: 66%;
+  }
+
+  .run-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run-side > .rig {
+    grid-column: 1;
+  }
+
+  .vitals {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .run-head h2 {
+    font-size: 13px;
+    font-stretch: 62%;
+  }
+
+  .run-head {
+    gap: 4px;
+  }
+
+  .found {
+    font-size: 13px;
+    font-stretch: 62%;
+  }
+
+  .run-again {
+    gap: 6px;
+  }
+
+  .condition {
+    gap: 5px;
+    font-size: 13px;
+    font-stretch: 65%;
+  }
+
+  .run-again .again {
+    width: 112px;
+    flex: none;
+    font-stretch: 75%;
+  }
+
+  .run-again .again-reason {
+    font-size: 12px;
+    font-stretch: 68%;
+    line-height: 13px;
+  }
+
+  .gun {
+    grid-template-columns: 1fr auto;
+    font-stretch: 66%;
   }
 
   .gun-pic {
@@ -655,13 +918,5 @@
   .run .gun .spare {
     grid-column: 1 / -1;
     font-stretch: 62%;
-  }
-
-  .run {
-    --find-height: 62px;
-  }
-
-  .vitals {
-    grid-template-columns: 1fr;
   }
 }

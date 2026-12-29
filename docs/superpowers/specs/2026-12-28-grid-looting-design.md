@@ -86,34 +86,64 @@ All sizes are **(call)** and may move while balancing.
 
 ## 6. Screens
 
-On a phone, container and backpack sit side by side, so you see things move across:
+*Changed on 2026-12-29 at the user's request: the screen is split, the camera shows the whole room, a container opens on the map, and worn gear is on the run screen.*
+
+On a phone held upright the map is on top and what the runner has is below it. Things move from the map into the backpack:
 
 ```
 ┌──────────────────────────────────┐
-│               map                │
+│  ┌─LOCKER 2/3──┐          ▫      │
+│  │ ┌──┬──┬────┐│    ▫            │
+│  │ │? │▒▒│ ?  ││──────(o)        │
+│  │ └──┴──┴────┘│          ▫      │
+│  └─────────────┘   map           │
 ├──────────────────────────────────┤
-│ Identifying: 3 of 5              │
+│ Searching a locker               │
+├──────────────────┬───────────────┤
+│ BACKPACK  14/25  │ RIG  10/20    │
+│ ┌──┬──┬──┬──┬──┐ │ ┌──┬──┬──┬──┐ │
+│ │▓▓│▓▓│▓▓▓▓▓│  │ │ │▓▓│▓▓│▓▓▓▓▓│ │
+│ │▓▓├──┤▓▓▓▓▓│  │ │ │▓▓├──┤▓▓▓▓▓│ │
+│ └──┴──┴──┴──┴──┘ │ └──┴──┴──┴──┘ │
+├──────────────────┴───────────────┤
+│ Vinyl record, Uncommon           │
 ├──────────────────────────────────┤
-│ Assault rifle            22/30   │
-├───────────────┬──────────────────┤
-│ LOCKER        │ BACKPACK  14/25  │
-│ ┌──┬──┬────┐  │ ┌──┬──┬──┬──┬──┐ │
-│ │? │▒▒│ ?  │  │ │▓▓│▓▓│▓▓▓▓▓│  │ │
-│ ├──┤▒▒│    │  │ │▓▓├──┤▓▓▓▓▓│  │ │
-│ │  │▒▒│    │  │ │▓▓│  │     │  │ │
-│ └──┴──┴────┘  │ └──┴──┴──┴──┴──┘ │
-├───────────────┴──────────────────┤
-│ Vinyl record, Epic               │
-├──────────────────────────────────┤
-│ RIG  ▓▓▓▓▓▓░░    Health          │
+│ worn gear · gun · health         │
 └──────────────────────────────────┘
 ```
 
-- Squares are at least 26 px on a 360 px wide phone and the same size in every grid.
-- Icons only inside the squares, with the count on stacks. The line under the grids names the latest find. Tapping an item names it.
+**The split**
+
+- From 700 px wide the map is on the left with the Now line under it, and everything else is on the right. A phone held sideways has this from 560 px.
+- Map, backpack, rig and find line are on screen together without scrolling on a phone held upright. Gear, gun and health can take scrolling. The map stays in view while the rest scrolls.
+- On phones the head line has the time, overall health, loaded rounds and the money, and stays in view. Badly hurt or empty has a mark and a filled box. The map's name is there for screen readers only, and shown on larger screens.
+- Sizes follow the smallest height a phone's browser leaves, so nothing moves when its bars go or come back.
+- Squares are at least 26 px and the same size in backpack and rig. In the window on the map they can be smaller than in the backpack, also at least 26 px, so that it covers less.
+- Nothing moves when a container opens, a find comes or a fight starts.
+
+**The camera**
+
+- While the runner is in a room, all of that room is in view, also in a fight. There is no zooming in.
+- Where the whole map fits at a readable size, all of it is shown and the camera stands still.
+- Guards are drawn where the rules have them at that moment, also between two steps, so they glide at every speed. Those of one group are drawn far enough apart to be counted, and within the walls.
+- Between rooms the camera shows where the runner left and the room they head for. It glides there once; with reduced motion it cuts.
+- The small map and the room's name have a strip of their own beside or below the map, so they cover nothing.
+- Figures, containers and effects have a smallest size on screen. Names of areas lie under them. Names of finds stay on the map.
+- Guards are drawn gliding between the places the rules give them.
+
+**The window of a container**
+
+- A container that is searched, or what guards dropped, opens in a window on the map with a line to it. It shows the name, the money, "Opening", and the items one by one.
+- Where the whole map shows, the window is close to its container before anything else, and its line crosses as few others as it can.
+- After the last item the window stays for a second, but closes at once when the runner comes near it.
+- It never covers the runner, the container or the Now line, and as little of the room as it can. It picks its place when it opens and stays there.
+- It closes about a second after the last item, and at once when a fight breaks the search off. Between searches the map is free.
+
+**The rest**
+
+- Icons only inside the squares, with the count on stacks. The line under the grids names the latest find. Tapping an item names it: over that line on a phone held upright, over the Now line on one held sideways, and on a line of its own elsewhere.
+- Worn gear is a row of eight tiles under the backpack. Tapping one names it with its main stats. The gun in hand is marked.
 - Rarity shows as colour and also in words, never colour alone.
-- Between containers, the last one stays dimmed until the next, so nothing jumps.
-- On a wide screen the map stays on the left, with container, backpack and rig on the right.
 - Rare and better finds keep their bigger moment. Reduced motion turns the movement off.
 - **At home,** the loadout shows your backpack and rig as the same grids, and warns when something won't fit. Packing stays automatic. **Storage stays a list with no size limit. (call)**
 - Guns are drawn as their silhouettes across their squares.

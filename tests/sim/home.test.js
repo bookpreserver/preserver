@@ -5,7 +5,7 @@ import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
 import { MAPS } from '../../src/data/maps.js';
-import { shouldLeave, total } from '../../src/sim/body.js';
+import { restNeeded, shouldLeave, total } from '../../src/sim/body.js';
 import { makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipment.js';
 import { isValid } from '../../src/sim/grid.js';
 import {
@@ -822,6 +822,19 @@ test('one long recovery equals many short ones, and nothing recovers during a ru
   }
 });
 
+test('mending from a save of when it took longer is done at once, and gives no food or water', () => {
+  for (const items of [{}, { medkit: 1 }]) {
+    const state = Object.assign(newState(1, 0), { items });
+    Object.assign(state.body, { mend: 1800, food: 10, water: 10 });
+    state.body.parts.legL.broken = true;
+    Object.assign(state.body.parts.armL, { hp: 0, zero: true });
+    assert.equal(restNeeded(state.body).mend, 0);
+    recoverHome(state, 0.1);
+    assert.deepEqual([state.body.parts.legL.broken, state.body.parts.armL.zero, state.body.mend], [false, false, 0]);
+    assert.ok(state.body.food < 10.1 && state.body.water < 10.1, `${state.body.food}`);
+  }
+});
+
 test('bleeding stops on getting home', () => {
   const state = newState(1, 0);
   go(state, 'blocks');
@@ -1097,6 +1110,12 @@ test('run again leaves what is kept and what the loadout packs, says what it too
   last.body.water = 10;
   assert.equal(restUntilAgain(last), 0);
   assert.equal(last.run.usedBefore, undefined);
+
+  // Before they have eaten what they may, they are not resting for it.
+  const fed = returned({ r_light: 90, water: 1, beans: 2 });
+  Object.assign(fed.body, { water: 30, food: 30 });
+  assert.equal(waitingFor(fed), null);
+  assert.equal(tryAgain(fed), true);
 
   // Nothing they may drink: they rest until they would not turn straight back.
   const dry = returned({ r_light: 90, water: 1 });

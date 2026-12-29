@@ -1,7 +1,23 @@
-/* A container, backpack or rig as a grid. --sq is the size of a square, the same in every grid on a screen. */
+@property --x {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --y {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* A container, backpack or rig as a grid. --sq is the size of a square. */
+.grid,
+.flights {
+  --rarity: #5b686b; /* until it is known */
+}
+
 .grid {
   --edge: #2b3234;
-  --rarity: #5b686b; /* until it is known */
 
   position: relative;
   width: calc(var(--w) * var(--sq));
@@ -20,19 +36,26 @@
   outline-offset: 2px;
 }
 
-.grid li {
+.grid li,
+.flights li {
   position: absolute;
-  top: calc(var(--y) * var(--sq));
-  left: calc(var(--x) * var(--sq));
   width: calc(var(--w) * var(--sq));
   height: calc(var(--h) * var(--sq));
   list-style: none;
-  transition: top 0.3s, left 0.3s;
 }
 
-/* Over everything on the way, but under the bars. */
-.grid .moving {
-  z-index: 1;
+.grid li {
+  top: calc(var(--y) * var(--sq));
+  left: calc(var(--x) * var(--sq));
+  transition: --x 0.3s, --y 0.3s; /* not `left`, which would lag behind when the squares change size */
+}
+
+/* Over the whole run screen, also the map, but under the bars. */
+.flights {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
 }
 
 .fx {
