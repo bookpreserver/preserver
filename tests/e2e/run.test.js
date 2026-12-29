@@ -69,7 +69,7 @@ atBothSizes('nothing jumps while a run updates, on any tab', () => ({
   }, GOOD_SEED),
   query: '?speed=15',
 }), async (page, { width }) => {
-  await page.setViewportSize({ width, height: 600 }); // short enough to scroll at both sizes
+  await page.setViewportSize({ width, height: 480 }); // short enough to scroll at both sizes
   for (const name of ['Runner', 'Storage', 'Shop']) {
     await tab(page, name);
     await page.evaluate(() => {
@@ -374,6 +374,7 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
 atBothSizes('after a long batch the reveal names the container its find came from', () => ({}), async (page) => {
   const { wrong, count } = await page.evaluate(async () => {
     const { runView } = await import('/src/ui/runView.js');
+    const { showLoot } = await import('/src/ui/lootbox.js');
     const { CONTAINERS } = await import('/src/data/maps.js');
     const { newState } = await import('/src/state/state.js');
     const { go } = await import('/src/sim/home.js');
@@ -383,26 +384,31 @@ atBothSizes('after a long batch the reveal names the container its find came fro
       const state = newState(seed, 0);
       go(state, 'blocks');
       const view = runView({ state, time: () => 0, speed: 1 });
+      const line = document.createElement('div');
+      const right = new Set(); // every find so far, as the line says it. A good one stays for a while.
+      let source = null; // of the container or drops at hand
+      let hasFound = false;
       while (state.run) {
         const events = [];
-        let source = null; // of the container or drops at hand
-        let shown = null; // where the latest thing to show came from
         for (let n = 0; n < 200 && state.run; n++) {
           for (const event of stepRun(state)) {
-            const { type, kind, cash, coins } = event;
+            const { type, kind } = event;
             if (type === 'opened') source = CONTAINERS[kind].name;
             if (type === 'looted') source = 'Dropped by guards';
-            const isEmpty = type === 'opened' && !state.run.search.stacks.length;
-            if (source && (type === 'identified' || cash || coins || isEmpty)) shown = source;
+            if (['opened', 'looted', 'identified'].includes(type)) {
+              showLoot(line, event, source);
+              right.add(line.textContent);
+            }
             events.push(event);
           }
         }
         if (!state.run) break;
         view.play(events);
-        if (!shown) continue;
+        const { textContent } = view.querySelector('.loot');
+        hasFound ||= events.some(({ type }) => type === 'identified');
+        if (!hasFound) continue; // a hint is there until the first find
         found.count += 1;
-        const { textContent } = view.querySelector('.loot-from');
-        if (!textContent.startsWith(shown)) found.wrong.push(`${textContent}, not ${shown}`);
+        if (!right.has(textContent)) found.wrong.push(textContent);
       }
     }
     return found;
@@ -552,7 +558,7 @@ atBothSizes('a summary that came up while another tab was open starts at its top
   state: running(({ run }) => run.target === 'exit' && run.timer < 3, () => {}, GOOD_SEED),
 }), async (page, { width }) => {
   await seen(runScreen(page));
-  await page.setViewportSize({ width, height: 600 }); // short enough to scroll at both sizes
+  await page.setViewportSize({ width, height: 480 }); // short enough to scroll at both sizes
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   assert.ok(await page.evaluate(() => scrollY) > 0, 'the run screen can scroll');
   await tab(page, 'Shop');
@@ -795,12 +801,11 @@ for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) 
   });
 }
 
-for (const [width, height, isWanted, who = '', todo = false] of [
+for (const [width, height, isWanted, who = ''] of [
   [375, 812], [812, 375], [667, 375], [568, 320, isOneKind, ', guards of one kind'],
-  // The Now line takes two lines there and pushes the gun under run again, until the run screen's new layout.
-  [568, 320, (kinds) => `${kinds}` === 'enforcer,enforcer,riot', ', a riot trooper and two enforcers', 'the new layout of the run screen makes room for it'],
+  [568, 320, (kinds) => `${kinds}` === 'enforcer,enforcer,riot', ', a riot trooper and two enforcers'],
 ]) {
-  test(`the map, the Now line and the gun are in view, and run again covers none of them (${width}×${height}${who})`, { todo }, async () => {
+  test(`the map, the Now line and the gun are in view, and run again covers none of them (${width}×${height}${who})`, async () => {
     const { page, close, problems } = await open({ width, height, state: crowded(isWanted) });
     try {
       await seen(runScreen(page));
