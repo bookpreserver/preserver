@@ -1,10 +1,17 @@
 // Plays many runs through the real rules, to check the balance targets in the spec.
 // tools/report.js prints the results against the targets.
 
+import B from '../src/data/balance.js';
+import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
-import { MAPS } from '../src/data/maps.js';
+import { CONTAINERS, MAPS } from '../src/data/maps.js';
+import { penalties } from '../src/sim/body.js';
 import { buy, equip, go, saveLoadout, unequip } from '../src/sim/home.js';
+import { rarityOf, valueOf } from '../src/sim/pack.js';
+import { RIG_TYPES } from '../src/sim/rig.js';
 import { stepRun } from '../src/sim/run.js';
+import { newSearch } from '../src/sim/search.js';
+import { rollContainer } from '../src/sim/world.js';
 import { xpToNext } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
 
@@ -20,6 +27,11 @@ const MID_PACK = { water: 2, beans: 2 };
 export const SCENARIOS = {
   kit: { level: 1 },
   mid: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK },
+  // The same runner with a backpack that a level 4 player can buy.
+  midMedium: {
+    level: 4, gear: ['arifle', 'pistol', ...MID_GEAR.map((id) => (id === 'backpack1' ? 'backpack2' : id))],
+    rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK,
+  },
   midNoMeds: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: MID_AMMO, pack: MID_PACK },
   // Only the magazine in each gun, and no spare rounds.
   midOneMag: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: MID_MEDS, pack: MID_PACK },
@@ -66,19 +78,63 @@ export function prepare({ level, gear = [], rig = {}, pack = {} }) {
   return state;
 }
 
-/** Plays the run that is under way to its end. Returns its summary, with the areas and fights seen. */
+/** Whether nothing slows this runner's searching: no hurt arms and no heavy helmet. */
+const isUnhindered = ({ run, body }) => penalties(body).search === 1 && run.stats.search.drops === 1;
+
+/** Notes what is found, and how long finding it takes. */
+function newNotes() {
+  return {
+    searching: 0, // seconds
+    containers: [], // { stacks, seconds } for each one opened
+    longestWait: 0, // seconds without anything opened or identified while searching unhindered
+    finds: [0, 0, 0, 0, 0], // loot, guns and gear by rarity. Ammo, magazines and meds are not counted
+    guns: { found: 0, left: 0 }, // left: also those dropped for something else
+    gear: 0,
+  };
+}
+
+function noteFind(notes, { id, n, rarity, inst, kept, dropped }) {
+  if (inst || !RIG_TYPES.includes(ITEMS[id].type)) notes.finds[rarity] += n;
+  if (inst && GUNS[id]) notes.guns.found += 1;
+  else if (inst) notes.gear += 1;
+  if (inst && GUNS[id] && !kept) notes.guns.left += 1;
+  notes.guns.left += dropped.filter((other) => other.inst && GUNS[other.id]).length;
+}
+
+/** Plays the run that is under way to its end. Returns its summary, with the areas, fights and finds seen. */
 export function playRun(state) {
   const { run } = state;
   const fights = [];
+  const notes = newNotes();
   let started = 0;
+  let opening = 0;
+  let wait = 0;
+  let unhindered = false;
   while (state.run) {
+    const { phase, search } = run;
+    if (phase === 'open' || phase === 'identify') {
+      unhindered = isUnhindered(state);
+      notes.searching += B.tick;
+      wait += B.tick;
+      if (phase === 'open') opening += B.tick;
+      else if (search.from !== null) notes.containers.at(-1).seconds += B.tick;
+    } else wait = 0;
     for (const event of stepRun(state)) {
       if (event.type === 'fight') started = run.t;
       if (event.type === 'looted') fights.push(run.t - started);
+      if (event.type === 'opened') {
+        notes.containers.push({ stacks: event.stacks, seconds: opening });
+        opening = 0;
+      }
+      if (event.type === 'identified') noteFind(notes, event);
+      if (event.type === 'opened' || event.type === 'identified') {
+        if (unhindered) notes.longestWait = Math.max(notes.longestWait, wait);
+        wait = 0;
+      }
     }
   }
   const areas = AREAS.map((_, index) => run.containers.some(({ area, open }) => open && area === index));
-  return { ...state.last, areas, fights };
+  return { ...state.last, areas, fights, notes };
 }
 
 /** A different seed for each run of a set. */
@@ -101,10 +157,43 @@ export function shares(keys) {
   return Object.fromEntries(sorted.map(([key, n]) => [key, n / keys.length]));
 }
 
+const FULL = [3, 6]; // how many things a container normally holds
+
 /**
- * Averages over many runs from the same start. `value` is the loot and cash brought home, so nothing
- * after a death. `leaving` is the share of all runs, with `none` for dying before a reason came up;
- * `deaths` is the share of deaths.
+ * What a set of runs brought and found, by the summaries from playRun. `value` is the loot and cash brought
+ * home, so nothing after a death. The rates per hour are over everything that was found, also what was
+ * left or lost.
+ */
+export function measure(results) {
+  const total = (of) => sum(results.map(of));
+  const hours = total(({ seconds }) => seconds) / 3600;
+  const value = total((run) => (run.out ? run.value + run.cash : 0));
+  const xp = total((run) => run.xp);
+  const containers = results.flatMap(({ notes }) => notes.containers);
+  const guns = total(({ notes }) => notes.guns.found);
+  const holding = (test) => mean(containers.map(({ stacks }) => Number(test(stacks))));
+  return {
+    minutes: (hours * 60) / results.length,
+    value: value / results.length,
+    xp: xp / results.length,
+    valuePerHour: value / hours,
+    xpPerHour: xp / hours,
+    searchShare: total(({ notes }) => notes.searching) / 3600 / hours,
+    longestWait: Math.max(...results.map(({ notes }) => notes.longestWait)),
+    containers: containers.length / results.length,
+    containerSeconds: median(containers.map(({ seconds }) => seconds)),
+    full: holding((n) => n >= FULL[0] && n <= FULL[1]),
+    sparse: holding((n) => n < FULL[0]),
+    finds: B.search.identify.map((_, rarity) => total(({ notes }) => notes.finds[rarity]) / hours),
+    guns: guns / hours,
+    gear: total(({ notes }) => notes.gear) / hours,
+    gunsLeft: guns ? total(({ notes }) => notes.guns.left) / guns : 0,
+  };
+}
+
+/**
+ * Averages over many runs from the same start, with what `measure` gives. `leaving` is the share of all runs,
+ * with `none` for dying before a reason came up; `deaths` is the share of deaths.
  */
 export function simulate(scenario, runs, seed) {
   const home = prepare(typeof scenario === 'string' ? SCENARIOS[scenario] : scenario);
@@ -115,19 +204,39 @@ export function simulate(scenario, runs, seed) {
     return playRun(state);
   });
   const dead = results.filter(({ out }) => !out);
-  const minutes = results.map(({ seconds }) => seconds / 60);
   return {
+    ...measure(results),
     survival: 1 - dead.length / runs,
-    minutes: mean(minutes),
-    medianMinutes: median(minutes),
-    xp: mean(results.map(({ xp }) => xp)),
-    value: mean(results.map(({ out, value, cash }) => (out ? value + cash : 0))),
+    medianMinutes: median(results.map(({ seconds }) => seconds / 60)),
     coins: mean(results.map(({ out, coins }) => (out ? coins : 0))),
-    leaving: { ammo: 0, ...shares(results.map(({ leaving }) => leaving ?? 'none')) },
+    leaving: { ammo: 0, pack: 0, ...shares(results.map(({ leaving }) => leaving ?? 'none')) },
     deaths: shares(dead.map(({ death }) => death.cause)),
     killers: shares(dead.filter(({ death }) => death.by).map(({ death }) => death.by)),
     areas: Object.fromEntries(AREAS.map(({ place }, index) => [place, mean(results.map(({ areas }) => Number(areas[index])))])),
     kills: mean(results.map(({ kills }) => kills)),
     fightSeconds: median(results.flatMap(({ fights }) => fights)),
   };
+}
+
+/**
+ * What the containers of each area hold, over many of every type: how many things, the share that had more than
+ * fits, and the share of each rarity and the average worth, both of loot, guns and gear.
+ */
+export function contents(rolls, seed) {
+  const src = { rng: seedOf(seed, 0) };
+  return AREAS.map((area) => {
+    const all = Object.entries(area.containers).flatMap(([type, count]) => Array.from({ length: rolls * count }, () => {
+      const found = rollContainer(src, { uid: 1, equipped: {} }, { type }, area, 0);
+      const { stacks } = newSearch({ from: 1, group: null }, found, CONTAINERS[type].grid);
+      return { stacks, isCut: stacks.length < found.items.length + found.equipment.length };
+    }));
+    const loot = all.flatMap(({ stacks }) => stacks).filter(({ id, inst }) => inst || !RIG_TYPES.includes(ITEMS[id].type));
+    return {
+      name: area.name,
+      things: mean(all.map(({ stacks }) => stacks.length)),
+      cut: mean(all.map(({ isCut }) => Number(isCut))),
+      rarities: B.search.identify.map((_, rarity) => loot.filter((stack) => rarityOf(stack) === rarity).length / loot.length),
+      value: sum(loot.map(valueOf)) / all.length,
+    };
+  });
 }

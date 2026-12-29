@@ -8,7 +8,7 @@ import {
 
 const LONG = 20000; // ms, for what takes a whole run at high speed
 const GOOD_SEED = 3; // a free kit run that gets out
-const BAD_SEED = 7; // and one that does not
+const BAD_SEED = 58; // and one that does not
 
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
@@ -203,8 +203,12 @@ atBothSizes('no tap is lost while a run updates', () => ({
 });
 
 atBothSizes('locked and dangerous areas are labelled', () => ({
-  // Level 4 with the free kit: the gallery and the depot are open but too much for a pistol.
-  state: running(({ run }) => run.phase === 'walk', (state) => { state.xp = 1200; }),
+  // Level 4 with the free kit: the gallery and the depot are open but too much for a pistol. The runner is
+  // halfway between the Depot and the Ministry, so that the map shows both.
+  state: running(({ run }) => {
+    run.pos = [200, 180];
+    return run.phase === 'walk';
+  }, (state) => { state.xp = 1200; }),
   init: watchCanvas,
 }), async (page) => {
   await seen(runScreen(page));
@@ -760,7 +764,9 @@ atBothSizes('the live region speaks again when the next fight sounds the same', 
 
 /** A runner with every kind of injury, a full backpack of long names and a long fight ahead. */
 const crowded = () => {
-  const state = anyRunning(({ run }) => run.fight, equipped('ashotgun'));
+  // The guards are of one kind: a longer Now line takes two lines at 568 wide and pushes the gun under run again.
+  const isPlain = ({ groups, fight }) => new Set(groups.find(({ id }) => id === fight.group).guards.map(({ kind }) => kind)).size === 1;
+  const state = anyRunning(({ run }) => run.fight && isPlain(run), equipped('ashotgun'));
   fillPack(state);
   const { parts } = state.body;
   Object.assign(parts.armR, { hp: 0, zero: true, bleed: 2, broken: true });

@@ -90,7 +90,7 @@ test('beginRun sets off from the exit and takes its randomness from the state', 
   assert.equal(run.phase, 'walk');
   assert.notEqual(state.rng, 5);
   assert.notEqual(run.rng, state.rng);
-  assert.deepEqual(run.pack, { w: 4, h: 4, stacks: supplies.pack });
+  assert.deepEqual(run.pack, { w: 4, h: 6, stacks: supplies.pack });
   assert.deepEqual(run.rig, { w: 4, h: 2, stacks: supplies.rig, held: [] });
   assert.deepEqual(run.brought, supplies);
   assert.deepEqual(run.skipped, { 1: 'level', 2: 'level', 3: 'level' });
@@ -484,14 +484,14 @@ test('a find that does not fit the rig is left behind and does not send the runn
 });
 
 test('XP counts at once and survives death', () => {
-  const state = strongRun(3);
+  const state = strongRun(2);
   const at = [];
   const events = play(state, (all) => ofType(all, 'opened').length === 5 && ofType(all, 'down').length, () => at.push(state.xp));
-  const worth = [2, 5, 12, 30, 80];
+  const worth = [1, 5, 12, 30, 80];
   const seen = new Set();
   let expected = LEVEL_12;
   for (const { type, kind, id, kept } of events) {
-    if (type === 'opened') expected += kind === 'safe' ? 10 : 3;
+    if (type === 'opened') expected += kind === 'safe' ? 10 : 2;
     if (type !== 'identified' || !kept || !ITEMS[id] || RIG_TYPES.includes(ITEMS[id].type)) continue;
     expected += worth[ITEMS[id].rarity] * (kept + (seen.has(id) ? 0 : 10));
     seen.add(id);
@@ -516,7 +516,7 @@ test('a find that is not kept gives no XP and is not marked as seen', () => {
   state.orders.keep.types = ['book', 'art', 'relic', 'tech', 'mat', 'seed'];
   const events = play(state, () => searched(state));
   assert.ok(ofType(events, 'identified').some(({ id, left }) => ITEMS[id].type === 'drink' && left === 1));
-  assert.equal(state.xp, 3);
+  assert.equal(state.xp, 2);
   assert.deepEqual(state.seen, {});
 });
 

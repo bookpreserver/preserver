@@ -2,13 +2,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { careers } from '../../tools/careers.js';
-import { compareGuns, winsByGun } from '../../tools/guns.js';
-import { SCENARIOS, simulate } from '../../tools/simulate.js';
+import { changeFrom, COMPARED, SLACK } from '../../tools/baseline.js';
+import { winsByGun } from '../../tools/guns.js';
+import { inThread } from '../../tools/parallel.js';
 
 const RUNS = 5000;
-const [kit, mid, midNoMeds, midOneMag] = ['kit', 'mid', 'midNoMeds', 'midOneMag']
-  .map((name, n) => simulate(SCENARIOS[name], RUNS, n + 1));
+const [pace, guns, kit, mid, midMedium, midNoMeds, midOneMag] = await Promise.all([
+  inThread('careers', 200, 1),
+  inThread('compareGuns', 5000, 1),
+  ...['kit', 'mid', 'midMedium', 'midNoMeds', 'midOneMag'].map((name, n) => inThread('simulate', name, RUNS, n + 1)),
+]);
 
 test('the free kit survives 80 to 90% of runs', () => {
   assert.ok(kit.survival >= .80 && kit.survival <= .90, `${kit.survival}`);
@@ -34,7 +37,6 @@ test('a run takes 4 to 10 minutes', () => {
   for (const r of [kit, mid]) assert.ok(r.minutes >= 4 && r.minutes <= 10, `${r.minutes}`);
 });
 
-const pace = careers(200, 1);
 
 test('careers reach levels 2, 4 and 12 on time', () => {
   assert.ok(pace.level2Runs <= 2, `level 2 after ${pace.level2Runs} runs`);
@@ -52,11 +54,46 @@ test('career runs take 4 to 10 minutes at every level', () => {
   for (const { levels, minutes } of pace.bands) assert.ok(minutes >= 4 && minutes <= 10, `${minutes} at levels ${levels}`);
 });
 
+const searchers = [['the kit', kit], ['level 1 gear', mid], ...pace.bands.map((band) => [`levels ${band.levels}`, band])];
+
+test('a typical container takes 5 to 10 seconds', () => {
+  for (const r of [kit, mid]) assert.ok(r.containerSeconds >= 5 && r.containerSeconds <= 10, `${r.containerSeconds} s`);
+});
+
+test('containers hold 3 to 6 things, and now and then one is nearly empty', () => {
+  for (const { full, sparse } of [kit, mid]) {
+    assert.ok(full >= .85, `${full} hold 3 to 6`);
+    assert.ok(sparse >= .02 && sparse <= .15, `${sparse} hold fewer`);
+  }
+});
+
+test('searching is at most 45% of a run', () => {
+  for (const [name, { searchShare }] of searchers) assert.ok(searchShare <= .45, `${searchShare} with ${name}`);
+});
+
+test('nothing takes more than 3 seconds to be revealed while searching unhurt and without heavy gear', () => {
+  for (const [name, { longestWait }] of searchers) {
+    assert.ok(longestWait > 0 && longestWait <= 3 + 1e-6, `${longestWait} s with ${name}`);
+  }
+});
+
+test('with a medium backpack at level 4, a full pack ends 20 to 60% of runs and at least 10% of found guns stay behind', () => {
+  assert.ok(midMedium.leaving.pack >= .20 && midMedium.leaving.pack <= .60, `${midMedium.leaving.pack} end full`);
+  assert.ok(midMedium.gunsLeft >= .10, `${midMedium.gunsLeft} of guns left`);
+});
+
+for (const [key, name] of Object.entries(COMPARED)) {
+  test(`${name} stays within 15% of what it was, at every level`, () => {
+    const off = pace.bands.map((band) => [band.levels, changeFrom(band.levels, key, band)]).filter(([, change]) => Math.abs(change) > SLACK);
+    assert.deepEqual(off.map(([levels, change]) => `${(change * 100).toFixed(1)}% at levels ${levels}`), []);
+  });
+}
+
 test('gunfire is the largest cause of death with the free kit and with level 1 gear', () => {
   for (const { deaths } of [kit, mid]) assert.equal(Object.keys(deaths)[0], 'shot', JSON.stringify(deaths));
 });
 
 test('every gun is the cheapest choice somewhere its level can go', () => {
-  const wins = winsByGun(compareGuns(5000, 1));
+  const wins = winsByGun(guns);
   assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].length), []);
 });

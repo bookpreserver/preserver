@@ -10,7 +10,7 @@ import {
 } from '../src/sim/home.js';
 import { levelOf } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
-import { AREAS, MAP, mean, median, playRun, seedOf, shares, stockFor } from './simulate.js';
+import { AREAS, MAP, mean, measure, median, playRun, seedOf, shares, stockFor } from './simulate.js';
 
 const MAX_MINUTES = 60 * 60; // a career this long has stalled
 
@@ -24,6 +24,14 @@ const PACK = { water: 2, beans: 2 };
 
 const definition = (id) => GUNS[id] ?? GEAR[id];
 const worth = (inst) => (inst && !inst.kit ? definition(inst.id).price * B.rarity.price[inst.rarity] : 0);
+/** The squares of a backpack or rig, 0 for anything else. */
+const squaresOf = ({ id }) => {
+  const [w, h] = GEAR[id]?.packGrid ?? GEAR[id]?.rigGrid ?? [0, 0];
+  return w * h;
+};
+
+/** Whether to wear one piece rather than another: a backpack or rig for its room first, the rest for its price. */
+const isBetter = (one, other) => !other || (squaresOf(one) - squaresOf(other) || worth(one) - worth(other)) > 0;
 const priceOf = (id) => ITEMS[id].value;
 const bill = (state, stock) => Object.entries(stock)
   .reduce((sum, [id, n]) => sum + Math.max(0, n - (state.items[id] ?? 0)) * priceOf(id), 0);
@@ -70,8 +78,8 @@ const isArmed = ({ equipped: { primary, sidearm } }) => [primary, sidearm].some(
 /** Puts on found or stored equipment that is worth more than what is worn. */
 function wearBest(state) {
   for (const slot of SLOTS) {
-    const [best] = state.equipment.filter(({ id }) => definition(id).slot === slot).sort((a, b) => worth(b) - worth(a));
-    if (!best || worth(best) <= worth(state.equipped[slot])) continue;
+    const [best] = state.equipment.filter(({ id }) => definition(id).slot === slot).sort((a, b) => squaresOf(b) - squaresOf(a) || worth(b) - worth(a));
+    if (!best || !isBetter(best, state.equipped[slot])) continue;
     const after = { ...state.equipped, [slot]: best };
     if (GUNS[best.id] && bill(state, essentials(tripStock(after))) > state.cash) continue;
     equip(state, best.uid);
@@ -94,7 +102,7 @@ function buyUpgrades(state) {
     const first = !worth(state.equipped.primary);
     const [best] = shopStock(state)
       .filter(({ id, locked }) => !locked && definition(id) && (!first || definition(id).slot === 'primary'))
-      .filter(({ id, price }) => price > worth(state.equipped[definition(id).slot]))
+      .filter(({ id, rarity }) => isBetter({ id, rarity }, state.equipped[definition(id).slot]))
       .filter(({ id, price, rarity }) => {
         const { slot } = definition(id);
         const inst = { id, rarity, perks: [], bonus: null, kit: false };
@@ -220,9 +228,10 @@ export function playCareer(seed, target, watch = () => {}) {
     watch(state);
     const waited = setOff(state, empty);
     watch(state);
-    const { out, seconds: length, areas, kills, death } = playRun(state);
+    const result = playRun(state);
+    const { out, seconds: length, areas, kills, death } = result;
     empty = out && !kills && !areas.some(Boolean);
-    log.push({ level, out, minutes: length / 60, areas, empty, cause: death?.cause });
+    log.push({ ...result, level, empty, cause: death?.cause });
     seconds += waited + length;
     for (const now = levelOf(state.xp).level; level < now;) reached[++level] = { run: log.length, minutes: seconds / 60 };
   }
@@ -236,7 +245,7 @@ function bandOf(runs, [from, to]) {
   return {
     levels: `${from}-${to}`,
     runs: within.length,
-    minutes: mean(within.map(({ minutes }) => minutes)),
+    ...measure(within),
     survival: share(({ out }) => out),
     areas: Object.fromEntries(AREAS.map(({ id }, index) => [id, share(({ areas }) => areas[index])])),
     deaths: shares(within.filter(({ out }) => !out).map(({ cause }) => cause)),

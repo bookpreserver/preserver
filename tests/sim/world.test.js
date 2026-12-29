@@ -11,8 +11,7 @@ import { ITEMS } from '../../src/data/items.js';
 
 const AREAS = MAPS.blocks.areas;
 const [VALU, GALLERY, DEPOT, CULTURE] = AREAS;
-const { empty, extra } = B.loot;
-const filled = 1 - empty; // the share of one-item containers with something in
+const filled = 1 - CONTAINERS.crate.sparse; // the share of containers that are not nearly empty; safes always are not
 
 const inst = (id, extra = {}) => ({ uid: 1, id, rarity: 0, perks: [], bonus: null, kit: false, ...extra });
 const gun = (id, rounds, size = GUNS[id].tube ?? ITEMS[GUNS[id].ammo === 'cell' ? 'cell' : `m_${GUNS[id].ammo}`].rounds) => (
@@ -68,9 +67,9 @@ test('containers and groups start closed and unbeaten, with unique ids, and are 
   assert.deepEqual(JSON.parse(JSON.stringify(world)), world);
 });
 
-test('container counts are 15, 12, 15, 14', () => {
+test('container counts are 22, 13, 17, 15', () => {
   const { containers } = buildWorld({ rng: 1 }, 'blocks');
-  assert.deepEqual(AREAS.map((_, i) => containers.filter((c) => c.area === i).length), [15, 12, 15, 14]);
+  assert.deepEqual(AREAS.map((_, i) => containers.filter((c) => c.area === i).length), [22, 13, 17, 15]);
   AREAS.forEach((area, i) => {
     for (const [type, n] of Object.entries(area.containers)) {
       assert.equal(containers.filter((c) => c.area === i && c.type === type).length, n);
@@ -125,10 +124,10 @@ test('guns and gear stop at Epic', () => {
 
 test('gun and gear chances follow the container', () => {
   const found = (type, table) => share(rolls(type, DEPOT, { n: 20000 }), ({ equipment }) => equipment.some((e) => table[e.id]));
-  near(found('locker', GEAR), 3 * 0.012 * filled, 0.006);
-  near(found('safe', GEAR), 4 * 0.012, 0.007);
-  near(found('locker', GUNS), 0.06 * filled, 0.007);
-  near(found('safe', GUNS), 0.15, 0.01);
+  near(found('locker', GEAR), 3 * 0.006 * filled, 0.004);
+  near(found('safe', GEAR), 4 * 0.006, 0.005);
+  near(found('locker', GUNS), 0.03 * filled, 0.005);
+  near(found('safe', GUNS), 0.09, 0.008);
   assert.equal(found('shelf', GUNS), 0);
 });
 
@@ -151,21 +150,22 @@ test('looted guns come part-loaded', () => {
   }
 });
 
-test('some containers are empty, some give an extra item, and two-item ones are never empty', () => {
-  const loot = (result) => result.items.filter(({ id }) => !['ammo', 'mag', 'med'].includes(ITEMS[id].type)).length;
-  const cases = rolls('case', GALLERY, { n: 20000 });
-  near(share(cases, (r) => !r.items.length), empty, 0.01);
-  near(share(cases, (r) => loot(r) === 2), filled * extra, 0.015);
-  const safes = rolls('safe', GALLERY);
-  assert.ok(safes.every((r) => loot(r) >= 2));
-  near(share(safes, (r) => loot(r) === 3), extra, 0.03);
+test('containers hold 3 to 6 things, and now and then one is nearly empty; safes never are', () => {
+  const things = ({ items, equipment }) => items.length + equipment.length;
+  for (const [type, { items: [fewest, most], sparse }] of Object.entries(CONTAINERS)) {
+    const all = rolls(type, DEPOT, { n: 10000 }).map(things);
+    const [full, few] = [all.filter((n) => n >= 3), all.filter((n) => n < 3)];
+    near(few.length / all.length, sparse, 0.012);
+    assert.deepEqual([...new Set(full)].sort(), Array.from({ length: most - fewest + 1 }, (_, i) => fewest + i), type);
+    if (sparse) assert.deepEqual([...new Set(few)].sort(), [0, 1, 2], type);
+  }
 });
 
-test('an empty container has no cash either; cash and coins stay in range', () => {
+test('a nearly empty container has no cash either; cash and coins stay in range', () => {
   const [low, high] = CONTAINERS.register.cash;
   const [least, most] = CONTAINERS.safe.cash;
   const registers = rolls('register', VALU);
-  assert.ok(registers.every((r) => (r.items.length ? r.cash >= low && r.cash <= high : r.cash === 0)));
+  assert.ok(registers.every((r) => (r.items.length + r.equipment.length > 2 ? r.cash >= low && r.cash <= high : r.cash === 0)));
   assert.ok(registers.every((r) => r.coins === 0));
   const safes = rolls('safe', VALU);
   assert.ok(safes.every((r) => r.cash >= least && r.cash <= most));
@@ -187,10 +187,10 @@ test('supplies turn up at the odds of the container', () => {
   const has = (results, type) => share(results, (r) => r.items.some(({ id }) => ITEMS[id].type === type));
   const lockers = rolls('locker', DEPOT, { n: 20000 });
   const crates = rolls('crate', DEPOT, { n: 20000 });
-  near(has(crates, 'mag'), 0.05 * filled, 0.006);
-  near(has(crates, 'med'), 0.10 * filled, 0.008);
-  near(has(rolls('shelf', GALLERY, { n: 20000 }), 'med'), 0.04 * filled, 0.005);
-  near(has(lockers, 'med'), 0.12 * filled, 0.008);
+  near(has(crates, 'mag'), 0.025 * filled, 0.006);
+  near(has(crates, 'med'), 0.05 * filled, 0.008);
+  near(has(rolls('shelf', GALLERY, { n: 20000 }), 'med'), 0.02 * filled, 0.005);
+  near(has(lockers, 'med'), 0.06 * filled, 0.008);
   near(has(crates, 'ammo'), B.loot.supplies.crate.ammo * filled, 0.01);
   near(has(lockers, 'ammo'), B.loot.supplies.locker.ammo * filled, 0.01);
   assert.ok(!itemsOf(rolls('case', GALLERY)).some(({ id }) => ['ammo', 'mag', 'med'].includes(ITEMS[id].type)));

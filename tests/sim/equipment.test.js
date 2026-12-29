@@ -186,7 +186,7 @@ test("Uncommon heavy boots are faster, even while cancelling other gear's penalt
 test('gear bonuses move the helpful way, and rigs and backpacks gain a row', () => {
   const stats = (slot, id, bonus) => runnerStats({ [slot]: item(id, { rarity: 1, bonus }) });
   assert.deepEqual(stats('rig', 'rig1', 'rigGrid').rigGrid, [4, 4]);
-  assert.deepEqual(stats('backpack', 'backpack3', 'packGrid').packGrid, [6, 7]);
+  assert.deepEqual(stats('backpack', 'backpack3', 'packGrid').packGrid, [6, 9]);
   near(stats('armor', 'armor3', 'walk').walk, GEAR.armor3.walk * 1.08);
   near(stats('rig', 'rig3', 'reload').reload, 1.2 * 0.92);
   near(stats('helmet', 'helmet3', 'searchAll').search.safe, 1.15 * 0.92);
@@ -198,7 +198,7 @@ test('gear bonuses move the helpful way, and rigs and backpacks gain a row', () 
 
 test('backpacks and rigs have the squares of their size, and 4x2 without one', () => {
   const grids = (slot, key) => [null, 1, 2, 3].map((size) => runnerStats({ ...none, [slot]: size && item(`${slot}${size}`) })[key]);
-  assert.deepEqual(grids('backpack', 'packGrid'), [[4, 2], [4, 4], [5, 5], [6, 6]]);
+  assert.deepEqual(grids('backpack', 'packGrid'), [[4, 2], [4, 6], [5, 6], [6, 8]]);
   assert.deepEqual(grids('rig', 'rigGrid'), [[4, 2], [4, 3], [4, 4], [4, 5]]);
 });
 

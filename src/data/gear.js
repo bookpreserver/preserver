@@ -30,9 +30,9 @@ add('rig', 1, 'Small rig', 30, { rigGrid: [4, 3] });
 add('rig', 2, 'Medium rig', 90, { rigGrid: [4, 4] });
 add('rig', 3, 'Large rig', 260, { rigGrid: [4, 5], reload: 1.2 });
 
-add('backpack', 1, 'Small backpack', 30, { packGrid: [4, 4] });
-add('backpack', 2, 'Medium backpack', 100, { packGrid: [5, 5] });
-add('backpack', 3, 'Large backpack', 300, { packGrid: [6, 6], walk: 0.88 });
+add('backpack', 1, 'Small backpack', 30, { packGrid: [4, 6] });
+add('backpack', 2, 'Medium backpack', 100, { packGrid: [5, 6] });
+add('backpack', 3, 'Large backpack', 300, { packGrid: [6, 8], walk: 0.88 });
 
 add('boots', 1, 'Light boots', 25, { walk: 1.15 });
 add('boots', 2, 'Standard boots', 80, { fractureLeg: 0.5 });

@@ -293,9 +293,9 @@ test('guard groups are well formed and drawn from the area\'s own side', () => {
   }
 });
 
-test('areas lie inside the 150 x 90 map without overlapping, and the exit is on it', () => {
+test('areas lie inside the 400 x 240 map without overlapping, and the exit is on it', () => {
   const { id, w, h, exit } = MAPS.blocks;
-  assert.deepEqual([id, w, h], ['blocks', 150, 90]);
+  assert.deepEqual([id, w, h], ['blocks', 400, 240]);
   assert.ok(exit[0] >= 0 && exit[0] <= w && exit[1] >= 0 && exit[1] <= h);
   AREAS.forEach((a, i) => {
     const [x, y, aw, ah] = a.rect;
@@ -307,15 +307,17 @@ test('areas lie inside the 150 x 90 map without overlapping, and the exit is on 
   });
 });
 
-test('areas hold 15, 12, 15 and 14 containers', () => {
+test('areas hold 22, 13, 17 and 15 containers', () => {
   const totals = AREAS.map((a) => Object.values(a.containers).reduce((sum, n) => sum + n, 0));
-  assert.deepEqual(totals, [15, 12, 15, 14]);
+  assert.deepEqual(totals, [22, 13, 17, 15]);
 });
 
-test('the eight container types have bias, item count and odds, and no noise or time of their own', () => {
+test('the eight container types have bias, item counts and odds, and no noise or time of their own', () => {
   assert.deepEqual(ids(CONTAINERS), words('shelf crate register locker cabinet case safe cache'));
   for (const [type, c] of Object.entries(CONTAINERS)) {
-    assert.ok(c.name && c.items >= 1 && c.gear > 0 && c.gun >= 0, type);
+    assert.ok(c.name && c.gear > 0 && c.gun >= 0 && c.sparse >= 0 && c.sparse < 1, type);
+    const [fewest, most] = c.items;
+    assert.ok(fewest >= 3 && fewest <= most && most <= 6, type);
     assert.ok(Object.keys(c.bias).every((t) => Object.values(ITEMS).some((i) => i.type === t)), type);
     assert.ok(!('h' in c) && !('noise' in c) && !('search' in c), type);
   }

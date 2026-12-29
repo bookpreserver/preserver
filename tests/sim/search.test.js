@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
 import { GEAR } from '../../src/data/gear.js';
 import { ITEMS } from '../../src/data/items.js';
+import { CONTAINERS } from '../../src/data/maps.js';
 import { shapeOf } from '../../src/data/shapes.js';
 import { penalties } from '../../src/sim/body.js';
 import { makeGear, makeGun } from '../../src/sim/equipment.js';
@@ -147,7 +148,7 @@ test('contents are rolled once, when the container opens', () => {
     assert.equal(opened.stacks, state.run.search.stacks.length);
     assert.deepEqual([opened.container, opened.kind], [1, 'safe']);
     assert.deepEqual(state.run.found, { cash: opened.cash, coins: opened.coins }, 'money is taken at once');
-    assert.ok(opened.cash >= 200 && opened.coins >= 1);
+    assert.ok(opened.cash >= CONTAINERS.safe.cash[0] && opened.coins >= 1);
 
     const { search, rng: after } = state.run;
     assert.deepEqual([search.from, search.group, search.next], [1, null, 0]);

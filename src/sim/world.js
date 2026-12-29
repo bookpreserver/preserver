@@ -137,33 +137,34 @@ function foundGun(state, src, area, luck) {
 }
 
 /**
- * What one search finds. `area` is its entry in the map data and `luck` the runner's own.
+ * What a container holds. `area` is its entry in the map data and `luck` the runner's own.
  * Loose rounds are `{ id, n }`; magazines and cells also list the `rounds` in each.
  */
 export function rollContainer(src, state, container, area, luck) {
   const type = CONTAINERS[container.type];
   const total = luck + (type.luck ?? 0);
   const found = nothing();
-  // The guaranteed item is there even if the rest of the container is empty.
+  const isSparse = chance(src, type.sparse);
+  const count = int(src, ...(isSparse ? LOOT.sparseItems : type.items));
+  // The guaranteed item is there even in a nearly empty container.
   if (container.stocks) {
     const table = Object.entries(area.loot).filter(([id]) => ITEMS[id].type === container.stocks);
     found.items.push(rollItem(src, Object.fromEntries(table), type.bias, total));
   }
-  if (type.items === 1 && chance(src, LOOT.empty)) return found;
-
-  for (let n = type.items + (chance(src, LOOT.extra) ? 1 : 0); n > 0; n--) {
+  if (!isSparse) {
+    found.items.push(...rollSupplies(src, state, container.type, area.side));
+    if (chance(src, type.gear * LOOT.gearChance)) {
+      const id = pick(src, withinReach(GEAR, area));
+      found.equipment.push(makeGear(state, src, id, equipmentRarity(src, area, total)));
+    }
+    if (chance(src, type.gun)) found.equipment.push(foundGun(state, src, area, total));
+    if (type.cash) found.cash = int(src, ...type.cash);
+    if (type.coins) found.coins = int(src, ...type.coins);
+  }
+  // Loot makes up the rest.
+  while (found.items.length + found.equipment.length < count) {
     found.items.push(rollItem(src, area.loot, type.bias, total));
   }
-  found.items.push(...rollSupplies(src, state, container.type, area.side));
-
-  if (chance(src, type.gear * LOOT.gearChance)) {
-    const id = pick(src, withinReach(GEAR, area));
-    found.equipment.push(makeGear(state, src, id, equipmentRarity(src, area, total)));
-  }
-  if (chance(src, type.gun)) found.equipment.push(foundGun(state, src, area, total));
-
-  if (type.cash) found.cash = int(src, ...type.cash);
-  if (type.coins) found.coins = int(src, ...type.coins);
   return found;
 }
 

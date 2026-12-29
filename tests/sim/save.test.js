@@ -294,7 +294,7 @@ test('loading changes no save the game writes, over whole careers', () => {
     const raw = JSON.stringify(state);
     assert.equal(JSON.stringify(reloaded(state)), raw);
   };
-  for (const seed of [1, 2, 3]) playCareer(seed, 9, check);
+  for (const seed of [1, 2, 3, 4]) playCareer(seed, 9, check);
   assert.ok(saves > 100, `${saves} saves`);
 
   const healed = Object.assign(prepare(SCENARIOS.mid), { again: true, last: { out: true, map: 'blocks' } });

@@ -21,7 +21,7 @@ export default {
   confirmSale: 2, // items this rare or rarer ask before they are sold
   // Squares without a backpack or rig, as [width, height]. GEAR has the rest.
   grid: { pack: [4, 2], rig: [4, 2] },
-  packSteps: 10000, // the most squares tried when rearranging a bag; 6x7, the largest, needs up to about 882
+  packSteps: 10000, // the most squares tried when rearranging a bag; 5x7 needs up to about 3,500, and 6x9, the largest, 1,700
   perk: {
     fast: 0.75, // reload time multiplier
     ap: 0.2, // added armor piercing
@@ -78,18 +78,17 @@ export default {
   // Placing containers and guard groups, in map units. `edge` is the margin inside an area, `gap` the
   // distance aimed for between centres; if `tries` spots all miss it, the roomiest one is used.
   world: {
-    containers: { edge: 3, gap: 6, tries: 100 },
-    groups: { edge: 6, gap: 12, tries: 100 },
+    containers: { edge: 4, gap: 27, tries: 100 },
+    groups: { edge: 9, gap: 41, tries: 100 },
   },
   loot: {
-    empty: 0.2, // chance a one-item container has nothing
-    extra: 0.15, // chance of one more item
+    sparseItems: [0, 2], // how many things are in a nearly empty container
     luckPerRarity: 1.5, // weight x (1 + luck x rarity x this)
     // Chances per container type of each kind of supply, on top of its loot.
     supplies: {
-      locker: { ammo: 0.3, mag: 0.10, med: 0.12 },
-      crate: { ammo: 0.12, mag: 0.05, med: 0.10 },
-      shelf: { med: 0.04 },
+      locker: { ammo: 0.16, mag: 0.05, med: 0.06 },
+      crate: { ammo: 0.06, mag: 0.025, med: 0.05 },
+      shelf: { med: 0.02 },
     },
     matchGun: 0.5, // share of ammo and magazine rolls that fit a carried gun
     // The rest follow the side holding the area. Shells have no magazines.
@@ -102,13 +101,13 @@ export default {
     guardMag: 0.1, // chance a guard with pistol, light or heavy ammo also drops a magazine
     minLoad: 0.25, // least share of its size in a found gun, magazine or cell
     meds: { bandage: 5, splint: 2, painkiller: 2, tourniquet: 2, medkit: 1.5, surgery: 0.3 },
-    gearChance: 0.012, // times the container's `gear`
+    gearChance: 0.006, // times the container's `gear`
     equipmentRarity: [62, 26, 9, 3],
     areaRarity: 0.25, // Rare and Epic weight grows by this per area
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    scale: 3.2, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
+    scale: 2.45, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
@@ -137,9 +136,9 @@ export default {
   },
   xp: {
     level: { base: 100, power: 1.4 }, // level N costs base x N^power
-    container: 3,
+    container: 2,
     richContainer: { safe: 10, cache: 10 },
-    item: [2, 5, 12, 30, 80], // by rarity
+    item: [1, 5, 12, 30, 80], // by rarity
     firstFind: 10, // times the item's XP, on top of it
     extract: 20,
     streak: 0.1, // added share of the extraction XP per run in a row

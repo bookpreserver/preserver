@@ -339,7 +339,7 @@ test('saveLoadout stores ids and rarities without the kit, and checks the lists'
     [[], [{ id: 'oil', n: 1 }], 'Only food and drink go in the backpack.'],
     [[{ id: 'bandage', n: 25 }], [], 'That does not fit in your rig.'],
     [[{ id: 'medkit', n: 6 }, { id: 'bandage', n: 1 }], [], 'That does not fit in your rig.'],
-    [[], [{ id: 'beans', n: 81 }], 'That does not fit in your backpack.'],
+    [[], [{ id: 'beans', n: 121 }], 'That does not fit in your backpack.'],
     [[{ id: 'nothing', n: 1 }], [], 'There is no such item.'],
     [[{ id: 'bandage', n: 0 }], [], 'Choose how many of each to pack.'],
     [[{ id: 'bandage', n: 1.5 }], [], 'Choose how many of each to pack.'],
@@ -671,7 +671,7 @@ test('buying then selling never makes money', () => {
 test('reading gives 3× item XP, studying 4.5×, and uses the item up', () => {
   const state = owner([], { poetry: 2, sketch: 1, vinyl: 1, history: 1, scrapm: 1 });
   assert.deepEqual(use(state, 'poetry'), { ok: true, xp: 15, level: null });
-  assert.deepEqual(use(state, 'sketch'), { ok: true, xp: 9, level: null });
+  assert.deepEqual(use(state, 'sketch'), { ok: true, xp: 5, level: null });
   assert.deepEqual(use(state, 'vinyl'), { ok: true, xp: 23, level: null }); // 22.5, rounded
   state.xp = 90;
   assert.deepEqual(use(state, 'history'), { ok: true, xp: 36, level: 2 });

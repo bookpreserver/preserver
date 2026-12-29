@@ -1,12 +1,15 @@
 // `npm run simulate [seed] [runs]` prints every balance target with its measured value.
 
+import B from '../src/data/balance.js';
 import { GUNS } from '../src/data/guns.js';
-import { careers } from './careers.js';
-import { compareGuns, winsByGun } from './guns.js';
-import { AREAS, SCENARIOS, simulate } from './simulate.js';
+import { BASELINE, changeFrom, COMPARED, SLACK } from './baseline.js';
+import { winsByGun } from './guns.js';
+import { inThread } from './parallel.js';
+import { AREAS, contents, SCENARIOS } from './simulate.js';
 
 const CAREERS = 200;
 const FIGHTS = 5000; // for each gun and situation
+const CONTENTS = 5000; // of each container type in each area
 
 const seed = Number(process.argv[2] ?? 1);
 const runs = Number(process.argv[3] ?? 5000);
@@ -16,6 +19,8 @@ const names = Object.fromEntries(AREAS.map(({ id, place }) => [id, place]));
 const minutes = (value) => `${value.toFixed(1)} min`;
 const hours = (value) => `${value.toFixed(2)} h`;
 const dollars = (value) => `$${value.toFixed(0)}`;
+const seconds = (value) => `${value.toFixed(1)} s`;
+const change = (value) => `${value < 0 ? '' : '+'}${(value * 100).toFixed(0)}%`;
 const list = (shares) => Object.entries(shares).map(([name, share]) => `${name} ${percent(share)}`).join(', ') || 'none';
 
 function table(rows) {
@@ -24,10 +29,14 @@ function table(rows) {
   console.log();
 }
 
-const results = Object.fromEntries(Object.keys(SCENARIOS).map((name, n) => [name, simulate(name, runs, seed + n)]));
-const { kit, mid, midNoMeds, midOneMag } = results;
-const pace = careers(CAREERS, seed);
-const wins = winsByGun(compareGuns(FIGHTS, seed));
+const [pace, compared, ...played] = await Promise.all([
+  inThread('careers', CAREERS, seed),
+  inThread('compareGuns', FIGHTS, seed),
+  ...Object.keys(SCENARIOS).map((name, n) => inThread('simulate', name, runs, seed + n)),
+]);
+const results = Object.fromEntries(Object.keys(SCENARIOS).map((name, n) => [name, played[n]]));
+const { kit, mid, midMedium, midNoMeds, midOneMag } = results;
+const wins = winsByGun(compared);
 const winners = Object.values(wins).filter((rows) => rows.length).length;
 const guns = Object.keys(GUNS).length;
 const bandAt = (levels) => pace.bands.find((band) => band.levels === levels);
@@ -37,6 +46,14 @@ const target = (name, wanted, measured, met) => [name, wanted, measured, met ? '
 const between = (name, value, low, high, show) => (
   target(name, `${show(low)} to ${show(high)}`, show(value), value >= low && value <= high)
 );
+
+const searchers = [kit, mid, ...pace.bands];
+const most = (of) => Math.max(...searchers.map(of));
+
+/** Everything compared with the baseline, by the level a career's run started at. */
+const comparisons = pace.bands.flatMap((band) => Object.entries(COMPARED).map(([key, name]) => (
+  between(`${name}, levels ${band.levels}`, changeFrom(band.levels, key, band), -SLACK, SLACK, change)
+)));
 
 console.log(`${runs} runs of each scenario, ${CAREERS} careers, ${FIGHTS} fights per gun and situation, seed ${seed}\n`);
 table([
@@ -55,6 +72,15 @@ table([
   ...pace.bands.map((band) => between(`career run length, levels ${band.levels}`, band.minutes, 4, 10, minutes)),
   target('Depot opened, levels 7-10', 'at least 25%', percent(bandAt('7-10').areas.depot), bandAt('7-10').areas.depot >= 0.25),
   target('Ministry opened, levels 13-16', 'at least 25%', percent(bandAt('13-16').areas.culture), bandAt('13-16').areas.culture >= 0.25),
+  between('typical container, kit', kit.containerSeconds, 5, 10, seconds),
+  between('typical container, mid', mid.containerSeconds, 5, 10, seconds),
+  target('share of a run spent searching', 'at most 45%', percent(most((r) => r.searchShare)), most((r) => r.searchShare) <= 0.45),
+  target('longest wait while searching', 'at most 3.0 s', seconds(most((r) => r.longestWait)), most((r) => r.longestWait) <= 3),
+  target('containers with 3 to 6 things', 'at least 85%', percent(kit.full), kit.full >= 0.85 && mid.full >= 0.85),
+  between('nearly empty containers', kit.sparse, 0.02, 0.15, percent),
+  between('medium backpack, ended by a full pack', midMedium.leaving.pack, 0.20, 0.60, percent),
+  target('medium backpack, found guns left', 'at least 10%', percent(midMedium.gunsLeft), midMedium.gunsLeft >= 0.10),
+  ...comparisons,
   target('guns that are the cheapest somewhere', `all ${guns}`, `${winners}`, winners === guns),
 ]);
 
@@ -63,6 +89,38 @@ table([
   ...Object.entries(results).map(([name, r]) => [
     name, percent(r.survival), minutes(r.minutes), minutes(r.medianMinutes), `${r.fightSeconds.toFixed(1)} s`,
     r.kills.toFixed(1), r.xp.toFixed(0), dollars(r.value), r.coins.toFixed(2),
+  ]),
+]);
+
+const everyone = [...['kit', 'mid', 'midMedium'].map((name) => [name, results[name]]), ...pace.bands.map((band) => [band.levels, band])];
+
+console.log('Against the baseline, in brackets. Finds are per hour of running and count what was left behind or lost.\n');
+const against = (name, r, key, show) => `${show(r[key])} (${change(changeFrom(name, key, r))})`;
+table([
+  ['', 'Length', 'Money/run', 'XP/run', 'Money/hour', 'XP/hour'],
+  ...everyone.map(([name, r]) => [
+    name, against(name, r, 'minutes', minutes), against(name, r, 'value', dollars), against(name, r, 'xp', (n) => n.toFixed(0)),
+    against(name, r, 'valuePerHour', dollars), against(name, r, 'xpPerHour', (n) => n.toFixed(0)),
+  ]),
+]);
+const beside = (value, before) => `${value.toFixed(1)} (${before.toFixed(1)})`;
+table([
+  ['Finds per hour (before)', ...B.rarity.names.slice(0, 5), 'Guns', 'Gear', 'Guns left'],
+  ...everyone.map(([name, r]) => [
+    name, ...r.finds.map((n, rarity) => beside(n, BASELINE[name].finds[rarity])),
+    beside(r.guns, BASELINE[name].guns), beside(r.gear, BASELINE[name].gear), percent(r.gunsLeft),
+  ]),
+]);
+table([
+  ['Searching', 'Containers', 'Typical', 'Share', 'Longest wait', '3 to 6 things', 'Fewer'],
+  ...everyone.map(([name, r]) => [
+    name, r.containers.toFixed(1), seconds(r.containerSeconds), percent(r.searchShare), seconds(r.longestWait), percent(r.full), percent(r.sparse),
+  ]),
+]);
+table([
+  ['Contents', 'Things', 'Too much to fit', ...B.rarity.names.slice(0, 5), 'Worth'],
+  ...contents(CONTENTS, seed).map((row) => [
+    row.name, row.things.toFixed(1), percent(row.cut), ...row.rarities.map(percent), dollars(row.value),
   ]),
 ]);
 
