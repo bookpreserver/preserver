@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeGun } from '../../src/sim/equipment.js';
-import { buy, checkGo, go, use } from '../../src/sim/home.js';
+import { buy, checkGo, go, treatAtHome } from '../../src/sim/home.js';
 import { stepRun } from '../../src/sim/run.js';
 import { newState } from '../../src/state/state.js';
 import { game } from './games.js';
@@ -84,7 +84,7 @@ atAllSizes('a runner who is fine has a plain Go and no warning', () => ({ state:
 for (const atEnd of [false, true]) {
   atAllSizes(`Go stays put under a press while the warning goes away${atEnd ? ', at the end of the page' : ''}`, () => ({
     // Healed past the setting within a few seconds.
-    state: game((state) => { state.body.parts.chest.hp = 85 * 0.349; }),
+    state: game((state) => { state.body.parts.chest.hp = 85 * 0.342; }),
   }), async (page) => {
     if (atEnd) await page.evaluate(() => scrollTo(0, 1e6));
     const warning = page.locator('.dock .warning');
@@ -109,7 +109,9 @@ function hurtReturn() {
     go(state, 'blocks');
     while (state.run) stepRun(state);
     if (!state.last.out || checkGo(state, 'blocks').turnsBack !== 'hurt') continue;
-    if (!buy(state, 'medkit', 1).ok || !use(state, 'medkit').ok || checkGo(state, 'blocks').turnsBack) continue;
+    if (!buy(state, 'medkit', 1).ok) continue;
+    treatAtHome(state);
+    if (state.items.medkit || checkGo(state, 'blocks').turnsBack) continue;
     return { seed, last: { ...state.last } };
   }
   throw new Error('no such game');
@@ -132,8 +134,8 @@ atAllSizes('first hour: home hurt, warned, healed from the Runner tab, and out f
   const { cash } = await saved(page);
   await button(page, 'Buy medkit for $20').click();
   assert.equal((await saved(page)).cash, cash - 20);
-  await button(page, 'Use medkit (1)').click();
-  await warning.waitFor({ state: 'hidden' });
+  await warning.waitFor({ state: 'hidden' }); // the runner uses it by themselves
+  await seen(page.getByText('Used for healing: medkit.'));
 
   await button(page, /^Go/).click();
   await seen(runScreen(page));

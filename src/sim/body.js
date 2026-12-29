@@ -97,13 +97,18 @@ export function consume(body, { food = 0, water = 0 }) {
   body.water = Math.min(RULES.meter, body.water + water);
 }
 
-/** The smallest of these items that raises a low meter, or null. */
-export function nextMeal(body, ids) {
-  for (const meter of ['water', 'food']) {
-    if (body[meter] >= B.run.eatBelow) continue;
-    const [smallest] = ids.map((id) => ITEMS[id]).filter((item) => item[meter])
-      .sort((a, b) => a[meter] - b[meter] || a.value - b.value);
-    if (smallest) return smallest.id;
+/**
+ * The next of these items to eat or drink, or null: the smallest that raises a low meter, or to `fill` up,
+ * the plainest and then cheapest that fits in the meter it is for.
+ */
+export function nextMeal(body, ids, fill = false) {
+  const items = ids.map((id) => ITEMS[id]);
+  for (const [meter, type] of [['water', 'drink'], ['food', 'food']]) {
+    const fits = (item) => item.type === type && body[meter] + item[meter] <= RULES.meter + EPSILON;
+    if (!fill && body[meter] >= B.run.eatBelow) continue;
+    const [first] = items.filter(fill ? fits : (item) => item[meter])
+      .sort((a, b) => (fill ? a.rarity - b.rarity : a[meter] - b[meter]) || a.value - b.value);
+    if (first) return first.id;
   }
   return null;
 }
@@ -176,7 +181,7 @@ function isCritical(body, name) {
 /** The parts a medkit can restore, in the order it does: critical head or chest, then worst first. */
 function healable(body) {
   return PARTS
-    .filter((name) => !body.parts[name].zero && body.parts[name].hp < body.parts[name].max)
+    .filter((name) => !body.parts[name].zero && body.parts[name].hp < body.parts[name].max - EPSILON)
     .sort((a, b) => isCritical(body, b) - isCritical(body, a) || share(body.parts[a]) - share(body.parts[b]));
 }
 

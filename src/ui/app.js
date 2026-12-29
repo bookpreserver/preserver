@@ -2,6 +2,7 @@
 
 import { advance } from '../state/clock.js';
 import { KEY, load, save } from '../state/save.js';
+import { healedText } from '../sim/home.js';
 import { levelOf } from '../sim/xp.js';
 import { el, setAttr, setText, show } from './dom.js';
 import { money, number } from './format.js';
@@ -120,13 +121,16 @@ function saveNow() {
 function passTime(open) {
   const to = now();
   const events = [];
+  const before = healedText(state);
   if (speed > 1 && open) while (to - state.at > MAX_STEP) events.push(...advance(state, state.at + MAX_STEP, true));
   events.push(...advance(state, to, open));
   runnerView.play(events);
   const end = events.findLast(({ type }) => type === 'finished');
-  if (!end) return;
-  saveNow();
-  if (current !== 'runner') note(end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.');
+  if (end) saveNow();
+  if (current === 'runner') return; // it says all this
+  const healed = healedText(state);
+  const news = [end && (end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.'), healed !== before && healed];
+  if (news.some(Boolean)) note(news.filter(Boolean).join(' '));
 }
 
 /** Reads the save, unless the game in memory is newer and could not be saved, and starts playing. */

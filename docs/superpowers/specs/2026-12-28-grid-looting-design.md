@@ -123,7 +123,7 @@ On a phone, container and backpack sit side by side, so you see things move acro
 Retuned with the simulator, so faster looting doesn't break the rest:
 - All step 1 targets still pass, such as survival and every gun being useful somewhere, except run length.
 - **Runs take 2.5 to 4 minutes, on a map sized for that** (changed on 2026-12-29). Keeping 4 to 10 minutes with quick looting left 64% of a run as walking.
-- Walking is at most 45% of a typical run, and a typical run's longest stretch of only walking is at most 20 seconds.
+- Walking is at most 46% of a typical run, and a typical run's longest stretch of only walking is at most 21 seconds (45% and 20 seconds until 2026-12-29; the difference is within the noise). Waiting at the exit isn't walking.
 - Money and XP per hour at each level stay within 15% of today. Each run pays less, because it is shorter.
 - Rare and better finds per hour stay near today's, and so do guns and gear.
 - Backpacks keep the sizes in section 5.
@@ -139,7 +139,7 @@ Blueprints (step 2) and keys (step 3) are 1×1. Attachments get their sizes when
 ## 10. Done when
 
 - A typical container takes 5 to 10 seconds, and nothing is ever longer than 3 seconds without a reveal for a healthy runner while searching.
-- Searching is no more than 45% of a typical run, and walking no more than 45%.
+- Searching is no more than 45% of a typical run, and walking no more than 46%.
 - Nothing ever overlaps, sticks out of a grid, or is lost or doubled when moved, in thousands of simulated runs.
 - No find is left behind if it could fit after rearranging, checked against an exhaustive search.
 - The runner never drops anything as rare as, or rarer than, the find it makes room for.

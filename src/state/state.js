@@ -48,7 +48,7 @@ export function newState(seed, now) {
     orders: { keep: { ids: [], types: [] }, leaveAt: B.start.leaveAt },
     again: false,
     againOff: null, // why run again switched itself off
-    // healedWith: ids of the meds run again has used since the last run, only there once it has
+    // healedWith: ids of the meds, food and drink used at home since the last run, only there once some were
     run: null,
     last: null, // the latest run's summary
   };

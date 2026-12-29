@@ -25,7 +25,7 @@ function searching(items, { equipment = () => [], pack = [], packGrid = [5, 5], 
   const { run } = state;
   Object.assign(run, {
     pos: [20, 20], groups: [], area: 0, t: 30,
-    containers: [{ id: 1, area: 0, type: 'crate', x: 20, y: 20, open: true }, { id: 2, area: 0, type: 'shelf', x: 160, y: 100, open: false }],
+    containers: [{ id: 1, area: 0, type: 'crate', x: 20, y: 20, open: true }, { id: 2, area: 0, type: 'shelf', x: 61, y: 40, open: false }],
     pack: bagWith(packGrid, stacksOf(pack)),
   });
   if (rig) run.rig = { ...bagWith(rigGrid, rig), held: [] };

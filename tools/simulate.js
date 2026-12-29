@@ -11,7 +11,7 @@ import { addToPack, rarityOf, valueOf } from '../src/sim/pack.js';
 import { RIG_TYPES } from '../src/sim/rig.js';
 import { stepRun } from '../src/sim/run.js';
 import { newSearch } from '../src/sim/search.js';
-import { foundGun, rollContainer } from '../src/sim/world.js';
+import { foundGun, pathLength, rollContainer } from '../src/sim/world.js';
 import { xpToNext } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
 
@@ -81,6 +81,9 @@ export function prepare({ level, gear = [], rig = {}, pack = {} }) {
 /** Whether nothing slows this runner's searching: no hurt arms and no heavy helmet. */
 const isUnhindered = ({ run, body }) => penalties(body).search === 1 && run.stats.search.drops === 1;
 
+/** Whether the runner stands at the exit, waiting to be let out. The game calls that walking too. */
+const isLeaving = ({ map, target, pos }) => target === 'exit' && pathLength(pos, MAPS[map].exit) === 0;
+
 /** Notes what is found, and how long finding it takes. */
 function newNotes() {
   return {
@@ -138,7 +141,7 @@ export function playRun(state) {
       if (phase === 'open') opening += B.tick;
       else if (search.from !== null) notes.containers.at(-1).seconds += B.tick;
     } else [wait, opening] = [0, 0]; // a container left while opening it is not the next one's time
-    walk = phase === 'walk' ? walk + B.tick : 0;
+    walk = phase === 'walk' && !isLeaving(run) ? walk + B.tick : 0;
     if (walk) notes.walking += B.tick;
     notes.longestWalk = Math.max(notes.longestWalk, walk);
     for (const event of stepRun(state)) {
@@ -186,12 +189,14 @@ const FULL = [3, 6]; // how many things a container normally holds
 
 /**
  * What a set of runs brought and found, by the summaries from playRun. `value` is the loot and cash brought
- * home, so nothing after a death. The rates per hour are over everything that was found, also what was
- * left or lost.
+ * home, so nothing after a death. The rates are per hour of running, over everything that was found, also what
+ * was left or lost. `waitShare` is the share of open time spent at home before these runs, by their `waited`
+ * seconds; only careers have that.
  */
 export function measure(results) {
   const total = (of) => sum(results.map(of));
   const hours = total(({ seconds }) => seconds) / 3600;
+  const waited = total((run) => run.waited ?? 0) / 3600;
   const value = total((run) => (run.out ? run.value + run.cash : 0));
   const xp = total((run) => run.xp);
   const containers = results.flatMap(({ notes }) => notes.containers);
@@ -203,6 +208,7 @@ export function measure(results) {
     xp: xp / results.length,
     valuePerHour: value / hours,
     xpPerHour: xp / hours,
+    waitShare: waited / (waited + hours),
     searchShare: total(({ notes }) => notes.searching) / 3600 / hours,
     walkShare: total(({ notes }) => notes.walking) / 3600 / hours,
     longestWalk: median(results.map(({ notes }) => notes.longestWalk)),

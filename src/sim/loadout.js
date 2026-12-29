@@ -327,12 +327,17 @@ function whyEmpty(gun, items) {
   return lacks(lower(ITEMS[noMag ? `m_${ammo}` : `r_${ammo}`].name));
 }
 
-/** Says which of the things that are short run again used up itself, or null. */
+/** Says which of the things that are short were used up at home, or null. */
 function usedToHeal({ healedWith = [] }, short) {
-  const names = short.filter(({ id }) => healedWith.includes(id)).map(({ id }) => lower(ITEMS[id].name));
-  if (!names.length) return null;
-  const were = names.length > 1 || names[0].endsWith('s') ? 'were' : 'was';
-  return `The ${names.join(' and ')} ${were} used for healing.`;
+  const used = short.map(({ id }) => id).filter((id) => healedWith.includes(id));
+  const say = (ids, how) => {
+    const names = ids.map((id) => lower(ITEMS[id].name));
+    const were = names.length > 1 || names[0]?.endsWith('s') ? 'were' : 'was';
+    return names.length ? `The ${names.join(' and ')} ${were} ${how}.` : null;
+  };
+  const isMed = (id) => ITEMS[id].type === 'med';
+  const texts = [say(used.filter(isMed), 'used for healing'), say(used.filter((id) => !isMed(id)), 'eaten or drunk')];
+  return texts.filter(Boolean).join(' ') || null;
 }
 
 /**
