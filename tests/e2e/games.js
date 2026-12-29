@@ -37,6 +37,18 @@ export function anyRunning(until, change) {
   throw new Error('no run gets there');
 }
 
+/** The first seed whose whole free kit run is as wanted: `isWanted(summary, events)`. */
+export function seedOf(isWanted) {
+  for (let seed = 1; seed < 1000; seed++) {
+    const state = game(() => {}, seed);
+    const events = [];
+    go(state, 'blocks');
+    for (let ticks = 0; ticks < TOO_LONG && state.run; ticks++) events.push(...stepRun(state));
+    if (state.last && isWanted(state.last, events)) return seed;
+  }
+  throw new Error('no run is like that');
+}
+
 export const levelXp = (level) => Array.from({ length: level - 1 }, (_, i) => xpToNext(i + 1)).reduce((sum, n) => sum + n, 0);
 
 /** Equips a level 12 runner well. `gun` is the primary. */

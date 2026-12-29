@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stepRun } from '../../src/sim/run.js';
-import { anyRunning, equipped, fillPack, game, levelXp, running } from './games.js';
+import { anyRunning, equipped, fillPack, game, levelXp, running, seedOf } from './games.js';
 import {
   atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab,
 } from './helpers.js';
 
 const LONG = 20000; // ms, for what takes a whole run at high speed
-const GOOD_SEED = 35; // a free kit run that gets out, low on ammo
-const BAD_SEED = 55; // and one that does not
+// A free kit run that gets out, low on ammo, after a first container that takes a while, and one that does not.
+const GOOD_SEED = seedOf(({ out, leaving }, events) => out && leaving === 'ammo' && events.find(({ type }) => type === 'opened').stacks > 3);
+const BAD_SEED = seedOf(({ death, seconds }) => seconds > 60 && death?.cause === 'shot' && death.part === 'chest' && death.by === 'contractor');
 
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
@@ -273,9 +274,9 @@ atBothSizes('a runner who finds every open area too dangerous says so, from Go t
 });
 
 atBothSizes('while something else happens on the way out, the reason stays on screen', () => ({
-  state: anyRunning(({ run }) => run.leaving && run.phase === 'fight'),
+  state: anyRunning(({ run }) => run.leaving && run.phase === 'open'),
 }), async (page) => {
-  assert.match(await nowLine(page), /^Fighting /);
+  assert.match(await nowLine(page), /^Searching /);
   assert.match(await page.getByTestId('why').textContent(), /^Heading out: /);
 });
 

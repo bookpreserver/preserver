@@ -127,7 +127,23 @@ export default {
     eatBelow: 40, // food or water
     leaveBelow: 20, // food or water, with nothing left that refills it
     dangerLimit: 1, // areas above this are skipped
+    // On the way out the runner goes round guards. Someone who is not out by then walks straight to the exit.
+    wayOut: {
+      margin: 2, // kept beyond `notice`
+      alarm: 1.5, // guards this close beyond `notice` make them drop what they are doing
+      limit: 90, // seconds
+      meeting: 1000, // units of walking that meeting guards of no danger is worth avoiding
+    },
     straightBack: 4, // turning back within this much walking is straight back: nothing can be reached sooner
+  },
+  // Guards walk about near their post. The walk is always shorter than `every`, and a pause makes up the rest.
+  patrol: {
+    roam: 3.5, // how far from the post
+    speed: 0.8, // units per second
+    every: 14, // seconds from one pause to the next
+    edge: 2, // kept from the edge of the area
+    apart: 1.4, // guards from the middle of their group
+    lag: 0.4, // seconds each guard is behind the one before
   },
   // Searching: seconds before tools, gear and arm injuries.
   search: {

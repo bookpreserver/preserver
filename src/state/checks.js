@@ -44,6 +44,13 @@ function isSearch({ from, group, w, h, stacks, next, interrupted }, run) {
     && (interrupted === undefined || isSearch(interrupted, run));
 }
 
+/** Whether the way out can be followed, and the guards have a post to walk from. Older saves have neither. */
+function isWay({ leftAt, way, groups }) {
+  return ((leftAt ?? null) === null || typeof leftAt === 'number')
+    && ((way ?? null) === null || (isObject(way) && Array.isArray(way.points) && way.points.every(isSpot)))
+    && Array.isArray(groups) && groups.every(({ post }) => post === undefined || (isObject(post) && areNumbers(post, ['x', 'y', 'from'])));
+}
+
 /** Whether a run has everything it is played from. What is in its lists, stats and fight is mostly not checked. */
 function isRun(run) {
   const { map, phase, now, pos, leaving, pack, rig, found, brought, tally } = run;
@@ -53,6 +60,7 @@ function isRun(run) {
     && isSpot(pos) && (run.leftFrom === null || isSpot(run.leftFrom))
     && (run.area === null || typeof run.area === 'number')
     && (leaving === null || typeof leaving === 'string')
+    && isWay(run)
     && ['skipped', 'kitLoad', 'stats'].every((key) => isObject(run[key]))
     && ['fight', 'doing', 'search'].every((key) => isObjectOrNull(run[key]))
     && ['containers', 'groups'].every((key) => Array.isArray(run[key]))

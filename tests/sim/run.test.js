@@ -341,14 +341,17 @@ test('on the way out it opens containers within 12 units of the path and swaps u
   assert.ok(swaps > 0, 'nothing was swapped on the way out');
 });
 
-test('the exit walk never turns back into the map', () => {
+test('the exit walk never turns back into the map, but to go round guards', () => {
   let detours = 0;
+  let straight = 0;
   for (const seed of seeds(100)) {
     const state = strongRun(seed);
     let from = null;
     let along = 0;
+    let isRound = false;
     play(state, () => false, (run) => {
-      if (!run?.leaving) return;
+      isRound ||= Boolean(run?.way?.round || run?.way?.meets);
+      if (!run?.leaving || isRound) return;
       from ??= [...run.pos];
       const now = pathOffset(run.pos, from, exit);
       assert.ok(now.off <= 12 + 1e-9, `seed ${seed}: ${now.off} from the route`);
@@ -356,8 +359,9 @@ test('the exit walk never turns back into the map', () => {
       if (now.off > 0) detours += 1;
       along = now.along;
     });
+    straight += !isRound;
   }
-  assert.ok(detours > 0);
+  assert.ok(detours > 0 && straight > 30, `${detours}, ${straight}`);
 });
 
 test('getting out takes 5 seconds at the exit', () => {
