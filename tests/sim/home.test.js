@@ -339,7 +339,7 @@ test('saveLoadout stores ids and rarities without the kit, and checks the lists'
     [[], [{ id: 'oil', n: 1 }], 'Only food and drink go in the backpack.'],
     [[{ id: 'bandage', n: 25 }], [], 'That does not fit in your rig.'],
     [[{ id: 'medkit', n: 6 }, { id: 'bandage', n: 1 }], [], 'That does not fit in your rig.'],
-    [[], [{ id: 'beans', n: 121 }], 'That does not fit in your backpack.'],
+    [[], [{ id: 'beans', n: 81 }], 'That does not fit in your backpack.'],
     [[{ id: 'nothing', n: 1 }], [], 'There is no such item.'],
     [[{ id: 'bandage', n: 0 }], [], 'Choose how many of each to pack.'],
     [[{ id: 'bandage', n: 1.5 }], [], 'Choose how many of each to pack.'],
@@ -996,7 +996,7 @@ test('go starts a runner who would turn straight back, but says so', () => {
 
 test('go says so when the runner is certain to find every open area too dangerous', () => {
   const note = 'Every open area looks too dangerous right now.';
-  const worn = newState(1, 0); // hurt, but not enough to head home for it
+  const worn = newState(3, 0); // hurt, but not enough to head home for it
   worn.body.parts.chest.hp = 30;
   worn.body.parts.head.hp = 13;
   assert.equal(shouldLeave(worn.body, worn.orders.leaveAt), false);

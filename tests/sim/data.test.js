@@ -293,9 +293,9 @@ test('guard groups are well formed and drawn from the area\'s own side', () => {
   }
 });
 
-test('areas lie inside the 400 x 240 map without overlapping, and the exit is on it', () => {
+test('areas lie inside the 144 x 94 map without overlapping, and the exit is on it', () => {
   const { id, w, h, exit } = MAPS.blocks;
-  assert.deepEqual([id, w, h], ['blocks', 400, 240]);
+  assert.deepEqual([id, w, h], ['blocks', 144, 94]);
   assert.ok(exit[0] >= 0 && exit[0] <= w && exit[1] >= 0 && exit[1] <= h);
   AREAS.forEach((a, i) => {
     const [x, y, aw, ah] = a.rect;
@@ -307,9 +307,9 @@ test('areas lie inside the 400 x 240 map without overlapping, and the exit is on
   });
 });
 
-test('areas hold 22, 13, 17 and 15 containers', () => {
+test('areas hold 14, 10, 12 and 13 containers', () => {
   const totals = AREAS.map((a) => Object.values(a.containers).reduce((sum, n) => sum + n, 0));
-  assert.deepEqual(totals, [22, 13, 17, 15]);
+  assert.deepEqual(totals, [14, 10, 12, 13]);
 });
 
 test('the eight container types have bias, item counts and odds, and no noise or time of their own', () => {

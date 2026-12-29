@@ -67,9 +67,9 @@ test('containers and groups start closed and unbeaten, with unique ids, and are 
   assert.deepEqual(JSON.parse(JSON.stringify(world)), world);
 });
 
-test('container counts are 22, 13, 17, 15', () => {
+test('container counts are 14, 10, 12, 13', () => {
   const { containers } = buildWorld({ rng: 1 }, 'blocks');
-  assert.deepEqual(AREAS.map((_, i) => containers.filter((c) => c.area === i).length), [22, 13, 17, 15]);
+  assert.deepEqual(AREAS.map((_, i) => containers.filter((c) => c.area === i).length), [14, 10, 12, 13]);
   AREAS.forEach((area, i) => {
     for (const [type, n] of Object.entries(area.containers)) {
       assert.equal(containers.filter((c) => c.area === i && c.type === type).length, n);
@@ -126,8 +126,8 @@ test('gun and gear chances follow the container', () => {
   const found = (type, table) => share(rolls(type, DEPOT, { n: 20000 }), ({ equipment }) => equipment.some((e) => table[e.id]));
   near(found('locker', GEAR), 3 * 0.006 * filled, 0.004);
   near(found('safe', GEAR), 4 * 0.006, 0.005);
-  near(found('locker', GUNS), 0.03 * filled, 0.005);
-  near(found('safe', GUNS), 0.09, 0.008);
+  near(found('locker', GUNS), 0.025 * filled, 0.005);
+  near(found('safe', GUNS), 0.11, 0.008);
   assert.equal(found('shelf', GUNS), 0);
 });
 

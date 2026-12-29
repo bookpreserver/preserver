@@ -21,8 +21,8 @@ const AREAS_IN_ORDER = [0, 1, 2, 3]; // easiest first, as the map lists them
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const ofType = (events, type) => events.filter((event) => event.type === type);
-/** Everything dropped for a find, with the id it was dropped for. */
-const allDropped = (events) => ofType(events, 'identified').flatMap(({ id: kept, dropped }) => dropped.map((stack) => ({ ...stack, kept })));
+/** Everything dropped for a find, with the id and rarity of what it was dropped for. */
+const allDropped = (events) => ofType(events, 'identified').flatMap(({ id: kept, rarity, dropped }) => dropped.map((stack) => ({ ...stack, kept, rarity })));
 const searched = ({ run }) => run.search?.next === null;
 
 /** A state with the free kit out on a run. */
@@ -90,7 +90,7 @@ test('beginRun sets off from the exit and takes its randomness from the state', 
   assert.equal(run.phase, 'walk');
   assert.notEqual(state.rng, 5);
   assert.notEqual(run.rng, state.rng);
-  assert.deepEqual(run.pack, { w: 4, h: 6, stacks: supplies.pack });
+  assert.deepEqual(run.pack, { w: 4, h: 4, stacks: supplies.pack });
   assert.deepEqual(run.rig, { w: 4, h: 2, stacks: supplies.rig, held: [] });
   assert.deepEqual(run.brought, supplies);
   assert.deepEqual(run.skipped, { 1: 'level', 2: 'level', 3: 'level' });
@@ -329,10 +329,10 @@ test('on the way out it opens containers within 12 units of the path and swaps u
     play(strong, () => {
       const before = strong.run.leaving ? copy(strong.run.pack.stacks) : null;
       const dropped = before ? allDropped(stepRun(strong)) : [];
-      for (const { id, n, kept } of dropped) {
-        if (RIG_TYPES.includes(ITEMS[id].type)) continue; // the rig goes by use, not by rarity
+      for (const { id, n, inst, rarity } of dropped) {
+        if (RIG_TYPES.includes(ITEMS[id]?.type)) continue; // the rig goes by use, not by rarity
         swaps += 1;
-        assert.ok(ITEMS[kept].rarity > ITEMS[id].rarity);
+        assert.ok(rarity > (inst ?? ITEMS[id]).rarity);
         assert.ok(n > 0);
       }
       return !strong.run;
@@ -489,11 +489,15 @@ test('XP counts at once and survives death', () => {
   const events = play(state, (all) => ofType(all, 'opened').length === 5 && ofType(all, 'down').length, () => at.push(state.xp));
   const worth = [1, 5, 12, 30, 80];
   const seen = new Set();
+  const carried = { water: 3, beans: 3 };
   let expected = LEVEL_12;
   for (const { type, kind, id, kept } of events) {
     if (type === 'opened') expected += kind === 'safe' ? 10 : 2;
     if (type !== 'identified' || !kept || !ITEMS[id] || RIG_TYPES.includes(ITEMS[id].type)) continue;
-    expected += worth[ITEMS[id].rarity] * (kept + (seen.has(id) ? 0 : 10));
+    const had = carried[id] ?? 0;
+    carried[id] = had + kept;
+    const started = Math.ceil(carried[id] / ITEMS[id].stack) - Math.ceil(had / ITEMS[id].stack);
+    expected += worth[ITEMS[id].rarity] * (started + (seen.has(id) ? 0 : 10));
     seen.add(id);
   }
   const kills = state.run.groups.flatMap(({ guards }) => guards).filter(({ hp }) => hp <= 0);
@@ -826,7 +830,7 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
-    value: 2 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, tooDangerous: false, death: null,
+    value: 1 + 40 + 30 + 3 * 30 + 64, xp: 28, kills: 0, seconds: 0, leaving: null, tooDangerous: false, death: null,
     level: null, streak: 4, lost: [],
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');

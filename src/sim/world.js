@@ -128,7 +128,8 @@ function equipmentRarity(src, area, luck) {
 
 const withinReach = (table, area) => Object.keys(table).filter((id) => table[id].level <= area.level + LOOT.levelReach);
 
-function foundGun(state, src, area, luck) {
+/** A gun as a container in this area holds it. */
+export function foundGun(state, src, area, luck) {
   const id = pick(src, withinReach(GUNS, area));
   const gun = makeGun(state, src, id, equipmentRarity(src, area, luck));
   const { size } = gun.loaded;

@@ -176,6 +176,6 @@ test('taking returns how many were actually there', () => {
 
 test('pack value counts every item in every stack, and guns at their sell price', () => {
   assert.equal(packValue(pack(2, 1)), 0);
-  assert.equal(packValue(pack(3, 1, ['wire', 10], ['poetry', 2])), 30 + 40);
-  assert.equal(packValue(pack(4, 2, ['wire', 10], found('smg', 0))), 30 + 40);
+  assert.equal(packValue(pack(3, 1, ['wire', 10], ['poetry', 2])), 10 + 40);
+  assert.equal(packValue(pack(4, 2, ['wire', 10], found('smg', 0))), 10 + 40);
 });

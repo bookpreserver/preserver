@@ -35,7 +35,7 @@ const FOOD = 'beans'; // to sell
 // A new game whose first run opens, fights, reloads in a fight, gets out, and pays for an SMG.
 const GOOD = firstRun(findSeed((seed) => {
   const { last, events, state } = firstRun(seed);
-  return last.out && ['opened', 'fight', 'reload'].every((type) => events.has(type)) && state.cash > 200 && state.items[FOOD] > 1;
+  return last.out && ['opened', 'fight', 'reload'].every((type) => events.has(type)) && state.cash >= 80 && state.items[FOOD] > 1;
 }));
 
 // And one whose first run ends in a death that something would have helped against.

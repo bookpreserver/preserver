@@ -7,8 +7,8 @@ import {
 } from './helpers.js';
 
 const LONG = 20000; // ms, for what takes a whole run at high speed
-const GOOD_SEED = 3; // a free kit run that gets out
-const BAD_SEED = 58; // and one that does not
+const GOOD_SEED = 35; // a free kit run that gets out, low on ammo
+const BAD_SEED = 55; // and one that does not
 
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
@@ -203,12 +203,8 @@ atBothSizes('no tap is lost while a run updates', () => ({
 });
 
 atBothSizes('locked and dangerous areas are labelled', () => ({
-  // Level 4 with the free kit: the gallery and the depot are open but too much for a pistol. The runner is
-  // halfway between the Depot and the Ministry, so that the map shows both.
-  state: running(({ run }) => {
-    run.pos = [200, 180];
-    return run.phase === 'walk';
-  }, (state) => { state.xp = 1200; }),
+  // Level 4 with the free kit: the gallery and the depot are open but too much for a pistol.
+  state: running(({ run }) => run.phase === 'walk', (state) => { state.xp = 1200; }),
   init: watchCanvas,
 }), async (page) => {
   await seen(runScreen(page));
@@ -266,7 +262,7 @@ atBothSizes('a runner who finds every open area too dangerous says so, from Go t
   state: game((state) => { // hurt, but not enough to head home for it
     state.body.parts.chest.hp = 30;
     state.body.parts.head.hp = 13;
-  }),
+  }, 3),
 }), async (page) => {
   await button(page, /^Go/).click();
   await seen(page.getByRole('status').getByText('Every open area looks too dangerous right now.'));
@@ -299,7 +295,7 @@ atBothSizes('death summary shows cause, part and hint, then offers the kit', () 
 });
 
 atBothSizes('a death with no hint leaves it out, and offers Refill when a loadout is saved', () => {
-  const state = anyRunning(({ run }) => run.fight, (home) => {
+  const state = anyRunning(({ run }) => run.fight && run.pack.stacks.length > 2, (home) => {
     equipped()(home);
     home.loadout = { gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'm_light', n: 3 }], pack: [] };
     home.items.m_light = 9;
@@ -349,7 +345,7 @@ atBothSizes('a swap names what was dropped and what was kept', () => {
     if (!searching(at)) return false;
     fillPack(at);
     return play(structuredClone(at), 30).some(({ dropped }) => dropped?.length);
-  });
+  }, equipped()); // where there is something better than Common to swap for
   return { state };
 }, async (page) => {
   await seen(reveal(page).getByText(/^Swapped .+ for .+/));
@@ -762,11 +758,13 @@ atBothSizes('the live region speaks again when the next fight sounds the same', 
   assert.deepEqual(said, [fight, fight, 'Hurt: light bleed, chest', fight]);
 });
 
+/** The kinds of guards in the fight, in order. */
+const guardsOf = ({ groups, fight }) => groups.find(({ id }) => id === fight.group).guards.map(({ kind }) => kind).sort();
+const isOneKind = (kinds) => new Set(kinds).size === 1;
+
 /** A runner with every kind of injury, a full backpack of long names and a long fight ahead. */
-const crowded = () => {
-  // The guards are of one kind: a longer Now line takes two lines at 568 wide and pushes the gun under run again.
-  const isPlain = ({ groups, fight }) => new Set(groups.find(({ id }) => id === fight.group).guards.map(({ kind }) => kind)).size === 1;
-  const state = anyRunning(({ run }) => run.fight && isPlain(run), equipped('ashotgun'));
+const crowded = (isWanted = () => true) => {
+  const state = anyRunning(({ run }) => run.fight && isWanted(guardsOf(run)), equipped('ashotgun'));
   fillPack(state);
   const { parts } = state.body;
   Object.assign(parts.armR, { hp: 0, zero: true, bleed: 2, broken: true });
@@ -796,9 +794,13 @@ for (const width of [320, 768, 1000, 1024, ...SIZES.map((size) => size.width)]) 
   });
 }
 
-for (const [width, height] of [[375, 812], [812, 375], [667, 375], [568, 320]]) {
-  test(`the map, the Now line and the gun are in view, and run again covers none of them (${width}×${height})`, async () => {
-    const { page, close, problems } = await open({ width, height, state: crowded() });
+for (const [width, height, isWanted, who = '', todo = false] of [
+  [375, 812], [812, 375], [667, 375], [568, 320, isOneKind, ', guards of one kind'],
+  // The Now line takes two lines there and pushes the gun under run again, until the run screen's new layout.
+  [568, 320, (kinds) => `${kinds}` === 'enforcer,enforcer,riot', ', a riot trooper and two enforcers', 'the new layout of the run screen makes room for it'],
+]) {
+  test(`the map, the Now line and the gun are in view, and run again covers none of them (${width}×${height}${who})`, { todo }, async () => {
+    const { page, close, problems } = await open({ width, height, state: crowded(isWanted) });
     try {
       await seen(runScreen(page));
       const top = await page.locator('#status').evaluate((node) => node.getBoundingClientRect().bottom);

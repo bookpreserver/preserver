@@ -21,7 +21,7 @@ export default {
   confirmSale: 2, // items this rare or rarer ask before they are sold
   // Squares without a backpack or rig, as [width, height]. GEAR has the rest.
   grid: { pack: [4, 2], rig: [4, 2] },
-  packSteps: 10000, // the most squares tried when rearranging a bag; 5x7 needs up to about 3,500, and 6x9, the largest, 1,700
+  packSteps: 10000, // the most squares tried when rearranging a bag; 6x7, the largest, needs up to about 882
   perk: {
     fast: 0.75, // reload time multiplier
     ap: 0.2, // added armor piercing
@@ -78,8 +78,8 @@ export default {
   // Placing containers and guard groups, in map units. `edge` is the margin inside an area, `gap` the
   // distance aimed for between centres; if `tries` spots all miss it, the roomiest one is used.
   world: {
-    containers: { edge: 4, gap: 27, tries: 100 },
-    groups: { edge: 9, gap: 41, tries: 100 },
+    containers: { edge: 3, gap: 16, tries: 100 },
+    groups: { edge: 6, gap: 23, tries: 100 },
   },
   loot: {
     sparseItems: [0, 2], // how many things are in a nearly empty container
@@ -107,7 +107,7 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    scale: 2.45, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
+    scale: 2, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
@@ -125,7 +125,7 @@ export default {
     eatBelow: 40, // food or water
     leaveBelow: 20, // food or water, with nothing left that refills it
     dangerLimit: 1, // areas above this are skipped
-    straightBack: 5, // turning back within this much walking is straight back: nothing can be reached sooner
+    straightBack: 4, // turning back within this much walking is straight back: nothing can be reached sooner
   },
   // Searching: seconds before tools, gear and arm injuries.
   search: {

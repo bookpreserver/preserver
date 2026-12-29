@@ -532,3 +532,12 @@ test('saving and reloading at every step of a search gives the same result', () 
   }
   assert.ok(steps > 1000, `${steps} steps`);
 });
+
+test('a find pays XP when it starts a stack, and not when it joins one', () => {
+  const state = searching(['cloth', 'cloth', 'wire', 'cloth', 'wire', 'ramen']);
+  Object.assign(state.seen, { cloth: true, wire: true });
+  const before = state.xp;
+  play(state, () => state.run.search.next === null);
+  const [common] = B.xp.item;
+  assert.equal(state.xp - before, common * (1 + 1 + 1 + B.xp.firstFind)); // cloth, wire, and ramen for the first time
+});

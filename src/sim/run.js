@@ -251,7 +251,7 @@ function identify(state, events) {
   const { search } = run;
   const stack = search.stacks[search.next];
   const { id, n, inst } = stack;
-  const { kept, left, dropped } = isForRig(stack) ? putInRig(state, stack) : putInPack(state, stack);
+  const { kept, left, started, dropped } = isForRig(stack) ? putInRig(state, stack) : putInPack(state, stack);
   stack.known = true;
   stack.fate = !kept ? 'left' : left ? 'part' : 'kept';
   events.push({
@@ -259,7 +259,7 @@ function identify(state, events) {
     dropped: dropped.map((other) => ({ id: other.id, n: other.n, ...(other.inst && { inst: other.inst }) })),
   });
   if (!isForRig(stack)) {
-    if (!inst) awardFinds(state, id, kept, events);
+    if (!inst && kept) awardFind(state, id, started, events);
     // Large things can fail to fit a pack with plenty of room for others.
     if (isFull(run.pack) || (areaOf(id) <= 2 && (left || dropped.length))) leave(run, 'pack', events);
   }
@@ -497,15 +497,17 @@ function putInRig(state, { id, n, rounds }) {
   return { kept, left: n - kept, dropped: before.filter((stack) => !rig.stacks.includes(stack)) };
 }
 
-/** The same for the pack, where less rare things are dropped if need be. */
+/** The same for the pack, where less rare things are dropped if need be. `started` is how many new stacks it took. */
 function putInPack({ run, orders }, { id, n, inst }) {
-  return addToPack(run.pack, { id, n, inst }, { keep: orders.keep, loadoutIds: run.brought.pack.map((stack) => stack.id) });
+  const stacks = () => run.pack.stacks.filter((stack) => stack.id === id).length;
+  const before = stacks();
+  const result = addToPack(run.pack, { id, n, inst }, { keep: orders.keep, loadoutIds: run.brought.pack.map((stack) => stack.id) });
+  return { ...result, started: stacks() - before };
 }
 
-/** The XP for keeping this many of an item. */
-function awardFinds(state, id, kept, events) {
-  for (let i = 0; i < kept; i++) {
-    award(state, XP.item[ITEMS[id].rarity] * (state.seen[id] ? 1 : 1 + XP.firstFind), events);
-    state.seen[id] = true;
-  }
+/** The XP for a kept item: for each stack it started in the pack, and more the first time ever. */
+function awardFind(state, id, started, events) {
+  const xp = XP.item[ITEMS[id].rarity] * (started + (state.seen[id] ? 0 : XP.firstFind));
+  state.seen[id] = true;
+  if (xp) award(state, xp, events);
 }

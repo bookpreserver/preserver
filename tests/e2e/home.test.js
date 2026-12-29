@@ -142,8 +142,8 @@ atBothSizes('eat, treat, read and sell from storage', () => ({
   await button(page, /^Canned beans/).click();
   await button(page, 'Eat').click();
   await seen(row(page, /^Canned beans/).getByText('×1'));
-  await button(page, /^Sell for \$2/).click();
-  assert.equal(await cash(page), '$52');
+  await button(page, /^Sell for \$1/).click();
+  assert.equal(await cash(page), '$51');
   await button(page, /^Splint/).click();
   await button(page, 'Treat').click();
   await button(page, /^Banned poetry/).click();

@@ -47,8 +47,13 @@ const between = (name, value, low, high, show) => (
   target(name, `${show(low)} to ${show(high)}`, show(value), value >= low && value <= high)
 );
 
-const searchers = [kit, mid, ...pace.bands];
-const most = (of) => Math.max(...searchers.map(of));
+const everyone = [
+  ...['kit', 'mid', 'midMedium'].map((name) => [name, results[name]]), ...pace.bands.map((band) => [`levels ${band.levels}`, band, band.levels]),
+];
+const most = (of) => Math.max(...everyone.map(([, r]) => of(r)));
+const least = (of) => Math.min(...everyone.map(([, r]) => of(r)));
+const rare = (finds) => finds.slice(2).reduce((a, b) => a + b, 0);
+const NEAR = 0.25; // how close to the baseline to aim for with rare finds, guns and gear. An aim, not a target
 
 /** Everything compared with the baseline, by the level a career's run started at. */
 const comparisons = pace.bands.flatMap((band) => Object.entries(COMPARED).map(([key, name]) => (
@@ -64,24 +69,37 @@ table([
   target('value with one magazine', `under ${dollars(mid.value * 0.75)}`, dollars(midOneMag.value), midOneMag.value < mid.value * 0.75),
   target('minutes with one magazine', `under ${minutes(mid.minutes)}`, minutes(midOneMag.minutes), midOneMag.minutes < mid.minutes),
   between('mid runs ended by low ammo', mid.leaving.ammo, 0.05, 0.20, percent),
-  between('kit run length', kit.minutes, 4, 10, minutes),
-  between('mid run length', mid.minutes, 4, 10, minutes),
+  ...everyone.map(([name, r]) => between(`run length, ${name}`, r.minutes, 2.5, 4, minutes)),
+  ...everyone.map(([name, r]) => target(`share spent walking, ${name}`, 'at most 46%', percent(r.walkShare), r.walkShare <= 0.46)),
+  ...everyone.map(([name, r]) => target(`longest walk, ${name}`, 'at most 21.0 s', seconds(r.longestWalk), r.longestWalk <= 21)),
   target('level 2, median career', 'within 2 runs', `${pace.level2Runs} runs`, pace.level2Runs <= 2),
   between('level 4, median career', pace.level4Minutes, 20, 40, minutes),
   between('level 12, median career', pace.level12Hours, 4, 6, hours),
-  ...pace.bands.map((band) => between(`career run length, levels ${band.levels}`, band.minutes, 4, 10, minutes)),
   target('Depot opened, levels 7-10', 'at least 25%', percent(bandAt('7-10').areas.depot), bandAt('7-10').areas.depot >= 0.25),
   target('Ministry opened, levels 13-16', 'at least 25%', percent(bandAt('13-16').areas.culture), bandAt('13-16').areas.culture >= 0.25),
-  between('typical container, kit', kit.containerSeconds, 5, 10, seconds),
-  between('typical container, mid', mid.containerSeconds, 5, 10, seconds),
+  ...everyone.map(([name, r]) => between(`typical container, ${name}`, r.containerSeconds, 5, 10, seconds)),
   target('share of a run spent searching', 'at most 45%', percent(most((r) => r.searchShare)), most((r) => r.searchShare) <= 0.45),
   target('longest wait while searching', 'at most 3.0 s', seconds(most((r) => r.longestWait)), most((r) => r.longestWait) <= 3),
-  target('containers with 3 to 6 things', 'at least 85%', percent(kit.full), kit.full >= 0.85 && mid.full >= 0.85),
-  between('nearly empty containers', kit.sparse, 0.02, 0.15, percent),
+  ...everyone.map(([name, r]) => target(`containers with 3 to 6 things, ${name}`, 'at least 85%', percent(r.full), r.full >= 0.85)),
+  target('nearly empty containers', '2.0% to 15.0%', `${percent(least((r) => r.sparse))} to ${percent(most((r) => r.sparse))}`,
+    least((r) => r.sparse) >= 0.02 && most((r) => r.sparse) <= 0.15),
   between('medium backpack, ended by a full pack', midMedium.leaving.pack, 0.20, 0.60, percent),
   target('medium backpack, found guns left', 'at least 10%', percent(midMedium.gunsLeft), midMedium.gunsLeft >= 0.10),
   ...comparisons,
   target('guns that are the cheapest somewhere', `all ${guns}`, `${winners}`, winners === guns),
+]);
+
+const aim = (name, measured, before) => between(name, measured / before - 1, -NEAR, NEAR, change);
+table([
+  ['Aim, per hour', 'Wanted', 'Measured', ''],
+  ...pace.bands.flatMap((band) => {
+    const before = BASELINE[band.levels];
+    return [
+      aim(`rare or better finds, levels ${band.levels}`, rare(band.finds), rare(before.finds)),
+      aim(`guns, levels ${band.levels}`, band.guns, before.guns),
+      aim(`gear, levels ${band.levels}`, band.gear, before.gear),
+    ];
+  }),
 ]);
 
 table([
@@ -92,29 +110,34 @@ table([
   ]),
 ]);
 
-const everyone = [...['kit', 'mid', 'midMedium'].map((name) => [name, results[name]]), ...pace.bands.map((band) => [band.levels, band])];
-
 console.log('Against the baseline, in brackets. Finds are per hour of running and count what was left behind or lost.\n');
-const against = (name, r, key, show) => `${show(r[key])} (${change(changeFrom(name, key, r))})`;
+const against = (id, r, key, show) => `${show(r[key])} (${change(changeFrom(id, key, r))})`;
+const plain = (value) => value.toFixed(0);
 table([
   ['', 'Length', 'Money/run', 'XP/run', 'Money/hour', 'XP/hour'],
-  ...everyone.map(([name, r]) => [
-    name, against(name, r, 'minutes', minutes), against(name, r, 'value', dollars), against(name, r, 'xp', (n) => n.toFixed(0)),
-    against(name, r, 'valuePerHour', dollars), against(name, r, 'xpPerHour', (n) => n.toFixed(0)),
-  ]),
-]);
-const beside = (value, before) => `${value.toFixed(1)} (${before.toFixed(1)})`;
-table([
-  ['Finds per hour (before)', ...B.rarity.names.slice(0, 5), 'Guns', 'Gear', 'Guns left'],
-  ...everyone.map(([name, r]) => [
-    name, ...r.finds.map((n, rarity) => beside(n, BASELINE[name].finds[rarity])),
-    beside(r.guns, BASELINE[name].guns), beside(r.gear, BASELINE[name].gear), percent(r.gunsLeft),
+  ...everyone.map(([name, r, id = name]) => [
+    name, against(id, r, 'minutes', minutes), against(id, r, 'value', dollars), against(id, r, 'xp', plain),
+    against(id, r, 'valuePerHour', dollars), against(id, r, 'xpPerHour', plain),
   ]),
 ]);
 table([
-  ['Searching', 'Containers', 'Typical', 'Share', 'Longest wait', '3 to 6 things', 'Fewer'],
+  ['Runs for one find', ...B.rarity.names.slice(1, 5), 'Gun', 'Gear'],
   ...everyone.map(([name, r]) => [
-    name, r.containers.toFixed(1), seconds(r.containerSeconds), percent(r.searchShare), seconds(r.longestWait), percent(r.full), percent(r.sparse),
+    name, ...[...r.finds.slice(1), r.guns, r.gear].map((perHour) => (perHour ? (60 / (perHour * r.minutes)).toFixed(1) : 'never')),
+  ]),
+]);
+const beside = (value, before) => `${value.toFixed(2)} (${before ? change(value / before - 1) : 'none'})`;
+table([
+  ['Finds per hour', ...B.rarity.names.slice(0, 5), 'Rare or better', 'Guns', 'Gear', 'Guns left'],
+  ...everyone.map(([name, r, id = name]) => [
+    name, ...r.finds.map((n, rarity) => beside(n, BASELINE[id].finds[rarity])), beside(rare(r.finds), rare(BASELINE[id].finds)),
+    beside(r.guns, BASELINE[id].guns), beside(r.gear, BASELINE[id].gear), percent(r.gunsLeft),
+  ]),
+]);
+table([
+  ['Time', 'Containers', 'Typical', 'Searching', 'Walking', 'Longest wait', 'Longest walk', '3 to 6 things', 'Fewer'],
+  ...everyone.map(([name, r]) => [
+    name, r.containers.toFixed(1), seconds(r.containerSeconds), percent(r.searchShare), percent(r.walkShare), seconds(r.longestWait), seconds(r.longestWalk), percent(r.full), percent(r.sparse),
   ]),
 ]);
 table([

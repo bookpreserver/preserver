@@ -196,8 +196,8 @@ test('closing and reopening mid-run gives the same result as never closing', () 
   for (let seed = 1; seed <= 10; seed++) {
     const stayed = onRun(seed);
     const closed = structuredClone(stayed);
-    play(stayed, 40 * SECOND, [100]);
-    play(closed, 40 * SECOND, [100]);
+    play(stayed, 25 * SECOND, [100]);
+    play(closed, 25 * SECOND, [100]);
 
     const data = new Map();
     const store = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };

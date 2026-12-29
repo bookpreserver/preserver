@@ -13,6 +13,8 @@ export function inThread(job, ...args) {
     const worker = new Worker(new URL(import.meta.url), { workerData: { job, args } });
     worker.once('message', resolve);
     worker.once('error', reject);
+    // Does nothing once there is a result.
+    worker.once('exit', (code) => reject(new Error(`${job} ended with code ${code} and no result`)));
   });
 }
 

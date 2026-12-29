@@ -7,11 +7,11 @@ import { ITEMS } from '../src/data/items.js';
 import { CONTAINERS, MAPS } from '../src/data/maps.js';
 import { penalties } from '../src/sim/body.js';
 import { buy, equip, go, saveLoadout, unequip } from '../src/sim/home.js';
-import { rarityOf, valueOf } from '../src/sim/pack.js';
+import { addToPack, rarityOf, valueOf } from '../src/sim/pack.js';
 import { RIG_TYPES } from '../src/sim/rig.js';
 import { stepRun } from '../src/sim/run.js';
 import { newSearch } from '../src/sim/search.js';
-import { rollContainer } from '../src/sim/world.js';
+import { foundGun, rollContainer } from '../src/sim/world.js';
 import { xpToNext } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
 
@@ -85,20 +85,37 @@ const isUnhindered = ({ run, body }) => penalties(body).search === 1 && run.stat
 function newNotes() {
   return {
     searching: 0, // seconds
+    walking: 0,
+    longestWalk: 0, // seconds of walking with nothing in between
     containers: [], // { stacks, seconds } for each one opened
     longestWait: 0, // seconds without anything opened or identified while searching unhindered
     finds: [0, 0, 0, 0, 0], // loot, guns and gear by rarity. Ammo, magazines and meds are not counted
-    guns: { found: 0, left: 0 }, // left: also those dropped for something else
+    guns: 0,
+    offers: { made: 0, left: 0 }, // see offerGun
     gear: 0,
   };
 }
 
-function noteFind(notes, { id, n, rarity, inst, kept, dropped }) {
+function noteFind(notes, { id, n, rarity, inst }) {
   if (inst || !RIG_TYPES.includes(ITEMS[id].type)) notes.finds[rarity] += n;
-  if (inst && GUNS[id]) notes.guns.found += 1;
+  if (inst && GUNS[id]) notes.guns += 1;
   else if (inst) notes.gear += 1;
-  if (inst && GUNS[id] && !kept) notes.guns.left += 1;
-  notes.guns.left += dropped.filter((other) => other.inst && GUNS[other.id]).length;
+}
+
+/**
+ * Tries a gun on a copy of the backpack as it is while searching a container that can hold one. Runs find too
+ * few guns to tell how many are left behind, so every find in such a container stands in for one, weighted by
+ * the chance of a gun there. Guns taken and later dropped for something rarer are not counted.
+ */
+function offerGun(offers, src, { run, orders }, from) {
+  const { type, area } = run.containers.find(({ id }) => id === from);
+  const weight = CONTAINERS[type].gun;
+  if (!weight) return;
+  const gun = foundGun({ uid: 1 }, src, AREAS[area], run.stats.luck + (CONTAINERS[type].luck ?? 0));
+  const guard = { keep: orders.keep, loadoutIds: run.brought.pack.map(({ id }) => id) };
+  const { left } = addToPack(structuredClone(run.pack), { id: gun.id, n: 1, inst: gun }, guard);
+  offers.made += weight;
+  offers.left += weight * left;
 }
 
 /** Plays the run that is under way to its end. Returns its summary, with the areas, fights and finds seen. */
@@ -106,9 +123,11 @@ export function playRun(state) {
   const { run } = state;
   const fights = [];
   const notes = newNotes();
+  const src = { rng: ~run.rng >>> 0 }; // its own, so that the run plays as it would without
   let started = 0;
   let opening = 0;
   let wait = 0;
+  let walk = 0;
   let unhindered = false;
   while (state.run) {
     const { phase, search } = run;
@@ -118,7 +137,10 @@ export function playRun(state) {
       wait += B.tick;
       if (phase === 'open') opening += B.tick;
       else if (search.from !== null) notes.containers.at(-1).seconds += B.tick;
-    } else wait = 0;
+    } else [wait, opening] = [0, 0]; // a container left while opening it is not the next one's time
+    walk = phase === 'walk' ? walk + B.tick : 0;
+    if (walk) notes.walking += B.tick;
+    notes.longestWalk = Math.max(notes.longestWalk, walk);
     for (const event of stepRun(state)) {
       if (event.type === 'fight') started = run.t;
       if (event.type === 'looted') fights.push(run.t - started);
@@ -126,7 +148,10 @@ export function playRun(state) {
         notes.containers.push({ stacks: event.stacks, seconds: opening });
         opening = 0;
       }
-      if (event.type === 'identified') noteFind(notes, event);
+      if (event.type === 'identified') {
+        noteFind(notes, event);
+        if (event.from !== null) offerGun(notes.offers, src, state, event.from);
+      }
       if (event.type === 'opened' || event.type === 'identified') {
         if (unhindered) notes.longestWait = Math.max(notes.longestWait, wait);
         wait = 0;
@@ -170,7 +195,7 @@ export function measure(results) {
   const value = total((run) => (run.out ? run.value + run.cash : 0));
   const xp = total((run) => run.xp);
   const containers = results.flatMap(({ notes }) => notes.containers);
-  const guns = total(({ notes }) => notes.guns.found);
+  const offers = total(({ notes }) => notes.offers.made);
   const holding = (test) => mean(containers.map(({ stacks }) => Number(test(stacks))));
   return {
     minutes: (hours * 60) / results.length,
@@ -179,15 +204,17 @@ export function measure(results) {
     valuePerHour: value / hours,
     xpPerHour: xp / hours,
     searchShare: total(({ notes }) => notes.searching) / 3600 / hours,
+    walkShare: total(({ notes }) => notes.walking) / 3600 / hours,
+    longestWalk: median(results.map(({ notes }) => notes.longestWalk)),
     longestWait: Math.max(...results.map(({ notes }) => notes.longestWait)),
     containers: containers.length / results.length,
     containerSeconds: median(containers.map(({ seconds }) => seconds)),
     full: holding((n) => n >= FULL[0] && n <= FULL[1]),
     sparse: holding((n) => n < FULL[0]),
     finds: B.search.identify.map((_, rarity) => total(({ notes }) => notes.finds[rarity]) / hours),
-    guns: guns / hours,
+    guns: total(({ notes }) => notes.guns) / hours,
     gear: total(({ notes }) => notes.gear) / hours,
-    gunsLeft: guns ? total(({ notes }) => notes.guns.left) / guns : 0,
+    gunsLeft: offers ? total(({ notes }) => notes.offers.left) / offers : 0,
   };
 }
 

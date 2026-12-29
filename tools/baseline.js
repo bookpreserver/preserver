@@ -1,6 +1,15 @@
-// What runs brought before containers held several things, to compare with. Measured at commit 2d08a82 with
-// the same simulated players and measurements: seeds 1, 2 and 3, each with 5,000 runs of a scenario and
-// 200 careers. The level 4 runner went without a splint, which no longer fits a small rig.
+// What runs brought before containers held several things, to compare with: averages over seeds 1, 2 and 3,
+// each with 5,000 runs of a scenario and 200 careers, played by the game at commit 2d08a82.
+//
+// To measure it again, check out 2d08a82, leave its `src/` alone and change its tools:
+// - tools/simulate.js: take the one of commit 1eec743. It has the level 4 runner go without a splint, which
+//   the runner of 2d08a82 carried. Contents were not identified one by one then, so in `playRun` pass
+//   `noteFind` everything in `items` and `equipment` of each 'opened' and 'looted' event, as kept, and count a
+//   container's `stacks` as the length of both. Leave out `contents` and what only it imports, and write
+//   [0, 0, 0, 0, 0] for `B.search.identify`, which did not exist.
+// - tools/careers.js: keep it, but log the whole result of `playRun` and add `...measure(within)` to each band
+//   in place of its `minutes`. It picks backpacks by price; today's careers go by room first.
+// Then run `simulate(name, 5000, seed + n)`, with n the scenario's place in SCENARIOS, and `careers(200, seed)`.
 
 /** Averages per run and rates per hour of running, by scenario and by the level a career's run started at. */
 export const BASELINE = {
@@ -14,9 +23,9 @@ export const BASELINE = {
   '13-16': { minutes: 7.26, value: 1873, xp: 515, valuePerHour: 15473, xpPerHour: 4257, finds: [70.0, 22.9, 32.8, 8.7, 1.6], guns: 1.64, gear: 1.48 },
 };
 
-/** How far off the baseline each of these may be, as a share of it. */
+/** How far off the baseline each of these may be, as a share of it. A run brings less than it did, as it is shorter. */
 export const SLACK = 0.15;
-export const COMPARED = { value: 'money per run', xp: 'XP per run', valuePerHour: 'money per hour', xpPerHour: 'XP per hour' };
+export const COMPARED = { valuePerHour: 'money per hour', xpPerHour: 'XP per hour' };
 
 /** How far a measurement is from the baseline: 0.1 is 10% above it. */
 export const changeFrom = (name, key, measured) => measured[key] / BASELINE[name][key] - 1;

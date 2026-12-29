@@ -33,11 +33,6 @@ test('running low on ammo ends 5 to 20% of runs', () => {
   assert.ok(mid.leaving.ammo >= .05 && mid.leaving.ammo <= .20, `${mid.leaving.ammo}`);
 });
 
-test('a run takes 4 to 10 minutes', () => {
-  for (const r of [kit, mid]) assert.ok(r.minutes >= 4 && r.minutes <= 10, `${r.minutes}`);
-});
-
-
 test('careers reach levels 2, 4 and 12 on time', () => {
   assert.ok(pace.level2Runs <= 2, `level 2 after ${pace.level2Runs} runs`);
   assert.ok(pace.level4Minutes >= 20 && pace.level4Minutes <= 40, `level 4 at ${pace.level4Minutes} minutes`);
@@ -50,29 +45,33 @@ test('levels open the map: the Depot by levels 7 to 10 and the Ministry by 13 to
   assert.ok(opened('13-16', 'culture') >= .25, `Ministry in ${opened('13-16', 'culture')} of runs`);
 });
 
-test('career runs take 4 to 10 minutes at every level', () => {
-  for (const { levels, minutes } of pace.bands) assert.ok(minutes >= 4 && minutes <= 10, `${minutes} at levels ${levels}`);
-});
+const everyone = [
+  ['the kit', kit], ['level 1 gear', mid], ['a medium backpack', midMedium], ...pace.bands.map((band) => [`levels ${band.levels}`, band]),
+];
 
-const searchers = [['the kit', kit], ['level 1 gear', mid], ...pace.bands.map((band) => [`levels ${band.levels}`, band])];
+/** Fails with everyone whose measured value is not within the limits. */
+function within(key, low, high) {
+  const off = everyone.filter(([, r]) => !(r[key] >= low && r[key] <= high));
+  assert.deepEqual(off.map(([name, r]) => `${r[key].toFixed(2)} with ${name}`), []);
+}
 
-test('a typical container takes 5 to 10 seconds', () => {
-  for (const r of [kit, mid]) assert.ok(r.containerSeconds >= 5 && r.containerSeconds <= 10, `${r.containerSeconds} s`);
-});
+test('a run takes 2.5 to 4 minutes at every level', () => within('minutes', 2.5, 4));
+
+test('walking is at most 46% of a run', () => within('walkShare', 0, .46));
+
+test('the longest stretch of only walking is at most 21 seconds in the median run', () => within('longestWalk', 0, 21));
+
+test('a typical container takes 5 to 10 seconds at every level', () => within('containerSeconds', 5, 10));
 
 test('containers hold 3 to 6 things, and now and then one is nearly empty', () => {
-  for (const { full, sparse } of [kit, mid]) {
-    assert.ok(full >= .85, `${full} hold 3 to 6`);
-    assert.ok(sparse >= .02 && sparse <= .15, `${sparse} hold fewer`);
-  }
+  within('full', .85, 1);
+  within('sparse', .02, .15);
 });
 
-test('searching is at most 45% of a run', () => {
-  for (const [name, { searchShare }] of searchers) assert.ok(searchShare <= .45, `${searchShare} with ${name}`);
-});
+test('searching is at most 45% of a run', () => within('searchShare', 0, .45));
 
 test('nothing takes more than 3 seconds to be revealed while searching unhurt and without heavy gear', () => {
-  for (const [name, { longestWait }] of searchers) {
+  for (const [name, { longestWait }] of everyone) {
     assert.ok(longestWait > 0 && longestWait <= 3 + 1e-6, `${longestWait} s with ${name}`);
   }
 });
