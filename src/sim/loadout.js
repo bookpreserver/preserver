@@ -13,6 +13,7 @@ import { canLoad, reloadSize, RIG_TYPES } from './rig.js';
 import { beginRun, turnsBack, willFindDanger } from './run.js';
 import { itemPrice } from './shop.js';
 import { add, isCount, loadGun, LOCKED, refuse, stow, take } from './storage.js';
+import { healedText, withPainkiller } from './treat.js';
 import { levelOf } from './xp.js';
 
 /** The item types a loadout can pack in the backpack. */
@@ -328,8 +329,8 @@ function whyEmpty(gun, items) {
 }
 
 /** Says which of the things that are short were used up at home, or null. */
-function usedToHeal({ healedWith = [] }, short) {
-  const used = short.map(({ id }) => id).filter((id) => healedWith.includes(id));
+function usedToHeal({ healedWith = {} }, short) {
+  const used = short.map(({ id }) => id).filter((id) => healedWith[id]);
   const say = (ids, how) => {
     const names = ids.map((id) => lower(ITEMS[id].name));
     const were = names.length > 1 || names[0]?.endsWith('s') ? 'were' : 'was';
@@ -388,11 +389,12 @@ function whyClosed(state, mapId) {
 
 /**
  * planRun for this map: refuses a closed one. If the runner would turn straight back, `turnsBack` is why, as
- * in run.js, and `warning` says so.
+ * in run.js, and `warning` says so. `ready` is the state they would set out from.
  */
-function planFor(state, mapId, complete) {
-  if (state.run) return refuse('Already on a run.');
-  const plan = planRun(state, complete);
+function planFor(before, mapId, complete) {
+  if (before.run) return refuse('Already on a run.');
+  const state = withPainkiller(before);
+  const plan = { ...planRun(state, complete), ready: state };
   const closed = whyClosed(state, mapId);
   if (closed) return { ...plan, ...refuse(closed) };
   const why = plan.ok && turnsBack({ ...state, ...plan.home }, mapId, plan.supplies);
@@ -413,12 +415,15 @@ export function checkGo(state, mapId) {
 
 /** Loads the guns, packs and starts a run. Never puts on gear. For `complete`, see planRun. */
 export function go(state, mapId, { complete = false } = {}) {
-  const { home, supplies, ok, why, note, warning, missing } = planFor(state, mapId, complete);
+  const { home, ready, supplies, ok, why, note, warning, missing } = planFor(state, mapId, complete);
   if (!ok) return refuse(why);
-  Object.assign(state, home);
+  const { body, healedWith } = ready;
+  const relief = ready !== state && healedText({ healedWith: { painkiller: 1 } });
+  Object.assign(state, home, { body });
   delete state.healedWith;
   beginRun(state, mapId, supplies);
-  const notes = [note, warning, willFindDanger(state) && ALL_DANGER].filter(Boolean);
+  if (healedWith) state.run.usedBefore = healedWith;
+  const notes = [relief, note, warning, willFindDanger(state) && ALL_DANGER].filter(Boolean);
   return { ok, missing, ...(notes.length && { note: notes.join(' ') }) };
 }
 

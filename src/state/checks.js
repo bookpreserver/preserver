@@ -76,7 +76,6 @@ export function isState(state, isRunOk = isRun) {
     && ['equipment', 'cells'].every((key) => Array.isArray(state[key]))
     && ['loadout', 'run', 'last'].every((key) => isObjectOrNull(state[key]))
     && (state.run === null || isRunOk(state.run))
-    && (state.healedWith === undefined || Array.isArray(state.healedWith))
     && typeof state.again === 'boolean'
     && (state.againOff === null || typeof state.againOff === 'string')
     && isObject(body) && areNumbers(body, ['food', 'water', 'painkiller', 'mend'])
@@ -111,7 +110,7 @@ function firstUnknown({ stacks }) {
 }
 
 /** Takes out every item, gun and piece of gear with an unknown id, which the screens cannot show. */
-export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run, healedWith }) {
+export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run }) {
   const isInst = ({ id }) => isEquipment(id);
   const isStack = ({ id, inst }) => (inst ? inst.id === id && isInst(inst) : isItem(id));
   for (const counts of [items, seen, last?.items, run?.brought.kit]) dropKeys(counts, isItem);
@@ -122,9 +121,26 @@ export function dropUnknown({ items, seen, equipped, equipment, loadout, orders,
     dropFrom(search.stacks, isStack);
     if (search.next !== null) search.next = firstUnknown(search);
   }
-  for (const ids of [orders.keep.ids, healedWith]) dropFrom(ids, isItem);
+  dropFrom(orders.keep.ids, isItem);
   dropKeys(loadout?.gear, (slot, gear) => isInst(gear));
   for (const [slot, inst] of Object.entries(equipped)) if (inst && !isInst(inst)) equipped[slot] = null;
+}
+
+/** Counts of used items without what is unknown, or null. They were a list of ids until 2026-12-29. */
+function soundUses(uses) {
+  const entries = Array.isArray(uses) ? uses.map((id) => [id, 1]) : isObject(uses) ? Object.entries(uses) : [];
+  const sound = entries.filter(([id, n]) => typeof id === 'string' && isItem(id) && isCount(n));
+  return sound.length ? Object.fromEntries(sound) : null;
+}
+
+/** Puts right the records of what was used at home. They are only for telling, so none makes a save bad. */
+export function mendUses(state) {
+  for (const [holder, key] of [[state, 'healedWith'], [state.run, 'usedBefore'], [state.last, 'usedBefore']]) {
+    if (!holder || !(key in holder)) continue;
+    const uses = soundUses(holder[key]);
+    if (uses) holder[key] = uses;
+    else delete holder[key];
+  }
 }
 
 /** Whether a stack says how many it holds and, for magazines and cells, how many rounds are in each. */

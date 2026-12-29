@@ -11,7 +11,7 @@ import { checkGo } from '../../src/sim/home.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
 import { running } from './games.js';
-import { atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, tab } from './helpers.js';
+import { atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab } from './helpers.js';
 
 const ELSEWHERE = 'Preserver is open in another tab. Tap to play here.';
 const NOT_SAVING = "This browser isn't saving your progress.";
@@ -893,6 +893,39 @@ for (const [width, height] of [[320, 640], [360, 640], [375, 812], [1000, 700], 
     }
   });
 }
+
+for (const where of ['Runner', 'Storage']) {
+  atBothSizes(`with run again on, a note says what was used before setting out (${where})`, () => ({
+    init: () => {
+      window.notes = [];
+      new MutationObserver(() => {
+        const text = document.querySelector('#note')?.textContent;
+        if (text) window.notes.push(text);
+      }).observe(document, { childList: true, subtree: true });
+    },
+    state: game((state) => {
+      state.again = true;
+      state.last = { out: true, map: 'blocks' };
+      state.items = { medkit: 1, painkiller: 1 };
+      state.body.parts.legL.broken = true;
+    }),
+  }), async (page) => {
+    if (where === 'Storage') await tab(page, 'Storage');
+    await page.evaluate(() => { window.notes.length = 0; });
+    await eventually(async () => (await page.evaluate(() => window.notes)).some((text) => text.includes('painkillers')), 'the note is shown');
+    const { run } = await snapshot(page);
+    assert.deepEqual(run.usedBefore, { painkiller: 1 });
+  });
+}
+
+atBothSizes('the summary says what was used at home before the run', () => {
+  const state = running(({ run }) => run);
+  state.run.usedBefore = { medkit: 2, painkiller: 1 };
+  Object.assign(state.body.parts.chest, { hp: 0.001, bleed: 2 });
+  return { state };
+}, async (page) => {
+  await seen(summary(page).getByText('Used at home before this run: medkit ×2, painkillers.'));
+});
 
 /** What is worn, as { slot: [id, rarity] }. */
 const wearing = (worn) => (state) => {

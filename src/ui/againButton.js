@@ -7,6 +7,7 @@ const WAITING = {
   go: 'Starts with your next run.',
   health: 'Waiting until they have healed enough.',
   cells: 'Waiting for cells to charge.',
+  supplies: 'Resting until they are less hungry and thirsty.',
 };
 
 /** Why run again switched itself off, as a full sentence. */

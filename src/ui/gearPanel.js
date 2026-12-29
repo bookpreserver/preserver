@@ -22,7 +22,7 @@ function wornDetails(ctx, slot, inst) {
   });
   const node = el('div', {}, details, el('div', { class: 'actions' }, off));
   node.update = (current) => {
-    details.update(current, null);
+    details.update(current, null, ctx.state.equipped);
     off.update('Take off');
   };
   return node;
@@ -55,7 +55,7 @@ function slotDetails(ctx, slot) {
   return node;
 }
 
-/** The main stats of what is worn, as short rows to see and as words to hear. `update(inst)`. */
+/** The main stats of what is worn, as short rows to see and as words to hear. `update(inst, equipped)`. */
 function glanceRows() {
   const seen = el('span', { class: 'slot-stats', 'aria-hidden': 'true' });
   const said = el('span', { class: 'hidden-text' });
@@ -67,8 +67,8 @@ function glanceRows() {
   };
   return {
     nodes: [seen, said],
-    update(inst) {
-      const { rows, said: words } = inst ? glance(inst) : { rows: [], said: '' };
+    update(inst, equipped) {
+      const { rows, said: words } = inst ? glance(inst, equipped) : { rows: [], said: '' };
       keyed(seen, rows, ([name]) => name, makeRow, (row, stat) => row.update(stat));
       setText(said, words);
     },
@@ -83,7 +83,7 @@ function slotTile(slot, ontoggle) {
   const node = el('button', { type: 'button', class: 'slot', onclick: ontoggle },
     el('span', { class: 'slot-name' }, SLOT_NAMES[slot]), ' ', art, name, ' ', sub, ' ', stats.nodes);
   let shown;
-  node.update = (inst, open) => {
+  node.update = (inst, open, equipped) => {
     const picture = inst?.id ?? EMPTY[slot];
     if (shown !== picture) {
       art.replaceChildren(equipmentArt(picture));
@@ -93,7 +93,7 @@ function slotTile(slot, ontoggle) {
     setAttr(name, 'class', inst ? `rarity-${inst.rarity}` : null);
     const about = inst ? [inst.kit && 'Free kit', loadText(inst)] : [];
     setText(sub, about.filter(Boolean).join('. '));
-    stats.update(inst);
+    stats.update(inst, equipped);
     setAttr(node, 'class', `slot ${inst ? `edge-${inst.rarity}` : 'vacant'} ${open ? 'open' : ''}`);
     setAttr(node, 'aria-expanded', String(open));
   };
@@ -115,7 +115,7 @@ export function gearPanel(ctx) {
   node.update = () => {
     setText(outfit, outfitText(ctx.state.equipped));
     for (const { slot, tile, details } of slots) {
-      tile.update(ctx.state.equipped[slot], open === slot);
+      tile.update(ctx.state.equipped[slot], open === slot, ctx.state.equipped);
       if (show(details, open === slot)) details.update();
     }
   };

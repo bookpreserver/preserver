@@ -99,12 +99,13 @@ export function consume(body, { food = 0, water = 0 }) {
 
 /**
  * The next of these items to eat or drink, or null: the smallest that raises a low meter, or to `fill` up,
- * the plainest and then cheapest that fits in the meter it is for.
+ * the plainest and then cheapest that fits in the meters.
  */
 export function nextMeal(body, ids, fill = false) {
   const items = ids.map((id) => ITEMS[id]);
   for (const [meter, type] of [['water', 'drink'], ['food', 'food']]) {
-    const fits = (item) => item.type === type && body[meter] + item[meter] <= RULES.meter + EPSILON;
+    const fits = (item) => item.type === type
+      && ['water', 'food'].every((each) => !item[each] || body[each] + item[each] <= RULES.meter + EPSILON);
     if (!fill && body[meter] >= B.run.eatBelow) continue;
     const [first] = items.filter(fill ? fits : (item) => item[meter])
       .sort((a, b) => (fill ? a.rarity - b.rarity : a[meter] - b[meter]) || a.value - b.value);
@@ -178,11 +179,14 @@ function isCritical(body, name) {
   return VITAL.includes(name) && !part.zero && share(part) < RULES.critical;
 }
 
+/** Parts that healed at the same rate are equally hurt, whatever rounding made of it. The first is then next. */
+const rank = (part) => Math.round(share(part) / EPSILON);
+
 /** The parts a medkit can restore, in the order it does: critical head or chest, then worst first. */
 function healable(body) {
   return PARTS
     .filter((name) => !body.parts[name].zero && body.parts[name].hp < body.parts[name].max - EPSILON)
-    .sort((a, b) => isCritical(body, b) - isCritical(body, a) || share(body.parts[a]) - share(body.parts[b]));
+    .sort((a, b) => isCritical(body, b) - isCritical(body, a) || rank(body.parts[a]) - rank(body.parts[b]));
 }
 
 /** The most urgent treatment there is a med for, or null. */
@@ -236,8 +240,8 @@ const EFFECTS = {
     const part = body.parts[name];
     if (!part.zero) return;
     part.zero = false;
-    part.max = RULES.hp[name] * RULES.surgeryMax;
-    part.hp = Math.min(part.max, Math.max(RULES.surgeryHp, part.hp)); // never loses HP healed at home
+    part.hp = Math.max(RULES.surgeryHp, part.hp);
+    part.max = Math.max(RULES.hp[name] * RULES.surgeryMax, part.hp); // never loses HP healed at home
   },
   medkit: (body) => {
     let left = RULES.medkit;

@@ -5,7 +5,7 @@ import { GEAR_PERKS } from '../data/gear.js';
 import { GUNS, GUN_PERKS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/maps.js';
-import { gearStats, gunStats, runnerStats } from './equipment.js';
+import { cancelsSlowdown, gearStats, gunStats, runnerStats } from './equipment.js';
 import { learnXp } from './home.js';
 import { lower } from './nowText.js';
 import { reloadSize } from './rig.js';
@@ -37,7 +37,8 @@ function holdsText(ammo, size, use) {
 
 function gunLines(inst) {
   const stats = gunStats(inst);
-  const { dmg, rate, acc, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
+  const { dmg, rate, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
+  const acc = Math.min(stats.acc, B.fight.acc.max); // no more counts in a fight
   const size = reloadSize(inst);
   return [
     line('dmg', 'Damage', damageText(stats), dmg * pellets * burst),
@@ -94,7 +95,14 @@ function gearLines(inst) {
     .map((key) => GEAR_LINES[key](stats[key]));
 }
 
-export const statLines = (inst) => (GUNS[inst.id] ? gunLines(inst) : gearLines(inst));
+const isCancelled = ({ key, value }, equipped) => key === 'walk' && value < 0 && cancelsSlowdown(equipped);
+
+/** All stat lines of a piece. `equipped` is what is worn, since boots can cancel what other pieces do. */
+export function statLines(inst, equipped = {}) {
+  if (GUNS[inst.id]) return gunLines(inst);
+  return gearLines(inst).map((stat) => (
+    isCancelled(stat, equipped) ? { ...stat, text: `${stat.text}, but your boots cancel it`, value: 0 } : stat));
+}
 
 // --- At a glance ---
 
@@ -120,11 +128,14 @@ function searchRows(search) {
   return [['Searching', `${percent(1 - time)} faster`], ['In', places.join(', ')]];
 }
 
-/** The main stats of a piece: short `rows` of [label, text], and all of it in full words, as `said`. */
-export function glance(inst) {
+/**
+ * The main stats of a piece: short `rows` of [label, text], and all of it in full words, as `said`. Leaves out a
+ * slowdown that something in `equipped` cancels.
+ */
+export function glance(inst, equipped = {}) {
   const gun = GUNS[inst.id];
   const stats = gun ? gunStats(inst) : gearStats(inst);
-  const lines = statLines(inst).filter(({ key }) => !gun || GLANCE.includes(key))
+  const lines = statLines(inst).filter((stat) => (gun ? GLANCE.includes(stat.key) : !isCancelled(stat, equipped)))
     .sort((a, b) => (b.key in SHORT) - (a.key in SHORT)); // what the piece is for goes first
   const rows = stats.search ? searchRows(stats.search)
     : lines.flatMap((stat) => SHORT[stat.key]?.(stats, stat) ?? [[stat.label, stat.text]]);
@@ -144,9 +155,9 @@ export function outfitText(equipped) {
 const NORMAL = 'Normal'; // what a piece without the stat gives
 
 /** The stat lines of `inst`, each with what `worn` has (`was`) and whether that makes it 'better', 'worse' or null. */
-export function compare(inst, worn) {
-  const after = statLines(inst);
-  const before = statLines(worn);
+export function compare(inst, worn, equipped = {}) {
+  const after = statLines(inst, equipped);
+  const before = statLines(worn, equipped);
   const lost = before.filter(({ key }) => !after.some((other) => other.key === key))
     .map(({ key, label }) => line(key, label, NORMAL, 0));
   return [...after, ...lost].map((stat) => {

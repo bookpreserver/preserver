@@ -8,8 +8,19 @@ const TICK = Math.round(B.tick * 1000);
 const MAX_OPEN_GAP = B.clock.maxOpenGap * 1000;
 const AGAIN_EVERY = B.clock.againEvery * 1000;
 
+/** Takes a step with the runner at home, and returns what was used at home meanwhile, as an event, or nothing. */
+function watchUse(state, step) {
+  if (state.run) return []; // the game was closed during a run
+  const before = { ...state.healedWith };
+  step();
+  // What was used before setting out is with the run by now.
+  const after = Object.entries((state.run ? state.run.usedBefore : state.healedWith) ?? {});
+  const items = Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
+  return Object.keys(items).length ? [{ type: 'used', items }] : [];
+}
+
 /**
- * Brings the state up to `now` and returns what happened on runs. In an open tab, whole ticks are
+ * Brings the state up to `now` and returns what happened on runs, and what was `used` at home. In an open tab, whole ticks are
  * played and what is left of one carries over. While closed or asleep, a run stays as it is and a
  * runner at home rests.
  */
@@ -17,9 +28,9 @@ export function advance(state, now, open) {
   if (!Number.isFinite(now)) return [];
   const gap = now - state.at;
   if (gap < 0 || !open || gap > MAX_OPEN_GAP) {
-    if (gap > 0) recoverHome(state, Math.min(gap / 1000, B.clock.maxAway));
+    const events = gap > 0 ? watchUse(state, () => recoverHome(state, Math.min(gap / 1000, B.clock.maxAway))) : [];
     state.at = now;
-    return [];
+    return events;
   }
 
   const events = [];
@@ -29,10 +40,12 @@ export function advance(state, now, open) {
     state.at += TICK;
     if (state.run) {
       events.push(...stepRun(state));
-      treatAtHome(state); // at once if that was the end of the run
+      if (!state.run) events.push(...watchUse(state, () => treatAtHome(state)));
     } else {
-      recoverHome(state, B.tick);
-      if (Math.floor(state.at / AGAIN_EVERY) > period) tryAgain(state);
+      events.push(...watchUse(state, () => {
+        recoverHome(state, B.tick);
+        if (Math.floor(state.at / AGAIN_EVERY) > period) tryAgain(state);
+      }));
     }
   }
   return events;

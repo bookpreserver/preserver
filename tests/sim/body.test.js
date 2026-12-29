@@ -405,8 +405,15 @@ test('time at home only counts towards mending while something needs it', () => 
   assert.equal(body.parts.armL.broken, true);
 });
 
+test('of parts equally hurt but for rounding, the medkit goes on the first', () => {
+  const body = newBody();
+  body.parts.stomach.hp = body.parts.stomach.max * (0.3 + 1e-12);
+  body.parts.legL.hp = body.parts.legL.max * 0.3;
+  assert.equal(nextTreatment(body, { medkit: 1 }).part, 'stomach');
+});
+
 test('surgery never lowers the HP a part recovered at home', () => {
-  for (const [seconds, expected] of [[200, 65 / 3], [400, 39]]) {
+  for (const [seconds, expected] of [[200, 65 / 3], [400, (65 * 400) / 600]]) {
     const body = zeroed('legL');
     recover(body, seconds);
     applyTreatment(body, 'surgery', 'legL');

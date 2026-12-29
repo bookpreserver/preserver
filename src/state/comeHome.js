@@ -33,6 +33,7 @@ export function comeHome(state, now) {
   if (!canCount(state)) throw new Error('What the runner carries cannot be read');
   if (run.fight) countKitRounds(run);
   bringHome(state);
+  if (run.usedBefore) state.healedWith = run.usedBefore; // there will be no summary to say it
   state.run = null;
   state.at = now; // time at home starts here
   state.again = false; // load says so

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import B from '../../src/data/balance.js';
 import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
@@ -119,4 +120,25 @@ test('effectOf says what using an item does', () => {
 test('every rarity in the game has a name', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(rarityName), ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic']);
   for (const { rarity } of Object.values(ITEMS)) assert.ok(rarityName(rarity));
+});
+
+test('accuracy is never shown above what a fight allows', () => {
+  const sure = item('beam', { bonus: 'acc', rarity: 1 });
+  const most = `${Math.round(B.fight.acc.max * 100)}%`;
+  assert.equal(texts(sure).Accuracy, most);
+  assert.deepEqual(glance(sure).rows[2], ['Accuracy', most]);
+  assert.equal(compare(sure, item('beam')).find(({ key }) => key === 'acc').change, null);
+});
+
+test('with boots that cancel slowdown, no other piece is shown as slowing the runner down', () => {
+  const equipped = { armor: item('armor3'), boots: item('boots3') };
+  const walking = (lines) => lines.find(({ key }) => key === 'walk');
+  assert.equal(walking(statLines(item('armor3'), equipped)).text, '20% slower, but your boots cancel it');
+  assert.equal(walking(statLines(item('armor3'), { armor: item('armor3') })).text, '20% slower');
+  assert.deepEqual(glance(item('armor3'), equipped).rows, [['Damage stopped', '75%'], ['Covers', 'all but head']]);
+  assert.doesNotMatch(glance(item('armor3'), equipped).said, /Walking/);
+  assert.equal(walking(compare(item('armor3'), item('armor2'), equipped)).change, null);
+  // Boots that are not worn cancel nothing, and faster boots stay faster.
+  assert.equal(glance(item('armor3'), { boots: item('boots1') }).rows.length, 3);
+  assert.equal(glance(item('boots1'), equipped).rows[0][1], '15% faster');
 });

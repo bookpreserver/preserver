@@ -313,7 +313,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 
 ### While the game is closed
 - HP refills in about 10 minutes from empty (was 45). Bleeds stop on arrival; fractures and zeroed parts heal in about 7 minutes (was 30). The right item fixes either at once. (Changed on 2026-12-29 at the user's request.)
-- The runner uses fitting meds from storage by themselves whenever they are home and hurt, with run again on or off and in the order of section 7 (changed on 2026-12-29 at the user's request). They keep back the meds the saved loadout packs and spend no medkit on a scratch. Painkillers wait until just before setting out. The Runner tab says what was used.
+- The runner uses fitting meds from storage by themselves whenever they are home and hurt, with run again on or off and in the order of section 7 (changed on 2026-12-29 at the user's request). They keep back the meds the saved loadout packs and spend no medkit on a scratch. Painkillers wait until just before setting out, by hand or by run again. The Runner tab says what was used and how many, a note says it elsewhere, and the summary says what was used before the run.
 - **Heal all** treats everything at once with every med that helps, also small wounds and also with the loadout's meds. **Eat and drink** fills both meters without waste, the plainest first, and leaves what is on the keep list. (Added on 2026-12-29 at the user's request.)
 - Food and water don't drain, and slowly recover to 50. **(call)**
 - **Runs never progress.** Closing mid-run pauses it, and it resumes exactly where it was. A tab in the background still counts as open. **(call)**
@@ -321,6 +321,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 ### Run again
 While the game is open, the runner refills the loadout and goes again after each successful run.
 - They wait until overall health is at least 70%. **(call)**
+- When food or water is low they eat and drink from storage first, but not what is on the keep list or what the saved loadout packs. With nothing for it at home or in the pack, they rest until it is back at 40.
 - It switches off if the loadout can't be refilled, after a death, or after a run that opened nothing and beat nobody, such as when every open area is too dangerous. It never puts on replacement gear by itself.
 
 ## 11. How it's made
