@@ -104,7 +104,7 @@ function searchingAt(index, [atX, atY], { type = 'locker', what = ['oil', 'vinyl
       box.open = false;
       Object.assign(box, { x: left + w / 2, y: top + h / 2 });
       const group = run.groups.find(({ area }) => area === index);
-      Object.assign(group, { x, y, done: true });
+      Object.assign(group, { x, y, done: true, post: undefined });
       group.guards.forEach((guard) => { guard.hp = 0; });
       where = { from: null, group: group.id };
     }
@@ -143,7 +143,8 @@ const placesOf = (page) => page.evaluate(async () => {
   const at = ([px, py]) => [(px - x) * scale + (port[0] + port[2]) / 2 + left, (py - y) * scale + (port[1] + port[3]) / 2 + top];
   const from = run.search ? run.search.from : run.target;
   const spot = from === null ? run.groups.find(({ id }) => id === run.search.group) : run.containers.find(({ id }) => id === from);
-  return { window: box(document.querySelector('.box')), map: box(real), now: box(document.querySelector('.now-box')), runner: at(fx.runner), spot: at([spot.x, spot.y]), size: scale * fx.larger };
+  const others = run.containers.filter((each) => each !== spot && !each.open && each.area === spot.area).map((each) => at([each.x, each.y]));
+  return { others, window: box(document.querySelector('.box')), map: box(real), now: box(document.querySelector('.now-box')), runner: at(fx.runner), spot: at([spot.x, spot.y]), size: scale * fx.larger };
 });
 
 const CORNERS = [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]];
@@ -209,7 +210,7 @@ for (const [width, height] of [[375, 660], [844, 390], [1280, 800]]) {
 atBothSizes('the window closes at once when a fight breaks the search off', () => ({
   state: searchingAt(1, [0.5, 0.5], { change: ({ run }) => {
     const group = run.groups.find(({ area }) => area === 1);
-    Object.assign(group, { x: 111, y: 14, done: false });
+    Object.assign(group, { x: 111, y: 14, done: false, post: undefined });
     Object.assign(run, { phase: 'fight', fight: startFight(group), now: 'Fighting' });
   } }),
 }), async (page) => {
@@ -370,4 +371,142 @@ test('a container with nothing in it says so for a moment, and guards who drop n
       assert.deepEqual(texts.slice(1), [null, null]);
     });
   }
+});
+
+/** A run screen on the real page's state that can be stepped by hand, as `look` with `view`, `state` and helpers. */
+const ownScreen = (page, body) => page.evaluate(async (source) => {
+  const { runView } = await import('/src/ui/runView.js');
+  const { newSearch } = await import('/src/sim/search.js');
+  const state = JSON.parse(localStorage.getItem('preserver.v2'));
+  const view = runView({ state, time: () => state.at + 9999, speed: 1 });
+  document.querySelector('.run').replaceWith(view);
+  const box = view.querySelector('.box');
+  const frames = (n) => new Promise((resolve) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : resolve()); next(); });
+  const go = new Function('tools', `return (${source})(tools)`);
+  return go({ view, state, box, frames, newSearch });
+}, body.toString());
+
+atBothSizes('a window of the run before does not carry over to the next', () => ({ state: searchingAt(0, [0.2, 0.2]) }), async (page) => {
+  const { first, second } = await ownScreen(page, async ({ view, state, box, frames }) => {
+    view.update();
+    await frames(3);
+    const at = () => [box.offsetLeft, box.offsetTop];
+    const before = at();
+    // The next run searches a container with the same number, elsewhere. Nothing was drawn in between.
+    const next = structuredClone(state.run);
+    const other = next.containers.find(({ id }) => id === next.search.from);
+    const last = next.containers.findLast(({ area }) => area === 3);
+    Object.assign(other, { area: 3, x: last.x, y: last.y });
+    Object.assign(next, { area: 3, pos: [last.x, last.y] });
+    state.run = next;
+    state.at += 60000;
+    view.play([]);
+    view.update();
+    await frames(3);
+    const after = at();
+    return { first: before, second: after };
+  });
+  assert.notDeepEqual(first, second);
+});
+
+for (const [width, height] of [[375, 660], [390, 844], [844, 390], [1280, 800]]) {
+  test(`a window that lingers closes before the runner walks under it (${width}×${height})`, async () => {
+    // The runner's glow says where they are drawn.
+    const init = () => {
+      const { createRadialGradient } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.createRadialGradient = function glow(...at) {
+        const { a, d, e, f } = this.getTransform();
+        const ratio = this.canvas.ratio || 1;
+        window.runner = [(at[0] * a + e) / ratio, (at[1] * d + f) / ratio];
+        return createRadialGradient.apply(this, at);
+      };
+    };
+    await onPage({ width, height, init, state: searchingAt(0, [0.5, 0.5]) }, async (page) => {
+      const { under, closed, before } = await ownScreen(page, async ({ view, state, box, frames }) => {
+        const { run } = state;
+        view.update();
+        await frames(3);
+        const lay = [box.offsetLeft, box.offsetTop, box.offsetLeft + box.offsetWidth, box.offsetTop + box.offsetHeight];
+        run.search.stacks.forEach((stack) => { stack.known = true; });
+        run.search.next = null;
+        run.phase = 'walk';
+        view.play([{ type: 'identified', from: run.search.from, id: 'oil', n: 1, rarity: 1, kept: 0, left: 1, dropped: [] }]);
+        view.update();
+        await frames(1);
+        const isOpen = () => box.getClientRects().length > 0;
+        const result = { under: 0, closed: null, before: isOpen() };
+        const begun = performance.now();
+        for (let step = 0; step < 60 && performance.now() < begun + 900; step++) {
+          const way = [(lay[0] + lay[2]) / 2 - window.runner[0], (lay[1] + lay[3]) / 2 - window.runner[1]];
+          run.pos = run.pos.map((n, i) => n + (way[i] / Math.hypot(...way)) * 1.2);
+          state.at += 50;
+          view.play([]);
+          view.update();
+          await frames(1);
+          const [x, y] = window.runner;
+          if (isOpen() && x > lay[0] && x < lay[2] && y > lay[1] && y < lay[3]) result.under += 1;
+          if (!isOpen()) {
+            result.closed = performance.now() - begun;
+            break;
+          }
+        }
+        return result;
+      });
+      assert.ok(before, 'it lingers at first');
+      assert.equal(under, 0);
+      assert.ok(closed !== null && closed < 900, `closed after ${closed} ms`);
+    });
+  });
+}
+
+test('where the whole map shows, the window is near its container and its line crosses few others', async () => {
+  const cross = ([ax, ay], [bx, by], [l, t, r, b]) => Array.from({ length: 41 }, (_, i) => i / 40)
+    .some((share) => { const [x, y] = [ax + (bx - ax) * share, ay + (by - ay) * share]; return x > l && x < r && y > t && y < b; });
+  const far = [];
+  let crossings = 0;
+  for (let index = 0; index < 4; index++) {
+    for (const corner of CORNERS) {
+      await onPage({ width: 1280, height: 800, state: searchingAt(index, corner) }, async (page) => {
+        const { window: box, spot: from, size, others } = await placesOf(page);
+        const [x, y] = from;
+        const to = [Math.min(box[2], Math.max(box[0], x)), Math.min(box[3], Math.max(box[1], y))];
+        far.push(Math.hypot(to[0] - x, to[1] - y));
+        crossings += others.filter((other) => cross(from, to, spot(...other, size * 1.4))).length;
+      });
+    }
+  }
+  assert.ok(Math.max(...far) < 200, `${far.map(Math.round)} px away`);
+  assert.ok(far.reduce((a, b) => a + b, 0) / far.length < 65, `${far.map(Math.round)} px away`);
+  assert.ok(crossings <= 3, `${crossings} crossings`); // 9 when crossing one costs nothing
+});
+
+test('distance and what the line crosses count when asked for', () => {
+  const place = { canvas: [700, 600], size: [200, 160], keep: [spot(350, 300)], room: [220, 220, 480, 380] };
+  const near = ([left, top]) => Math.hypot(Math.max(left - 350, 0, 350 - left - 200), Math.max(top - 300, 0, 300 - top - 160));
+  assert.ok(near(placeWindow({ ...place, isNear: true })) < near(placeWindow(place)));
+  const [left, top] = placeWindow({ ...place, isNear: true });
+  const middle = [left + 100, top + 80];
+  // Something between them makes another side better.
+  const between = spot((350 + Math.min(left + 200, Math.max(left, 350))) / 2, (300 + Math.min(top + 160, Math.max(top, 300))) / 2, 7);
+  const other = placeWindow({ ...place, isNear: true, others: [between] });
+  assert.notDeepEqual([other[0] + 100, other[1] + 80], middle);
+});
+
+test('nothing resizes or moves when the bars of a phone browser go and come back', async () => {
+  await onPage({ width: 390, height: 664, state: searchingAt(0, [0.2, 0.2]) }, async (page) => {
+    // Chromium without a window has no such bars, so the smallest height is held here as a phone would hold it.
+    await page.evaluate(() => document.querySelector('.run').style.setProperty('--tall', '664px'));
+    const lay = () => page.evaluate(async () => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      return ['.run-head', '.map-frame', '.map', '.box', '.now-box', '.pack', '.rig', '.worn', '.gun', '.vitals'].map((part) => {
+        const { left, top, width, height } = document.querySelector(part).getBoundingClientRect();
+        return [part, left, top, width, height].join(' ');
+      });
+    });
+    const before = await lay();
+    for (const height of [720, 764, 664]) {
+      await page.setViewportSize({ width: 390, height });
+      assert.deepEqual(await lay(), before, `${height} high`);
+    }
+  });
 });

@@ -5,6 +5,7 @@ import { GUNS } from '../data/guns.js';
 import { GUARDS } from '../data/guards.js';
 import { ITEMS } from '../data/items.js';
 import { label } from '../sim/equipment.js';
+import { patrolAt } from '../sim/patrol.js';
 import { attackKind, gunInHand } from '../sim/watch.js';
 import { pathLength, pathPoint } from '../sim/world.js';
 import { money } from './format.js';
@@ -29,7 +30,7 @@ export function createFx({ reduced, clock = () => Infinity }) {
     downs: {}, // when each guard went down, by `group:index`
     shake: 0, // strength from 0 to 1
     shakeAt: 0,
-    samples: [], // the latest places, as { at, pos, groups } with that of the runner and of each group by id
+    samples: [], // the latest places, as { at, pos, t } with the game time in ms, the runner's place and the run time in s
     places: {}, // where each group is drawn, by id
     guards: {}, // { spot, facing } of each guard as drawn, by `group:index`
     place: null, // on their path, before `offset`
@@ -46,19 +47,14 @@ export function createFx({ reduced, clock = () => Infinity }) {
   };
 }
 
-/** Where a guard stands: spread around their group's point. */
-export function guardSpot({ id, x, y, guards }, index) {
-  if (guards.length === 1) return [x, y];
-  const angle = id * 1.7 + (index / guards.length) * Math.PI * 2;
-  const radius = 1.5 + guards.length * 0.35;
-  return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+/** Where a guard is by the rules, at the latest state. */
+export function guardSpot(run, group, index) {
+  const { x, y } = patrolAt(run, group, run.t).guards[index];
+  return [x, y];
 }
 
 /** Where a guard is drawn, which is a little behind the state. */
-function spotOf(fx, group, index) {
-  const [x, y] = fx.places[group.id] ?? [group.x, group.y];
-  return guardSpot({ ...group, x, y }, index);
-}
+const spotOf = (fx, run, group, index) => fx.guards[`${group.id}:${index}`]?.spot ?? guardSpot(run, group, index);
 
 // --- Events into effects ---
 
@@ -93,7 +89,7 @@ const SHAPES = { shell: 'spread', cell: 'beam' };
 function playShot(fx, state, group, { from, to, hit, crit, dmg }, delay) {
   const byRunner = from === 'runner';
   const index = byRunner ? to : from;
-  const spot = spotOf(fx, group, index);
+  const spot = spotOf(fx, state.run, group, index);
   const { side } = GUARDS[group.guards[index].kind];
   const gun = gunInHand(state);
   const ammo = byRunner ? gun && GUNS[gun.id].ammo : attackKind(group.guards[index].kind);
@@ -137,7 +133,7 @@ function playEvent(fx, state, event, delay) {
   if (event.type === 'shot' && group) playShot(fx, state, group, event, delay);
   if (event.type === 'down' && group) {
     fx.downs[`${group.id}:${event.guard}`] = performance.now() + delay;
-    add(fx, 'down', { place: spotOf(fx, group, event.guard), colour: GUARDS[group.guards[event.guard].kind].side }, delay);
+    add(fx, 'down', { place: spotOf(fx, run, group, event.guard), colour: GUARDS[group.guards[event.guard].kind].side }, delay);
   }
   if (event.type === 'opened') {
     const { x, y } = run.containers.find(({ id }) => id === event.container);
@@ -180,10 +176,10 @@ export function shakeAt({ shake, shakeAt: at }, now) {
 
 // --- Where the runner and guards are drawn ---
 
-/** Notes where the runner and the groups are at a game time. */
-export function trackRunner(fx, at, pos, groups = []) {
+/** Notes where the runner is at a game time, and at which time `t` of the run, which guards move by. */
+export function trackRunner(fx, at, pos, t = null) {
   if (fx.samples.at(-1)?.at === at) return;
-  fx.samples.push({ at, pos: [...pos], groups: Object.fromEntries(groups.map(({ id, x, y }) => [id, [x, y]])) });
+  fx.samples.push({ at, pos: [...pos], t });
   if (fx.samples.length > SAMPLES) fx.samples.shift();
 }
 
@@ -233,32 +229,28 @@ export function moveRunner(fx, { run }, dt) {
   fx.runner = place.map((n, i) => n + fx.offset[i]);
 
   const group = run.fight && run.groups.find(({ id }) => id === run.fight.group);
-  const aim = group && spotOf(fx, group, run.fight.runner.target ?? 0);
+  const aim = group && spotOf(fx, run, group, run.fight.runner.target ?? 0);
   const look = aim ? [aim[0] - fx.runner[0], aim[1] - fx.runner[1]] : fx.heading;
   fx.facing = turnTo(fx.facing, Math.atan2(look[1], look[0]), 1 - Math.exp(-dt / 90));
 }
 
 /**
- * Moves the drawn guards on by `dt` ms, to where the state has their groups. They look where they go, at the
- * runner in a fight, and around where they stand.
+ * Moves the drawn guards on by `dt` ms, to where the rules have them at the moment that is drawn, which is
+ * mostly between two states. They look where they go, and at the runner in a fight.
  */
 export function moveGuards(fx, { run }, dt, now) {
   const [a, b, share] = around(fx);
+  const t = a.t === null || b.t === null ? run.t : a.t + (b.t - a.t) * share;
   for (const group of run.groups) {
-    const { id, x, y } = group;
-    const [from, to] = [a.groups[id] ?? [x, y], b.groups[id] ?? [x, y]];
-    const place = from.map((n, i) => n + (to[i] - n) * share);
-    const before = fx.places[id] ?? place;
-    const step = place.map((n, i) => n - before[i]);
-    const isMoving = Math.hypot(...step) > 0.001;
-    fx.places[id] = place;
-    group.guards.forEach((_, i) => {
-      const spot = spotOf(fx, group, i);
+    const { id } = group;
+    const { x, y, guards } = patrolAt(run, group, t);
+    fx.places[id] = [x, y];
+    guards.forEach((guard, i) => {
       const last = fx.guards[`${id}:${i}`];
-      const ahead = isMoving ? Math.atan2(step[1], step[0]) : last?.ahead ?? id * 2.4 + i;
-      const idle = fx.reduced || isMoving ? 0 : Math.sin(now / 1900 + id + i) * 0.7;
-      const wanted = run.fight?.group === id ? Math.atan2(fx.runner[1] - spot[1], fx.runner[0] - spot[0]) : ahead + idle;
-      fx.guards[`${id}:${i}`] = { spot, ahead, facing: last ? turnTo(last.facing, wanted, 1 - Math.exp(-dt / 130)) : wanted };
+      const idle = fx.reduced || guard.walks ? 0 : Math.sin(now / 1900 + id + i) * 0.5;
+      const isFighting = run.fight?.group === id;
+      const wanted = isFighting ? Math.atan2(fx.runner[1] - guard.y, fx.runner[0] - guard.x) : guard.angle + idle;
+      fx.guards[`${id}:${i}`] = { spot: [guard.x, guard.y], facing: last ? turnTo(last.facing, wanted, 1 - Math.exp(-dt / 130)) : wanted };
     });
   }
 }

@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { startFight } from '../../src/sim/fight.js';
 import { makeGear } from '../../src/sim/equipment.js';
 import { anyRunning, equipped } from './games.js';
 import { atBothSizes, open, runScreen, seen } from './helpers.js';
@@ -122,65 +123,83 @@ test('the longest words about any piece fit their line, and the worn gear is bes
   }
 });
 
-atBothSizes('guards who move glide, face where they go, take their circle along, and do not jump for a fight', () => ({ state: wearing() }), async (page) => {
-  const frames = await page.evaluate(async () => {
-    const { drawMap } = await import('/src/ui/mapCanvas.js');
-    const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
-    const { startFight } = await import('/src/sim/fight.js');
-    const { default: B } = await import('/src/data/balance.js');
-    const state = JSON.parse(localStorage.getItem('preserver.v2'));
-    const { run } = state;
-    const [group] = run.groups;
-    Object.assign(group, { done: false, guards: [group.guards[0]] });
-    run.groups = [group];
-    run.skipped = {};
-    run.containers = [];
-    const [sx, sy] = [30, 30];
-    Object.assign(group, { x: sx, y: sy, area: 0 });
-    Object.assign(run, { pos: [60, 44], area: 0, target: null });
-    const canvas = Object.assign(document.createElement('canvas'), { width: 700, height: 600, ratio: 1 });
-    const x = canvas.getContext('2d');
-    const real = performance.now;
-    let time = 5000;
-    performance.now = () => time;
-    const fx = createFx({ reduced: false, clock: () => time - 220 });
-    let circle;
-    const { arc } = x;
-    x.arc = (...args) => { if (args[2] === B.run.notice) circle = args.slice(0, 2); arc.apply(x, args); };
-    const out = [];
-    for (let step = 0; step < 24; step++) {
-      if (step < 12) group.x += 0.6;
-      if (step === 14) Object.assign(run, { phase: 'fight', fight: startFight(group) });
-      if (step === 19) Object.assign(run, { phase: 'walk', fight: null });
-      trackRunner(fx, time, run.pos, run.groups);
-      for (let n = 0; n < 6; n++) {
-        time += 100 / 6;
-        circle = null;
-        drawMap(canvas, state, fx);
-        const { spot, facing } = fx.guards[`${group.id}:0`];
-        out.push({ step, spot: [...spot], facing, circle });
+atBothSizes('guards who move about glide at every speed, face where they go, and do not jump for a fight', () => ({ state: wearing() }), async (page) => {
+  for (const speed of [1, 8]) {
+    const frames = await page.evaluate(async (fast) => {
+      const { drawMap } = await import('/src/ui/mapCanvas.js');
+      const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
+      const { startFight } = await import('/src/sim/fight.js');
+      const { movePatrols, patrolAt, stopPatrol } = await import('/src/sim/patrol.js');
+      const { default: B } = await import('/src/data/balance.js');
+      const state = JSON.parse(localStorage.getItem('preserver.v2'));
+      const { run } = state;
+      const [group] = run.groups;
+      run.groups = [group];
+      Object.assign(group, { done: false, area: 0, x: 30, y: 30, guards: [group.guards[0], { ...group.guards[0] }] });
+      delete group.post; // as in a save from before they moved
+      Object.assign(run, { pos: [60, 44], area: 0, target: null, skipped: {}, containers: [], fight: null, phase: 'walk' });
+      const canvas = Object.assign(document.createElement('canvas'), { width: 700, height: 600, ratio: 1 });
+      const x = canvas.getContext('2d');
+      const real = performance.now;
+      let time = 5000;
+      performance.now = () => time;
+      const { at: begin } = state;
+      const start = 5000;
+      const fx = createFx({ reduced: false, clock: () => begin + (time - start) * fast - 220 * fast });
+      let circle;
+      const { arc } = x;
+      x.arc = (...args) => { if (args[2] === B.run.notice) circle = args.slice(0, 2); arc.apply(x, args); };
+      const out = [];
+      const steps = Math.round(42 / (B.tick * fast)); // 42 seconds of the run
+      const fightAt = Math.round(steps * 0.7);
+      for (let step = 0; step < steps; step++) {
+        for (let n = 0; n < fast; n++) {
+          run.t += B.tick;
+          state.at += B.tick * 1000;
+          movePatrols(run);
+        }
+        if (step === fightAt) {
+          stopPatrol(run, group);
+          Object.assign(run, { phase: 'fight', fight: startFight(group) });
+        }
+        if (step === fightAt + 12) Object.assign(run, { phase: 'walk', fight: null });
+        trackRunner(fx, state.at, run.pos, run.t);
+        for (let n = 0; n < 6; n++) {
+          time += (B.tick * 1000) / 6;
+          circle = null;
+          drawMap(canvas, state, fx);
+          const [first, second] = [0, 1].map((i) => fx.guards[`${group.id}:${i}`]);
+          const late = patrolAt(run, group, run.t);
+          out.push({ step, spots: [[...first.spot], [...second.spot]], facing: first.facing, circle, isFight: Boolean(run.fight), now: late.guards[0], middle: fx.places[group.id] });
+        }
       }
-    }
-    performance.now = real;
-    return out;
-  });
-  const [first, last] = [frames[0], frames.at(-1)];
-  assert.ok(last.spot[0] - first.spot[0] > 6.5, 'they get there');
-  let turned = 0;
-  frames.slice(1).forEach(({ spot, facing, circle, step }, i) => {
-    const before = frames[i];
-    assert.ok(Math.hypot(spot[0] - before.spot[0], spot[1] - before.spot[1]) < 0.2, `a jump in step ${step}`);
-    const turn = Math.abs(Math.atan2(Math.sin(facing - before.facing), Math.cos(facing - before.facing)));
-    turned = Math.max(turned, turn);
-    if (circle) assert.ok(Math.hypot(circle[0] - spot[0], circle[1] - spot[1]) < 0.01, 'the circle is around them');
-  });
-  assert.ok(turned < 0.9, `they turn ${turned} at once`);
-  assert.ok(frames.some(({ circle }) => circle));
-  const walking = frames.filter(({ step }) => step === 11);
-  assert.ok(walking.every(({ facing }) => Math.abs(Math.sin(facing)) < 0.3 && Math.cos(facing) > 0.9), 'they look ahead');
-  const fighting = frames.filter(({ step }) => step === 18).at(-1);
-  const wanted = Math.atan2(44 - fighting.spot[1], 60 - fighting.spot[0]);
-  assert.ok(Math.cos(fighting.facing - wanted) > 0.94, `and at the runner in a fight: ${fighting.facing}, not ${wanted}, from ${fighting.spot}`);
+      performance.now = real;
+      return { out, pace: B.patrol.speed, tick: B.tick };
+    }, speed);
+    const { out, pace, tick } = frames;
+    const most = (pace * tick * speed) / 6;
+    let [gone, wrong, turned] = [0, 0, 0];
+    out.slice(1).forEach(({ spots, facing, circle, middle }, i) => {
+      const before = out[i];
+      spots.forEach(([x, y], n) => {
+        const step = [x - before.spots[n][0], y - before.spots[n][1]];
+        const length = Math.hypot(...step);
+        assert.ok(length < most * 1.6 + 0.001, `a jump of ${length} in step ${before.step}, at ${speed}×`);
+        if (n) return;
+        gone += length;
+        if (length > most * 0.5 && !before.isFight) wrong += Math.cos(facing - Math.atan2(step[1], step[0])) < 0.7 ? 1 : 0;
+      });
+      turned = Math.max(turned, Math.abs(Math.atan2(Math.sin(facing - before.facing), Math.cos(facing - before.facing))));
+      if (circle) assert.ok(Math.hypot(circle[0] - middle[0], circle[1] - middle[1]) < 0.01, 'the circle is around them');
+    });
+    assert.ok(gone > 2, `they walk ${gone}`);
+    assert.ok(turned < 0.9, `they turn ${turned} at once`);
+    if (speed === 1) assert.ok(wrong < out.length * 0.05, `${wrong} of ${out.length} frames look elsewhere`);
+    assert.ok(out.some(({ circle }) => circle));
+    const fighting = out.filter(({ isFight }) => isFight).at(-1);
+    const wanted = Math.atan2(44 - fighting.spots[0][1], 60 - fighting.spots[0][0]);
+    assert.ok(Math.cos(fighting.facing - wanted) > 0.94, 'and at the runner in a fight');
+  }
 });
 
 test('names of areas stay where they are while guards and runner move', async () => {
@@ -189,6 +208,7 @@ test('names of areas stay where they are while guards and runner move', async ()
     const places = await page.evaluate(async () => {
       const { drawMap } = await import('/src/ui/mapCanvas.js');
       const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
+      const { movePatrols } = await import('/src/sim/patrol.js');
       const state = JSON.parse(localStorage.getItem('preserver.v2'));
       const { run } = state;
       run.target = null;
@@ -200,9 +220,10 @@ test('names of areas stay where they are while guards and runner move', async ()
       x.fillRect = (...box) => { if (x.fillStyle === 'rgba(7, 9, 10, 0.78)') now.push(box.map(Math.round).join()); fillRect.apply(x, box); };
       for (let step = 0; step < 60; step++) {
         const fx = createFx({ reduced: true, clock: () => state.at });
-        run.groups.forEach((group, i) => { group.x += Math.sin(step + i) * 2; group.y -= Math.cos(step + i) * 2; });
+        run.t += 3;
+        movePatrols(run);
         run.pos = [10 + step * 2, 47];
-        trackRunner(fx, state.at, run.pos, run.groups);
+        trackRunner(fx, state.at, run.pos, run.t);
         now = [];
         drawMap(canvas, state, fx);
         list.add(now.join(' '));
@@ -244,6 +265,58 @@ for (const [width, height] of [[568, 320], [667, 375], [812, 375], [844, 390]]) 
       assert.deepEqual(problems, []);
     } finally {
       await close();
+    }
+  });
+}
+
+for (const [width, height] of [[320, 640], [360, 640], [375, 660], [390, 844], [568, 320], [667, 375], [844, 390]]) {
+  test(`rounds and overall health are in the head line, also in a fight and at the end of the page (${width}×${height})`, async () => {
+    for (const isBad of [false, true]) {
+      const state = wearing((each, slots) => {
+        each.run.t = 3599;
+        Object.assign(each.run.found, { cash: 999999, coins: 128 });
+        slots.primary.loaded = { ...slots.primary.loaded, size: 100, rounds: isBad ? 0 : 100 };
+        if (isBad) for (const part of Object.values(each.body.parts)) part.hp = Math.min(part.hp, 9);
+        const group = each.run.groups.find(({ area }) => area === each.run.area) ?? each.run.groups[0];
+        Object.assign(group, { done: false });
+        group.guards.forEach((guard) => { guard.hp ||= 50; });
+        Object.assign(each.run, { phase: 'fight', fight: startFight(group) });
+      });
+      const { page, close, problems } = await open({ width, height, state, query: '?speed=0.001' });
+      try {
+        await seen(runScreen(page));
+        const head = await page.evaluate(() => {
+          const line = document.querySelector('.run-head');
+          const { right } = line.getBoundingClientRect();
+          const parts = [...line.children].filter((node) => getComputedStyle(node).position !== 'absolute' && node.getClientRects().length);
+          const boxes = parts.map((node) => node.getBoundingClientRect());
+          const look = (part) => { const node = line.querySelector(part); const { backgroundColor } = getComputedStyle(node); return { text: node.innerText.replace(/\s+/g, ' ').trim(), backgroundColor }; };
+          return {
+            tall: Math.max(...boxes.map((box) => box.height)), fits: boxes.every((box, i) => box.right <= right + 0.5 && (!i || box.left >= boxes[i - 1].right)) && parts.every((node) => node.scrollWidth <= node.clientWidth + 1),
+            hp: look('.hp'), rounds: look('.rounds'), top: line.getBoundingClientRect().top, focus: line.querySelector('h2').tabIndex,
+          };
+        });
+        assert.ok(head.fits, `everything fits, ${isBad}: ${JSON.stringify(head)}`);
+        assert.ok(head.tall < 30, 'on one line');
+        assert.equal(head.focus, -1, 'the heading can still get the focus');
+        if (isBad) {
+          assert.match(head.hp.text, /^! ?HP 63\/440/);
+          assert.match(head.rounds.text, /^! ?0\/100/);
+        } else {
+          assert.match(head.hp.text, /^HP \d+\/440/);
+          assert.match(head.rounds.text, /^100\/100/);
+        }
+        for (const { backgroundColor } of [head.hp, head.rounds]) assert.equal(backgroundColor !== 'rgba(0, 0, 0, 0)', isBad);
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        const isInView = await page.evaluate(() => {
+          const { left, top, width: w, height: h } = document.querySelector('.hp').getBoundingClientRect();
+          return Boolean(document.elementFromPoint(left + w / 2, top + h / 2)?.closest('.hp'));
+        });
+        assert.ok(isInView, 'always in view');
+        assert.deepEqual(problems, []);
+      } finally {
+        await close();
+      }
     }
   });
 }

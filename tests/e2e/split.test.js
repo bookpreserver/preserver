@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { MAPS } from '../../src/data/maps.js';
 import { startFight } from '../../src/sim/fight.js';
 import { bagWith } from '../../src/sim/grid.js';
@@ -41,7 +42,7 @@ function inArea(area, phase = 'walk', packGrid = [5, 5]) {
   }
   if (phase === 'fight') {
     const group = run.groups.find((each) => each.area === area);
-    Object.assign(group, { x: box.x + (box.x < 72 ? 5 : -5), y: box.y, done: false });
+    Object.assign(group, { x: box.x + (box.x < 72 ? 5 : -5), y: box.y, done: false, post: undefined }); // their post would have them elsewhere
     Object.assign(run, { fight: startFight(group), now: fightingText(group) });
   }
   return state;
@@ -209,6 +210,43 @@ for (const [width, height] of [...UPRIGHT, ...SIDEWAYS, ...WIDE]) {
   });
 }
 
+test('nothing depends on the height that changes with the bars of a phone browser, and no width is left out', async () => {
+  for (const file of ['app', 'run', 'runner', 'grid']) {
+    const css = (await readFile(new URL(`../../css/${file}.css`, import.meta.url), 'utf8')).replace(/\/\*[^]*?\*\//g, '');
+    assert.doesNotMatch(css, /\d(dvh|dvb|lvh)\b/, `${file}.css`);
+    // `vh` only as what older browsers fall back on.
+    for (const [line] of css.matchAll(/^.*\d(?<!s)vh\b.*$/gm)) assert.match(line, /--tall: 100vh;/, line);
+  }
+  const css = await readFile(new URL('../../css/run.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\((max-width|min-height): /, 'a width between two whole numbers would match neither side');
+});
+
+test('at a fraction of a pixel under the split everything is stacked', async () => {
+  await onPage({ width: 1280, height: 900, state: inArea(0) }, async (page) => {
+    const results = await page.evaluate(async () => {
+      const list = [];
+      for (const width of [699, 699.4, 699.6, 700]) {
+        const frame = document.createElement('iframe');
+        frame.style.cssText = `position:fixed;inset:0 auto auto 0;width:${width}px;height:800px;border:0;z-index:99`;
+        const loaded = new Promise((resolve) => { frame.onload = resolve; });
+        frame.src = location.href;
+        document.body.append(frame);
+        await loaded;
+        while (!frame.contentDocument.querySelector('.pack li')) await new Promise(requestAnimationFrame);
+        const at = (part) => frame.contentDocument.querySelector(part).getBoundingClientRect();
+        const run = frame.contentWindow.getComputedStyle(frame.contentDocument.querySelector('.run')).display;
+        const isBeside = at('.pack').left >= at('.map-frame').right;
+        const isUnder = at('.pack').top >= at('.now-box').bottom - 1;
+        const rows = frame.contentWindow.getComputedStyle(frame.contentDocument.querySelector('.worn')).gridRowStart;
+        list.push({ width, isWhole: (run === 'grid' && isBeside) || (run === 'flex' && isUnder && rows === '3') });
+        frame.remove();
+      }
+      return list;
+    });
+    assert.deepEqual(results.filter(({ isWhole }) => !isWhole), []);
+  });
+});
+
 test('a wide screen shows the whole map, with a margin', async () => {
   for (const [width, height] of [[1280, 800], [1366, 768], [1920, 1080]]) {
     await onPage({ width, height, state: inArea(3, 'fight') }, async (page) => {
@@ -317,7 +355,7 @@ for (const [width, height] of [[360, 640], [375, 812], [568, 320], [1280, 800]])
         const group = run.groups.find(({ id }) => id === run.fight.group);
         for (const pos of [[left + 1, top + 1], [left + w - 1, top + 1], [left + 1, top + h - 1], [left + w - 1, top + h - 1]]) {
           run.pos = pos;
-          Object.assign(group, { x: pos[0], y: pos[1] });
+          Object.assign(group, { x: pos[0], y: pos[1], post: undefined });
           const fx = createFx({ reduced: true, clock: () => state.at });
           trackRunner(fx, state.at, pos);
           port = [0, 0, 9999, 9999];
@@ -337,7 +375,7 @@ for (const [width, height] of [[360, 640], [375, 812], [568, 320], [1280, 800]])
           }
           performance.now = real;
         }
-        return { out, count, sizes, spots: guardSpot(group, 0) };
+        return { out, count, sizes, spots: guardSpot(run, group, 0) };
       });
       assert.ok(result.count > 8);
       assert.deepEqual(result.out, []);
@@ -361,7 +399,7 @@ atBothSizes('no name of an area covers a container, a guard or the exit', () => 
     let steps = [];
     x.fillRect = (...box) => { if (x.fillStyle === 'rgba(7, 9, 10, 0.78)') steps.push({ box }); fillRect.apply(x, box); };
     x.translate = (...at) => { steps.push({ at: at.join() }); translate.apply(x, at); };
-    const things = [[...exit], ...run.containers.map((box) => [box.x, box.y]), ...run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(group, i)))];
+    const things = [[...exit], ...run.containers.map((box) => [box.x, box.y]), ...run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(run, group, i)))];
     const report = { covered: [], names: 0 };
     for (let px = 2; px < w; px += 10) {
       for (let py = 2; py < h; py += 9) {

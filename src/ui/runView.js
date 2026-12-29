@@ -14,14 +14,15 @@ import { showLoot } from './lootbox.js';
 import { drawMap, fitCanvas } from './mapCanvas.js';
 import { largerAt, projection, settledOn } from './mapCamera.js';
 import { createFx, playEvents, standsAt, trackRunner } from './mapFx.js';
-import { placeWindow } from './mapWindow.js';
-import { boxWindow, gunPanel, LARGEST, packPanel, rigPanel, vitals, wornPanel } from './runPanels.js';
+import { nearest, placeWindow } from './mapWindow.js';
+import { boxWindow, conditionLine, gunPanel, LARGEST, packPanel, rigPanel, vitals, wornPanel } from './runPanels.js';
 import { summaryLine } from './summary.js';
 
 const BEHIND = 220; // ms the map is behind the game, so that there is always a next step to move to
 const MOST_FINDS = 3; // the latest of a batch that are seen moving
 const STAYS = 2000; // ms a good find stays named, whatever else is found
 const LINGER = 1000; // ms that a container stays open after the last item, for that to be seen going
+const CLEAR = 4; // map units, as large as figures are drawn, that a window that is done with keeps from the runner
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Where on the map something is searched: a container, or the place where guards were. */
@@ -39,7 +40,7 @@ function mapPanel(ctx, box) {
   let fx = createFx({ reduced: REDUCED.matches, clock });
   REDUCED.addEventListener('change', () => { fx = createFx({ reduced: REDUCED.matches, clock }); });
   const isWatched = () => Boolean(ctx.state.run) && !document.hidden && !canvas.closest('[hidden]');
-  let tied = null; // { key, spot } of what the window belongs to
+  let tied = null; // { key, run, spot, away } of what the window belongs to, with how far the runner was from it
   let isPlaced = false;
   fitCanvas(canvas, () => {
     isPlaced = false;
@@ -74,6 +75,7 @@ function mapPanel(ctx, box) {
         guards: run.groups.filter((group) => isHere(group) && !group.done).map(({ x, y }) => boxAt([x, y], 3)),
         others: [...run.containers.filter((container) => isHere(container) && !container.open).map(({ x, y }) => boxAt([x, y], 1.7)), boxAt(exit, 3)],
         rest: areas.filter((area) => area.rect !== rect).map((area) => boxOf(area.rect)),
+        isNear: frame.isWhole,
       });
       box.style.left = `${left}px`;
       box.style.top = `${top}px`;
@@ -86,13 +88,26 @@ function mapPanel(ctx, box) {
   /** Ties the window to what is searched, a `search` or the like, or to nothing if it is closed. */
   node.tie = (search) => {
     const key = search && `${search.from} ${search.group}`;
-    if (key !== (tied?.key ?? null)) {
-      tied = key && { key, spot: spotOf(ctx.state.run, search) };
+    const { run } = ctx.state;
+    // Two runs in a row can search something with the same number.
+    if (key !== (tied?.key ?? null) || (tied && tied.run !== run)) {
+      tied = key && { key, run, spot: spotOf(run, search), away: Infinity };
       isPlaced = false;
       fx.window = null;
     }
     settle();
     box.classList.toggle('unplaced', !isPlaced);
+  };
+
+  /** Whether the runner is on the way to the window, and nearly there. To be asked after every step. */
+  node.isMet = () => {
+    if (!fx.window || !fx.runner || !fx.camera) return false;
+    const [x, y] = projection(fx.camera, fx.frame)(fx.runner);
+    const [toX, toY] = nearest(fx.window.box, [x, y]);
+    const away = Math.hypot(toX - x, toY - y);
+    const isCloser = away < tied.away - 1;
+    tied.away = Math.min(tied.away, away);
+    return isCloser && away < CLEAR * fx.camera.scale * fx.larger + 8;
   };
 
   let isDrawing = false;
@@ -105,7 +120,7 @@ function mapPanel(ctx, box) {
 
   node.play = (events) => {
     playEvents(fx, ctx.state, events);
-    if (ctx.state.run) trackRunner(fx, ctx.state.at, ctx.state.run.pos, ctx.state.run.groups);
+    if (ctx.state.run) trackRunner(fx, ctx.state.at, ctx.state.run.pos, ctx.state.run.t);
   };
   node.update = () => {
     const { run } = ctx.state;
@@ -184,6 +199,7 @@ export function runView(ctx) {
   const time = el('span', { class: 'time' });
   const cash = el('b');
   const coins = el('b');
+  const condition = conditionLine();
   const box = boxWindow();
   const map = mapPanel(ctx, box);
   const now = el('p', { class: 'now', 'data-testid': 'now' });
@@ -206,7 +222,7 @@ export function runView(ctx) {
 
   const node = el('div', { class: 'run', role: 'group', 'aria-label': 'Run in progress' },
     el('div', { class: 'run-head' },
-      title, time,
+      title, time, condition,
       el('span', { class: 'found' }, el('span', { class: 'dim' }, 'Found '), cash, ' ',
         el('span', { class: 'coins' }, icon('ghost'), el('span', { class: 'hidden-text' }, 'Ghost coins '), coins))),
     map,
@@ -260,7 +276,8 @@ export function runView(ctx) {
     const { pack: { stacks }, rig: { stacks: rigged, held } } = state.run;
     const bags = [[pack.grid, stacks], [rig.grid, rigged], [rig.heldGrid, held]];
     const before = new Set(bags.flatMap(([grid, list]) => list.filter((stack) => grid.itemOf(stack))));
-    if (performance.now() >= lingering?.until) lingering = null;
+    const isMet = map.isMet();
+    if (performance.now() >= lingering?.until || isMet) lingering = null;
     const { phase, target } = state.run;
     const isSearching = phase === 'open' || phase === 'identify';
     // What lingers looks done with, whatever the runner does next.
@@ -299,6 +316,7 @@ export function runView(ctx) {
     if (show(why, reason && run.now !== reason)) setText(why, reason);
     body.update(state);
     gun.update(state);
+    condition.update(state);
     updateGrids(state);
     again.update();
   };

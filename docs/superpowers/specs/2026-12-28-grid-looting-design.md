@@ -116,6 +116,8 @@ On a phone held upright the map is on top and what the runner has is below it. T
 
 - From 700 px wide the map is on the left with the Now line under it, and everything else is on the right. A phone held sideways has this from 560 px.
 - Map, backpack, rig and find line are on screen together without scrolling on a phone held upright. Gear, gun and health can take scrolling. The map stays in view while the rest scrolls.
+- On phones the head line has the time, overall health, loaded rounds and the money, and stays in view. Badly hurt or empty has a mark and a filled box. The map's name is there for screen readers only, and shown on larger screens.
+- Sizes follow the smallest height a phone's browser leaves, so nothing moves when its bars go or come back.
 - Squares are at least 26 px and the same size in backpack and rig. In the window on the map they can be smaller than in the backpack, also at least 26 px, so that it covers less.
 - Nothing moves when a container opens, a find comes or a fight starts.
 
@@ -123,6 +125,7 @@ On a phone held upright the map is on top and what the runner has is below it. T
 
 - While the runner is in a room, all of that room is in view, also in a fight. There is no zooming in.
 - Where the whole map fits at a readable size, all of it is shown and the camera stands still.
+- Guards are drawn where the rules have them at that moment, also between two steps, so they glide at every speed.
 - Between rooms the camera shows where the runner left and the room they head for. It glides there once; with reduced motion it cuts.
 - The small map and the room's name have a strip of their own beside or below the map, so they cover nothing.
 - Figures, containers and effects have a smallest size on screen. Names of areas lie under them. Names of finds stay on the map.
@@ -131,6 +134,8 @@ On a phone held upright the map is on top and what the runner has is below it. T
 **The window of a container**
 
 - A container that is searched, or what guards dropped, opens in a window on the map with a line to it. It shows the name, the money, "Opening", and the items one by one.
+- Where the whole map shows, the window is close to its container before anything else, and its line crosses as few others as it can.
+- After the last item the window stays for a second, but closes at once when the runner comes near it.
 - It never covers the runner, the container or the Now line, and as little of the room as it can. It picks its place when it opens and stays there.
 - It closes about a second after the last item, and at once when a fight breaks the search off. Between searches the map is free.
 

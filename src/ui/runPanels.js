@@ -4,6 +4,7 @@ import B, { PARTS } from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { CONTAINERS, DROPS } from '../data/maps.js';
 import { shapeOf } from '../data/shapes.js';
+import { shouldLeave } from '../sim/body.js';
 import { statLines, traits } from '../sim/describe.js';
 import { label } from '../sim/equipment.js';
 import { isFull } from '../sim/grid.js';
@@ -83,6 +84,36 @@ export function gunPanel() {
       spare.dataset.text = parts.join();
       spare.replaceChildren(...parts.map((text) => el('span', {}, text)));
     }
+  };
+  return node;
+}
+
+/**
+ * Overall health and loaded rounds, for the head line of a phone, where the panels for them can be out of view.
+ * What is badly hurt or empty has a mark and stands out.
+ */
+export function conditionLine() {
+  const part = (name, before, after) => {
+    const [mark, value, words] = [el('span', { 'aria-hidden': 'true' }, '!'), el('b'), el('span', { class: 'hidden-text' })];
+    const node = el('span', { class: name }, mark, before, value, words);
+    node.update = (text, isBad, said) => {
+      setText(value, text);
+      show(mark, isBad);
+      node.classList.toggle('bad', isBad);
+      setText(words, isBad ? said : after);
+    };
+    return node;
+  };
+  const hp = part('hp', 'HP ', '');
+  const loaded = part('rounds', '', ' rounds loaded');
+  const node = el('div', { class: 'condition' }, hp, loaded);
+  node.update = (state) => {
+    const parts = Object.values(state.body.parts);
+    const sum = (key) => Math.ceil(parts.reduce((all, each) => all + each[key], 0));
+    hp.update(`${sum('hp')}/${sum('max')}`, shouldLeave(state.body, state.orders.leaveAt), ', badly hurt');
+    const gun = gunInHand(state);
+    const { size = 0, rounds = 0 } = gun?.loaded ?? {};
+    loaded.update(gun ? `${rounds}/${size}` : 'No gun', !rounds, gun ? ' rounds loaded, empty' : '');
   };
   return node;
 }

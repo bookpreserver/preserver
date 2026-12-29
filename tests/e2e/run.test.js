@@ -237,22 +237,25 @@ atBothSizes('an area whose level was reached during the run says so', () => ({
 
 atBothSizes('the Now line changes and always says why the runner is leaving', () => ({
   state: running(({ run }) => run.phase === 'open', (state) => { state.again = false; }, GOOD_SEED), query: '?speed=20',
+  // Collected from before the game starts, since at this speed a line is gone in a moment.
+  init: () => {
+    window.said = [];
+    new MutationObserver(() => {
+      const now = document.querySelector('[data-testid=now]');
+      const why = document.querySelector('[data-testid=why]');
+      if (!now?.textContent) return;
+      const [text, reason] = [now.textContent, why.hidden ? '' : why.textContent];
+      const last = window.said.at(-1);
+      if (last?.[0] !== text || last[1] !== reason) window.said.push([text, reason]);
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  },
 }), async (page) => {
-  assert.match(await nowLine(page), /^Searching /);
-  const lines = new Set();
-  const unexplained = [];
-  await page.exposeFunction('sawLine', (now, why) => {
-    lines.add(now);
-    if (lines.has('left') && !`${now} ${why}`.includes('Heading out: low on ammo')) unexplained.push(now);
-    if (now.startsWith('Heading out')) lines.add('left');
-  });
-  await page.evaluate(() => {
-    const now = document.querySelector('[data-testid=now]');
-    const why = document.querySelector('[data-testid=why]');
-    new MutationObserver(() => window.sawLine(now.textContent, why.hidden ? '' : why.textContent))
-      .observe(now.parentNode, { subtree: true, childList: true, characterData: true, attributes: true });
-  });
   await seen(summary(page), LONG);
+  const said = await page.evaluate(() => window.said);
+  assert.match(said[0][0], /^Searching /);
+  const lines = new Set(said.map(([now]) => now));
+  const left = said.findIndex(([now]) => now.startsWith('Heading out'));
+  const unexplained = said.slice(left).filter((line) => !line.join(' ').includes('Heading out: low on ammo'));
   assert.ok(lines.size > 5, `only ${[...lines]}`);
   assert.ok([...lines].some((line) => line.startsWith('Walking to')));
   assert.ok(lines.has('Heading out: low on ammo'));
@@ -472,7 +475,7 @@ atBothSizes('names of areas are drawn under guards, containers and the runner, s
     const names = steps.flatMap((step, i) => (step === 'name' ? [i] : []));
     return {
       containers: places(run.containers.map(({ x: left, y }) => [left, y])),
-      guards: places(run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(group, i)))),
+      guards: places(run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(run, group, i)))),
       names,
       runner: steps.lastIndexOf(run.pos.join()),
     };
@@ -852,11 +855,14 @@ for (const [width, height] of [[320, 640], [360, 640], [375, 812], [1280, 800]])
     const { page, close, problems } = await open({ width, height, state });
     try {
       await seen(runScreen(page));
-      const { needs, has, found } = await page.evaluate(() => {
+      const { needs, has, isShown, text, found } = await page.evaluate(() => {
         const name = document.querySelector('.run-head h2');
-        return { needs: name.scrollWidth, has: name.clientWidth, found: document.querySelector('.found').textContent };
+        const isShown = name.getClientRects().length > 0 && getComputedStyle(name).position !== 'absolute';
+        return { needs: isShown ? name.scrollWidth : 0, has: name.clientWidth, isShown, text: name.textContent, found: document.querySelector('.found').textContent };
       });
       assert.ok(needs <= has, `the name needs ${needs} px and has ${has}`);
+      assert.equal(isShown, width >= 700, 'on a phone health and rounds are in its place');
+      assert.ok(text.length > 3, 'it is still the heading');
       assert.match(found, /\$999k/);
       assert.deepEqual(problems, []);
     } finally {

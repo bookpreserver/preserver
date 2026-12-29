@@ -5,7 +5,7 @@
 import { MAPS } from '../data/maps.js';
 import { pathLength, pathPoint } from '../sim/world.js';
 
-const LEAST_WHOLE = 3.9; // pixels per map unit under which the whole map is too small to read
+const LEAST_WHOLE = 4.5; // pixels per map unit under which the whole map is too small to read
 const LEAST_GLANCE = 2.2; // the same for the first look at it, from the exit
 const EDGE = 4; // map units around the whole map
 const PAD = 10; // pixels around a room, more than the picture shakes
