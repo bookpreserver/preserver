@@ -6,7 +6,7 @@ Status: skills and locks approved on 2026-12-29. The user then asked for weapon 
 
 Using something makes you a little better at it, as in Tarkov. Boosts are small: gear and choices still matter most. Tools become a choice of which locks to go after, not a speed boost.
 
-**It fails if** a new player feels weak without skills, one gun is used forever only for its level, or loading magazines becomes a wait that nobody watches.
+**It fails if** a new player feels weak without skills, one gun is used forever only for its level, or loading magazines becomes a long wait: a normal loadout should be loaded well before the runner has healed.
 
 ## 2. Approaches
 
@@ -18,8 +18,8 @@ Using something makes you a little better at it, as in Tarkov. Boosts are small:
 
 | Loading magazines at home | Trade-off |
 |---|---|
-| Takes time | More real, but another wait before Go |
-| **Done when you head out (chosen, call)** | The mechanic shows on runs, where it matters |
+| **Takes time (chosen by the user on 2026-12-29)** | Real, and the Mag loading skill counts at home too |
+| Done when you head out | No wait, but the mechanic would only show on runs |
 
 ## 3. Skills
 
@@ -28,7 +28,7 @@ Using something makes you a little better at it, as in Tarkov. Boosts are small:
 | Skill | Trained by | At level 20 |
 |---|---|---|
 | Loot speed | Identifying items | 25% faster opening and identifying |
-| Mag loading | Rounds loaded into magazines on runs | 40% faster per round **(call)** |
+| Mag loading | Rounds loaded into magazines, on runs and at home | 40% faster per round **(call)** |
 | Strength | Walking slowed by gear, or with a backpack at least three quarters full | 30% less slowdown from gear |
 | Endurance | Walking | 10% faster walking, food and water drain 15% slower |
 
@@ -53,6 +53,11 @@ Using something makes you a little better at it, as in Tarkov. Boosts are small:
 ## 5. Gun handling
 
 - **Hand-loaded magazines.** Loose rounds go into magazines one at a time, between fights, with the count climbing on screen. Bigger rounds take longer. Being attacked stops it, and what is loaded stays loaded. **(call)** This replaces the flat 2 seconds per magazine.
+- **Loading at home.** Buying or finding rounds gives loose rounds; they have to go into magazines at home too, one at a time, at the same speed as on a run.
+  - The runner does it by themselves while at home, starting with what the loadout needs. It runs alongside healing, also while the game is closed. **(call)**
+  - The loadout shows the magazines filling, with the time left. **(call)**
+  - Go works before it is done: magazines go along as full as they are and the rest of the rounds loose. A line beside Go says so. Run again waits until the loadout's magazines are full. **(call)**
+  - Magazines keep their rounds in storage. Taking rounds out again is not needed. **(call)**
 - **Empty reloads are slower.** Running a gun dry takes about 25% longer to reload than swapping with a round still in the chamber. **(call)** So the runner swaps in a fuller magazine between fights.
 - **Drawing the sidearm.** If the gun runs dry mid-fight and a loaded sidearm is quicker than the reload, the runner draws it. **(call)**
 - **Recoil.** Fast-firing guns lose some aim over a long burst and get it back in a pause. The runner fires in shorter bursts at far or well-armored guards only if that proves better in testing. **(call)**
@@ -81,7 +86,7 @@ A fourth tab: Runner, Storage, Skills, Shop. The skills first, then the masterie
 
 ## 8. Saves
 
-Save version 3. Versions 1 and 2 load: skills start at 0; containers of a run in progress are unlocked, and tools keep working for that run's containers as unlocked ones.
+Save version 3. Versions 1 and 2 load: skills start at 0; magazines in storage count as full, as they do today; containers of a run in progress are unlocked, and tools keep working for that run's containers as unlocked ones.
 
 ## 9. Balance
 
