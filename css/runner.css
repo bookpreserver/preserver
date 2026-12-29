@@ -701,17 +701,6 @@ input[type='range']:disabled {
   font-size: 18px;
 }
 
-.skills {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 2px 14px;
-  color: var(--dim);
-}
-
-.skills b {
-  color: var(--text);
-}
-
 /* --- Wider screens --- */
 
 @media (min-width: 720px) {

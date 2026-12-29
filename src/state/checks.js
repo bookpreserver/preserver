@@ -5,6 +5,7 @@ import { GEAR } from '../data/gear.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
+import { MASTERIES, SKILLS } from '../data/skills.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
 import { gunToRefill, PHASES } from '../sim/run.js';
@@ -76,6 +77,10 @@ function isRun(run) {
 const isPart = (part) => isObject(part) && areNumbers(part, ['hp', 'max', 'bleed'])
   && typeof part.broken === 'boolean' && typeof part.zero === 'boolean';
 
+/** Whether there are points for every skill and mastery. */
+const hasSkills = ({ skills, masteries }) => [[skills, SKILLS], [masteries, MASTERIES]]
+  .every(([points, table]) => isObject(points) && areNumbers(points, Object.keys(table)));
+
 /** Whether the fields the game cannot do without are there. Items inside them are not checked. */
 export function isState(state, isRunOk = isRun) {
   const { body, orders } = state;
@@ -84,6 +89,7 @@ export function isState(state, isRunOk = isRun) {
     && ['equipment', 'cells'].every((key) => Array.isArray(state[key]))
     && ['loadout', 'run', 'last'].every((key) => isObjectOrNull(state[key]))
     && (state.run === null || isRunOk(state.run))
+    && (state.version < 3 || hasSkills(state))
     && typeof state.again === 'boolean'
     && (state.againOff === null || typeof state.againOff === 'string')
     && isObject(body) && areNumbers(body, ['food', 'water', 'painkiller', 'mend'])
@@ -117,11 +123,13 @@ function firstUnknown({ stacks }) {
   return index === -1 ? null : index;
 }
 
-/** Takes out every item, gun and piece of gear with an unknown id, which the screens cannot show. */
-export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run }) {
+/** Takes out every item, gun, piece of gear and skill with an unknown id, which the screens cannot show. */
+export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run, skills, masteries }) {
   const isInst = ({ id }) => isEquipment(id);
   const isStack = ({ id, inst }) => (inst ? inst.id === id && isInst(inst) : isItem(id));
   for (const counts of [items, seen, last?.items, run?.brought.kit]) dropKeys(counts, isItem);
+  dropKeys(skills, (id) => Object.hasOwn(SKILLS, id));
+  dropKeys(masteries, (id) => Object.hasOwn(MASTERIES, id));
   const stacks = [loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig];
   for (const list of stacks) dropFrom(list, isStack);
   for (const list of [equipment, last?.equipment, last?.lost]) dropFrom(list, isInst);

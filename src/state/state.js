@@ -4,6 +4,7 @@ import B from '../data/balance.js';
 import { newBody } from '../sim/body.js';
 import { makeGear, makeGun } from '../sim/equipment.js';
 import { bagWith } from '../sim/grid.js';
+import { newSkills } from '../sim/skills.js';
 
 const noEquipment = () => ({
   primary: null, sidearm: null, helmet: null, armor: null, rig: null, backpack: null, boots: null, tool: null,
@@ -30,7 +31,7 @@ export function kitSupplies() {
 
 export function newState(seed, now) {
   const state = {
-    version: 2,
+    version: 3,
     uid: 1,
     rng: seed >>> 0,
     at: now,
@@ -39,6 +40,7 @@ export function newState(seed, now) {
     xp: 0,
     streak: 0,
     seen: {}, // ids of items found at least once
+    ...newSkills(), // skills and masteries: the points in each
     body: newBody(),
     equipped: noEquipment(),
     items: {},

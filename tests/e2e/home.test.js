@@ -40,7 +40,6 @@ atBothSizes('new game shows Go, the runner and the free kit', () => ({}), async 
     await seen(page.getByText(text, { exact: true }).first());
   }
   await seen(page.getByText('Level 1', { exact: true }));
-  await seen(page.getByText('Skills coming later'));
   assert.equal(await cash(page), '$50');
   const pistol = button(page, /Sidearm.*Common Pistol/);
   assert.match(await pistol.textContent(), /Free kit/);
@@ -468,7 +467,7 @@ for (const wanted of ['walk, free kit', 'open, full pack']) {
     assert.equal(await page.getByText('The game was updated').filter({ visible: true }).count(), 1);
     assert.equal(await page.locator('.notice').getByText('Run again is off.').count(), old.again ? 1 : 0);
     const now = await snapshot(page);
-    assert.deepEqual([now.run, now.version, now.cash, now.items], [null, 2, old.cash + run.found.cash, home.items]);
+    assert.deepEqual([now.run, now.version, now.cash, now.items], [null, 3, old.cash + run.found.cash, home.items]);
     assert.deepEqual(now.equipment.map(({ uid }) => uid), home.equipment);
     await tab(page, 'Storage');
     for (const id of Object.keys(home.items).slice(0, 3)) await seen(page.locator('#storage').getByText(ITEMS[id].name, { exact: true }));

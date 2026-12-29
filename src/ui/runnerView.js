@@ -3,11 +3,10 @@
 
 import { MAPS } from '../data/maps.js';
 import { checkGo, go, healedText, kitOffered, refill, takeKit, usedBeforeText } from '../sim/home.js';
-import { skillPoints } from '../sim/xp.js';
 import { againButton, whyOff } from './againButton.js';
 import { announcer } from './announcer.js';
 import { bodyPanel, remedyList } from './bodyPanel.js';
-import { el, setAttr, setText, show } from './dom.js';
+import { el, setAttr, show } from './dom.js';
 import { gearPanel } from './gearPanel.js';
 import { loadoutPanel } from './loadoutPanel.js';
 import { ordersPanel } from './ordersPanel.js';
@@ -46,7 +45,6 @@ function dock(ctx) {
 function homeView(ctx) {
   const stage = bodyPanel(ctx);
   const cures = remedyList(ctx);
-  const skills = el('b');
   const gear = gearPanel(ctx);
   const loadout = loadoutPanel(ctx);
   const orders = ordersPanel(ctx);
@@ -55,7 +53,7 @@ function homeView(ctx) {
     stage,
     cures,
     gear,
-    el('div', { class: 'plans' }, loadout, orders, el('p', { class: 'skills' }, el('span', {}, 'Skills coming later'), skills)),
+    el('div', { class: 'plans' }, loadout, orders),
     controls);
 
   node.update = () => {
@@ -66,8 +64,6 @@ function homeView(ctx) {
     loadout.update(check);
     orders.update();
     controls.update(check);
-    const points = skillPoints(ctx.state.xp);
-    setText(skills, `${points} ${points === 1 ? 'point' : 'points'} banked`);
   };
   return node;
 }

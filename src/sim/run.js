@@ -6,17 +6,19 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
+import { HEAVY_PACK } from '../data/skills.js';
 import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody, total } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun } from './finish.js';
-import { areaOf, bagWith, isFull } from './grid.js';
+import { areaOf, bagWith, freeSquares, isFull } from './grid.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
 import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
+import { boost, train } from './skills.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { findWay, follow, isAtExit, isQuiet, lengthOf, metOn, nearOf, staysFree, watching } from './wayOut.js';
 import { gainXp, levelOf } from './xp.js';
@@ -93,7 +95,8 @@ function farAway(run, mapId) {
  * reload and eat as on any run. No layout is needed, since nothing can be reached that soon.
  */
 export function turnsBack(state, mapId, supplies) {
-  const trial = { ...state, run: null, body: structuredClone(state.body), equipped: structuredClone(state.equipped) };
+  const { body, equipped, skills, masteries } = state;
+  const trial = { ...state, run: null, ...structuredClone({ body, equipped, skills, masteries }) };
   setOut(trial, mapId, supplies, farAway);
   for (let left = RULES.straightBack / B.tick; left > 0 && trial.run && !trial.run.leaving;) {
     stepRun(trial);
@@ -118,7 +121,7 @@ export function stepRun(state) {
   if (!run) return [];
   const events = [];
   run.t = (Math.round(run.t / B.tick) + 1) * B.tick; // counted in ticks, so rounding never adds up
-  tickBody(body, B.tick, run.stats);
+  tickBody(body, B.tick, { ...run.stats, drain: run.stats.drain * (1 - boost(state, 'endurance', 'drain')) });
   movePatrols(run);
   if (run.leaving) run.leftAt ??= run.t; // not in saves from before runners avoided guards
   if (deathCause(body)) end(state, 'dead', events);
@@ -176,6 +179,7 @@ function walk(state, events) {
   if (!run.target || isLost || Math.round(run.t / B.tick) % LOOK_TICKS === 0) decide(state, events);
   if (run.phase !== 'walk') return;
 
+  const from = run.pos;
   const goal = goalOf(run);
   const step = speedOf(state) * B.tick;
   if (run.leaving) {
@@ -183,11 +187,27 @@ function walk(state, events) {
   } else {
     run.pos = pathLength(run.pos, goal) <= step ? [...goal] : pathPoint(run.pos, goal, step);
   }
+  if (pathLength(from, run.pos) > 0) trainWalking(state, events);
   if (run.target !== 'exit' && pathLength(run.pos, goal) === 0) startOpening(state);
 }
 
 const goalOf = (run) => (run.target === 'exit' ? MAPS[run.map].exit : spot(targetContainer(run)));
-const speedOf = ({ run, body }) => RULES.walk * run.stats.walk * penalties(body).walk; // units per second
+
+/** Units per second. Strength makes up for part of what gear slows the runner down. */
+function speedOf(state) {
+  const { stats } = state.run;
+  const slow = stats.slow ?? 1; // not in runs saved before skills
+  const lifted = (1 - (1 - slow) * (1 - boost(state, 'strength', 'slow'))) / slow;
+  return RULES.walk * stats.walk * (1 + boost(state, 'endurance', 'walk')) * lifted * penalties(state.body).walk;
+}
+
+/** Whether what is worn or in the backpack is heavy enough to make the runner stronger. */
+const isLoaded = ({ stats, pack }) => stats.slow < 1 || freeSquares(pack) <= pack.w * pack.h * (1 - HEAVY_PACK);
+
+function trainWalking(state, events) {
+  trainOn(state, 'endurance', B.tick, events);
+  if (isLoaded(state.run)) trainOn(state, 'strength', B.tick, events);
+}
 
 // --- Meeting guards ---
 
@@ -293,6 +313,8 @@ function identify(state, events) {
     // Large things can fail to fit a pack with plenty of room for others.
     if (isFull(run.pack) || (areaOf(id) <= 2 && (left || dropped.length))) leave(run, 'pack', events);
   }
+
+  trainOn(state, 'loot', B.search.identify[rarityOf(stack)], events); // the same however fast they are
 
   search.next = search.next + 1 < search.stacks.length ? search.next + 1 : null;
   if (search.next === null && search.interrupted) run.search = search.interrupted;
@@ -568,12 +590,17 @@ function nextContainer(state) {
   return nearest?.id ?? null;
 }
 
-// --- Finds and XP ---
+// --- Finds, XP and skills ---
 
 function award(state, n, events) {
   state.run.tally.xp += n;
   const level = gainXp(state, n);
   if (level) events.push({ type: 'level', level });
+}
+
+function trainOn(state, skill, points, events) {
+  const level = train(state, skill, points);
+  if (level) events.push({ type: 'skill', id: skill, level });
 }
 
 const isForRig = ({ id, inst }) => !inst && RIG_TYPES.includes(ITEMS[id].type);

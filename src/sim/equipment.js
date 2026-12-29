@@ -109,13 +109,16 @@ export function gridInside(inst) {
 /** Whether something worn cancels every slowdown from gear. */
 export const cancelsSlowdown = (equipped) => Object.values(equipped).some((inst) => inst && GEAR[inst.id]?.noSlow);
 
-/** What all worn gear adds up to, with the squares of the backpack and rig. Guns and empty slots are ignored. */
+/**
+ * What all worn gear adds up to, with the squares of the backpack and rig. `slow` is the part of `walk` that slows
+ * the runner down. Guns and empty slots are ignored.
+ */
 export function runnerStats(equipped) {
   const worn = Object.values(equipped).filter((inst) => inst && GEAR[inst.id]);
   const pieces = worn.map(gearStats);
   const noSlow = cancelsSlowdown(equipped);
   const total = {
-    walk: 1, search: { ...mapValues(CONTAINERS, () => 1), drops: 1 }, reload: 1, acc: 0, // drops: what guards leave
+    walk: 1, slow: 1, search: { ...mapValues(CONTAINERS, () => 1), drops: 1 }, reload: 1, acc: 0, // drops: what guards leave
     block: Object.fromEntries(PARTS.map((part) => [part, 0])),
     packGrid: B.grid.pack, rigGrid: B.grid.rig,
     fractureLeg: 1, bleed: 1, fracture: 1, treat: 1, drain: 1, luck: 0,
@@ -124,6 +127,7 @@ export function runnerStats(equipped) {
   for (const piece of pieces) {
     const walk = piece.walk ?? 1;
     total.walk *= noSlow ? Math.max(1, walk) : walk;
+    if (!noSlow) total.slow *= Math.min(1, walk);
     total.reload *= piece.reload ?? 1;
     total.acc += piece.acc ?? 0;
     total.packGrid = piece.packGrid ?? total.packGrid;

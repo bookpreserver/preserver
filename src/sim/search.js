@@ -6,6 +6,7 @@ import { CONTAINERS, DROPS } from '../data/maps.js';
 import { penalties } from './body.js';
 import { place } from './grid.js';
 import { rarityOf, valueOf } from './pack.js';
+import { boost } from './skills.js';
 
 const { search: SEARCH } = B;
 
@@ -42,8 +43,11 @@ const containerOf = ({ containers }, wanted) => containers.find(({ id }) => id =
 /** What is being searched, in a word or two. */
 export const titleOf = (run, { from }) => (from === null ? DROPS : CONTAINERS[containerOf(run, from).type]).name;
 
-/** How much longer searching this type takes with the runner's tool, gear and arms. */
-const slowdown = ({ run, body }, type) => run.stats.search[type] * penalties(body).search;
+/** How much longer searching this type takes with the runner's tool, gear, arms and skill. */
+function slowdown(state, type) {
+  const { run, body } = state;
+  return run.stats.search[type] * penalties(body).search * (1 - boost(state, 'loot', 'search'));
+}
 
 /** Seconds it takes to open the container the runner is at. */
 export function openingTime(state) {

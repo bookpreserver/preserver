@@ -5,12 +5,13 @@ import { canGoOn, dropUnknown, hasSoundStacks, isOnMap, isPacked, isState, mendU
 import { comeHome } from './comeHome.js';
 import { newState } from './state.js';
 import { fromVersion1 } from './version1.js';
+import { fromVersion2 } from './version2.js';
 
 export const KEY = 'preserver.v2';
 const BAD = `${KEY}.bad`;
 
 /** MIGRATIONS[i] takes a save, and the time, from version i + 1 to i + 2. It throws if it cannot read it. */
-export const MIGRATIONS = [fromVersion1];
+export const MIGRATIONS = [fromVersion1, fromVersion2];
 
 // States from a load that left something in the store which must not be overwritten.
 const unsaveable = new WeakSet();

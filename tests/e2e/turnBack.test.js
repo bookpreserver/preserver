@@ -64,7 +64,7 @@ for (const [name, [text, change]] of Object.entries(WARNINGS)) {
     assert.equal(await goButton.evaluate((node) => document.getElementById(node.getAttribute('aria-describedby'))?.textContent), text);
     // The bar hides nothing for good.
     await page.evaluate(() => scrollTo(0, 1e6));
-    const [last, dock] = await page.evaluate(() => ['.skills', '.dock'].map((selector) => {
+    const [last, dock] = await page.evaluate(() => ['.orders', '.dock'].map((selector) => {
       const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect();
       return { left, right, top, bottom };
     }));

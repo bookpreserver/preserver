@@ -5,6 +5,7 @@ import { checkGo, go, tryAgain } from '../../src/sim/home.js';
 import { finishRun, stepRun } from '../../src/sim/run.js';
 import { advance } from '../../src/state/clock.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
+import { newSkills } from '../../src/sim/skills.js';
 import { newState } from '../../src/state/state.js';
 import { playCareer } from '../../tools/careers.js';
 import { prepare, SCENARIOS } from '../../tools/simulate.js';
@@ -374,13 +375,15 @@ const LATER = NOW + 3600_000;
 const loadOld = (old, now = LATER) => load(memory({ [KEY]: JSON.stringify(old) }), now);
 /** The names of the two bonuses that changed. */
 const renamed = (old) => JSON.parse(JSON.stringify(old).replaceAll('"bonus":"rigSlots"', '"bonus":"rigGrid"').replaceAll('"bonus":"packSlots"', '"bonus":"packGrid"'));
+/** What a save at home becomes: nothing else changes. */
+const upgraded = (old) => ({ ...renamed(old), version: 3, ...newSkills() });
 
 test('version 1 saves: home progress is unchanged', () => {
   const homes = VERSION_1.filter(({ save: { run } }) => !run);
   for (const { name, save: old } of homes) {
     const { state, note } = loadOld(old);
     assert.equal(note, null, name);
-    assert.deepEqual(state, { ...renamed(old), version: 2 }, name);
+    assert.deepEqual(state, upgraded(old), name);
   }
   const all = homes.map(({ save: old }) => old);
   assert.ok(all.some(({ loadout }) => loadout) && all.some(({ cells }) => cells.length) && all.some(({ again }) => again));
@@ -394,8 +397,8 @@ test('version 1 saves in every run phase come home with everything found', () =>
   for (const { name, save: old, home } of runs) {
     const { state, note } = loadOld(old);
     assert.equal(note, old.again ? 'homeOff' : 'home', name);
-    const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, ...rest } = state;
-    assert.deepEqual([run, version, at], [null, 2, LATER], name);
+    const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, skills, masteries, ...rest } = state;
+    assert.deepEqual([run, version, at, { skills, masteries }], [null, 3, LATER, newSkills()], name);
     assert.deepEqual([items, cells], [home.items, home.cells], name);
     assert.deepEqual(equipment, [...renamed(old).equipment, ...renamed(old).run.found.equipment], name);
     assert.deepEqual(equipment.map(({ uid }) => uid), home.equipment, name);
@@ -409,7 +412,7 @@ test('version 1 saves in every run phase come home with everything found', () =>
     assert.ok(Object.values(body.parts).every(({ bleed }) => bleed === 0), name);
     // No XP, streak or summary, and nothing else is touched.
     for (const key of Object.keys(rest)) assert.deepEqual(rest[key], renamed(old)[key], `${name}: ${key}`);
-    assert.deepEqual(Object.keys(state).sort(), Object.keys(old).sort());
+    assert.deepEqual(Object.keys(state).sort(), [...Object.keys(old), 'masteries', 'skills'].sort());
     // It is a save like any other from now on.
     assert.deepEqual(reloaded(state), state);
   }
@@ -437,7 +440,7 @@ test('older version 1 saves load too', () => {
   for (const old of saves) {
     const back = reloaded(old);
     if (old.run) assert.deepEqual([back.run, back.xp, back.cash], [null, old.xp, old.cash + old.run.found.cash]);
-    else assert.deepEqual(back, { ...renamed(old), version: 2 });
+    else assert.deepEqual(back, upgraded(old));
   }
 });
 
@@ -476,6 +479,60 @@ test('unknown items and equipment in a version 1 run are left out of what comes 
     dirty.run.brought.kit = { ...dirty.run.brought.kit, [UNKNOWN]: 1 };
     const { state } = loadOld(dirty);
     assert.deepEqual([state.items, state.equipment.map(({ uid }) => uid)], [home.items, home.equipment], name);
+  }
+});
+
+// --- Version 2 ---
+
+// Saves written by the code of the commits in their names, all with version 2, as [{ name, save }].
+const VERSION_2 = JSON.parse(readFileSync(new URL('./fixtures/version2.json', import.meta.url), 'utf8'));
+const STILL_GUARDS = JSON.parse(readFileSync(new URL('./fixtures/savesStillGuards.json', import.meta.url), 'utf8'));
+
+test('version 2 saves load as they were, with every skill and mastery at 0', () => {
+  const all = [...VERSION_2.map(({ save: old }) => old), ...Object.values(STILL_GUARDS)];
+  for (const old of all) {
+    const { state, note } = loadOld(old);
+    assert.equal(note, null);
+    assert.deepEqual(state, upgraded(old));
+  }
+  assert.ok(all.some(({ run }) => !run) && all.every(({ version }) => version === 2));
+});
+
+/** Fails on any number in the state that JSON cannot hold. */
+function assertFinite(state, name) {
+  JSON.stringify(state, (key, value) => {
+    assert.ok(typeof value !== 'number' || Number.isFinite(value), `${name}: ${key} is ${value}`);
+    return value;
+  });
+}
+
+test('a version 2 run goes on to its end from every phase, and trains', () => {
+  const runs = VERSION_2.filter(({ save: { run } }) => run);
+  assert.deepEqual([...new Set(runs.map(({ save: { run } }) => run.phase))].sort(), ['eat', 'fight', 'identify', 'open', 'refill', 'treat', 'walk']);
+  assert.ok(runs.some(({ save: { equipped } }) => equipped.armor?.id === 'armor3'), 'one is slowed by gear');
+  for (const { name, save: old } of runs) {
+    const { state } = loadOld(old);
+    for (let n = 0; state.run; n++) {
+      assert.ok(n < 60 * 60 * 10, `${name}: the run never ended`);
+      stepRun(state);
+      assertFinite(state, name);
+    }
+    assert.ok(state.last && state.skills.endurance > 0, name);
+    assert.deepEqual(reloaded(state), JSON.parse(JSON.stringify(state)), name);
+  }
+});
+
+test('from version 3 on, a save without its skills is bad, and unknown ones are dropped', () => {
+  const state = newState(7, NOW);
+  Object.assign(state.skills, { loot: 12.5 });
+  assert.deepEqual(reloaded(state), state);
+  for (const key of ['skills', 'masteries']) {
+    const [id] = Object.keys(state[key]);
+    const { [id]: dropped, ...fewer } = state[key];
+    for (const value of [undefined, null, 3, [], {}, fewer, { ...state[key], [id]: '5' }, { ...state[key], [id]: null }]) {
+      assertBad(JSON.stringify({ ...state, [key]: value }));
+    }
+    assert.deepEqual(reloaded({ ...state, [key]: { ...state[key], [UNKNOWN]: 5, juggling: 3 } }), state);
   }
 });
 
