@@ -128,6 +128,9 @@ export default {
     eatBelow: 40, // food or water
     leaveBelow: 20, // food or water, with nothing left that refills it
     dangerLimit: 1, // areas above this are skipped
+    // Below this share of all health, with every medkit they packed used up, the runner takes on less danger:
+    // `limit` is used in place of `dangerLimit`, also for the area they are in.
+    worn: { health: 0.85, limit: 0.6 },
     // On the way out the runner goes round guards. Someone who is not out by then walks straight to the exit.
     wayOut: {
       margin: 2, // kept beyond `notice`

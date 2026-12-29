@@ -129,6 +129,7 @@ const achieved = ({ containers, groups }) => containers.some(({ open }) => open)
 
 const TURNED_BACK = {
   hurt: 'Your runner was too hurt to go on.',
+  worn: 'Your runner was hurt and out of medkits.',
   ammo: 'Your runner was low on ammo.',
   supplies: 'Your runner ran out of food or water.',
 };

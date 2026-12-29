@@ -63,6 +63,7 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 **Reasons to head out**
 - A find doesn't fit in the backpack.
 - Health falls below your "head out when hurt" setting (§7).
+- They are below 85% health, the medkits they packed are used up, and the guards left in the area are too much for someone in that state (added on 2026-12-29, see [grid looting](2026-12-28-grid-looting-design.md) §7).
 - Ammo runs low: less than one full reload left for every gun carried. **(call)**
 - No food or water left and either meter is below 20. **(call)**
 - Every reachable container is open. **(call)**

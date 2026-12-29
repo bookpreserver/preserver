@@ -21,6 +21,7 @@ const TREATING = {
 const LEAVING = {
   pack: 'backpack full',
   hurt: 'badly hurt',
+  worn: 'hurt and out of medkits',
   ammo: 'low on ammo',
   supplies: 'out of food or water',
   clear: 'nothing left to open',

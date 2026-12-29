@@ -294,6 +294,78 @@ test('each reason to leave triggers: pack, hurt, ammo, supplies, clear', () => {
   assert.equal(reasonIn(crafted({ containers: [box] })), 'clear');
 });
 
+/**
+ * A kit runner in the gallery who packed a medkit and has used it. Guards that are too much for the worn, but
+ * not for the healthy, are far from the two containers.
+ */
+function wornRun({ packed = true, health = 0.8, kinds = ['drone', 'drone'], area = 1, change = () => {} } = {}) {
+  const at = area ? { x: 90, y: 20 } : { x: 25, y: 20 };
+  const state = crafted({
+    containers: [{ area, ...at }, { area, x: at.x + 5, y: 20 }],
+    groups: [{ id: 90, area, x: area ? 136 : 58, y: 38, done: false, guards: kinds.map((kind) => ({ kind, hp: GUARDS[kind].hp })) }],
+    pos: [at.x - 5, 20],
+    change: (s) => { s.xp = 100; change(s); },
+  });
+  state.run.area = area;
+  if (packed) state.run.brought.rig.push({ id: 'medkit', n: 1 });
+  for (const part of Object.values(state.body.parts)) part.hp = part.max * health;
+  return state;
+}
+
+test('a runner who is hurt and has used up the medkits they packed leaves a dangerous area', () => {
+  const state = wornRun();
+  play(state, () => state.run.leaving);
+  assert.deepEqual([state.run.leaving, state.run.now], ['worn', 'Heading out: hurt and out of medkits']);
+  play(state);
+  assert.deepEqual([state.last.out, state.last.leaving, leftText(state.last.leaving)], [true, 'worn', 'Headed out: hurt and out of medkits']);
+});
+
+test('being worn is no reason to leave with a medkit left, in a safe area, in good health, or without having packed one', () => {
+  const stays = (options, prepare = () => {}) => {
+    const state = wornRun(options);
+    prepare(state);
+    return reasonIn(state) === 'clear' && state.last.out;
+  };
+  assert.ok(stays({}, ({ run }) => assert.ok(place(run.rig, { id: 'medkit', n: 1 }))), 'a medkit left');
+  assert.ok(stays({ kinds: ['drone'] }), 'a safe area');
+  assert.ok(stays({}, ({ run }) => { run.groups[0].done = true; }), 'nobody left in it');
+  assert.ok(stays({ health: 0.9 }), 'good health');
+  assert.ok(stays({ packed: false }), 'no medkit packed, as with the free kit');
+  assert.ok(stays({ change: (s) => { s.orders.leaveAt = 0; } }), '"head out when hurt" is off');
+});
+
+test('a worn runner finishes the fight and the search first', () => {
+  const searching = wornRun({ health: 1 });
+  play(searching, () => searching.run.phase === 'identify');
+  const { stacks } = searching.run.search;
+  for (const part of Object.values(searching.body.parts)) part.hp = part.max * 0.8;
+  const events = play(searching, () => searching.run.leaving);
+  assert.equal(searching.run.leaving, 'worn');
+  assert.equal(ofType(events, 'identified').length, stacks.length);
+  assert.equal(ofType(events, 'opened').length, 0, 'and opens nothing more');
+
+  const fighting = wornRun({ health: 1 });
+  fighting.run.groups.push({ id: 91, area: 1, x: 90, y: 20, done: false, guards: [{ kind: 'drone', hp: 20 }] });
+  play(fighting, () => fighting.run.phase === 'fight');
+  for (const part of Object.values(fighting.body.parts)) part.hp = part.max * 0.8;
+  play(fighting, () => fighting.run.leaving, (run) => {
+    if (run.fight) assert.equal(run.leaving, null);
+  });
+  assert.ok(fighting.run.groups[1].done);
+  assert.equal(fighting.run.leaving, 'worn');
+});
+
+test('a worn runner chooses only among the safer areas', () => {
+  const firstOpened = (packed) => {
+    const state = wornRun({ packed });
+    state.run.area = null;
+    state.run.containers.push({ id: 3, area: 0, type: 'crate', open: false, x: 50, y: 20 });
+    return ofType(play(state, (events) => ofType(events, 'opened').length), 'opened')[0].container;
+  };
+  assert.equal(firstOpened(false), 1);
+  assert.equal(firstOpened(true), 3);
+});
+
 test('hurt is checked after treatment and only when the order is on', () => {
   const treated = crafted();
   treated.body.parts.chest.hp = 20;
@@ -428,7 +500,7 @@ test('the Now line says who is being fought and why the runner is leaving', () =
   assert.equal(fighting.run.now, 'Fighting an enforcer');
 
   const reasons = {
-    pack: 'backpack full', hurt: 'badly hurt', ammo: 'low on ammo', supplies: 'out of food or water', clear: 'nothing left to open',
+    pack: 'backpack full', hurt: 'badly hurt', worn: 'hurt and out of medkits', ammo: 'low on ammo', supplies: 'out of food or water', clear: 'nothing left to open',
   };
   for (const [reason, words] of Object.entries(reasons)) assert.equal(leavingText(reason), `Heading out: ${words}`);
   assert.equal(leavingText('clear', true), 'Heading out: every open area left is too dangerous');

@@ -6,7 +6,7 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
-import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody } from './body.js';
+import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody, total } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun } from './finish.js';
@@ -439,8 +439,22 @@ function reasonToLeave(state) {
   if (run.leaving) return null;
   if (shouldLeave(body, orders.leaveAt)) return 'hurt';
   if (lowAmmo(run.rig, carriedGuns(state))) return 'ammo';
-  return isOut(state, 'food') || isOut(state, 'water') ? 'supplies' : null;
+  if (isOut(state, 'food') || isOut(state, 'water')) return 'supplies';
+  const hasMoreHere = run.area !== null && closedIn(run, run.area).length > 0; // or else they choose an area next
+  return hasMoreHere && isWorn(state) && areaDanger(state, run.area) > dangerLimit(state) ? 'worn' : null;
 }
+
+const isMedkit = ({ id }) => id === 'medkit';
+
+/**
+ * Whether the runner is hurt and has used up the medkits they packed. Whoever packed none is judged as at the
+ * start, and turning off "head out when hurt" turns this off too.
+ */
+const isWorn = ({ run, body, orders }) => orders.leaveAt > 0 && total(body) < RULES.worn.health
+  && run.brought.rig.some(isMedkit) && !rigStacks(run.rig).some(isMedkit);
+
+/** The most danger the runner takes on. */
+const dangerLimit = (state) => (isWorn(state) ? RULES.worn.limit : RULES.dangerLimit);
 
 /** Heads for the exit. Only the first reason counts. */
 function leave(run, reason, events) {
@@ -525,7 +539,7 @@ function updateSkipped(state) {
   run.skipped = {};
   areasOf(run).forEach((area, index) => {
     if (area.level > level) run.skipped[index] = 'level';
-    else if (closedIn(run, index).length && areaDanger(state, index) > RULES.dangerLimit) run.skipped[index] = 'danger';
+    else if (closedIn(run, index).length && areaDanger(state, index) > dangerLimit(state)) run.skipped[index] = 'danger';
   });
 }
 

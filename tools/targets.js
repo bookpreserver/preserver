@@ -118,7 +118,7 @@ export function targets(measured) {
   atLeast('medium backpack, money a run against a small one', midMedium.value / mid.value - 1, 0, signed);
   for (const [name, { deaths }] of Object.entries({ kit, mid })) {
     const [cause] = Object.entries(deaths).sort((a, b) => b[1] - a[1])[0];
-    target(`largest cause of death, ${name}`, 'shot', `${cause}, ${percent(deaths[cause])}`, cause === 'shot');
+    target(`deaths by being shot, ${name}`, 'more than by any other cause', deaths.shot ?? 0, cause === 'shot', percent);
   }
   for (const [rate, slack] of Object.entries(SLACK)) {
     for (const band of pace.bands) {
