@@ -71,7 +71,7 @@ const isSpecial = (event) => isGood(event.rarity) || isSwap(event);
 
 /** Whether a find may take the place of the one that is named, before its time is over. */
 const replaces = (event, named) => (isSwap(named)
-  ? isSwap(event) || event.rarity > named.rarity
+  ? event.rarity > named.rarity || (isSwap(event) && event.rarity === named.rarity)
   : event.rarity >= (named.rarity ?? 0));
 
 /** The higher, the more it matters which find is named. */
@@ -79,7 +79,8 @@ const rank = (event) => (isSpecial(event) ? 10 : 0) + (event.rarity ?? -1);
 
 /**
  * Chooses which find to name. A good one stays for a while unless one at least as rare comes, and one that
- * something was dropped for unless a rarer one or another such comes. Of what is found meanwhile one is kept, to be named after it: the latest of the best.
+ * something was dropped for unless a rarer one comes, or another such that is as rare. Of what is found
+ * meanwhile one is kept, to be named after it: the latest of the best.
  */
 function findPicker() {
   let named = null;

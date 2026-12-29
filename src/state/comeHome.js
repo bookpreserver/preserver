@@ -35,5 +35,5 @@ export function comeHome(state, now) {
   bringHome(state);
   state.run = null;
   state.at = now; // time at home starts here
-  if (state.again) Object.assign(state, { again: false, againOff: 'The game was updated, so your runner came home.' });
+  state.again = false; // load says so
 }

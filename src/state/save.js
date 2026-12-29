@@ -63,8 +63,8 @@ function keepAside(store, raw) {
 
 /**
  * The saved game, or a new one seeded from `now`. `note` is null, 'new' (nothing was saved), 'home' (the
- * run could not go on after an update, so the runner came home), 'bad' (the save could not be read) or
- * 'blocked' (neither can the store).
+ * run could not go on after an update, so the runner came home), 'homeOff' (the same, and it switched run
+ * again off), 'bad' (the save could not be read) or 'blocked' (neither can the store).
  */
 export function load(store, now, migrations = MIGRATIONS) {
   const start = (note) => ({ state: newState(now, now), note });
@@ -79,7 +79,11 @@ export function load(store, now, migrations = MIGRATIONS) {
   if (raw === null) return start('new');
 
   const state = read(raw, now, migrations);
-  if (state) return { state, note: JSON.parse(raw).run && !state.run ? 'home' : null };
+  if (state) {
+    const { run, again } = JSON.parse(raw);
+    const cameHome = run && !state.run;
+    return { state, note: cameHome ? (again ? 'homeOff' : 'home') : null };
+  }
   const bad = start('bad');
   if (!keepAside(store, raw)) unsaveable.add(bad.state);
   return bad;

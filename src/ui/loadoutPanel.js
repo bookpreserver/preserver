@@ -3,7 +3,7 @@
 import { ITEMS } from '../data/items.js';
 import { definition, label, runnerStats } from '../sim/equipment.js';
 import { isFull } from '../sim/grid.js';
-import { defaultLoadout, fitsLoadout, previewLoadout, refill, saveLoadout } from '../sim/home.js';
+import { defaultLoadout, fitsLoadout, needsText, previewLoadout, refill, saveLoadout } from '../sim/home.js';
 import { PACK_TYPES } from '../sim/loadout.js';
 import { RIG_TYPES } from '../sim/rig.js';
 import { squares } from '../sim/watch.js';
@@ -84,7 +84,20 @@ function summary(ctx, onedit) {
   return node;
 }
 
-/** How many of an item to pack, with a button on either side. `update({ n, noRoom, fits })`. */
+/**
+ * What to know about an amount, as `text`, and whether that `isShort` of it: how many come along if not all do,
+ * whether it needs room that there is not, or how many there are.
+ */
+function aboutAmount({ n, have, noRoom, short, needsRoom }) {
+  const fitting = n - noRoom;
+  const coming = fitting - (short?.n ?? 0);
+  const isShort = coming < n;
+  if (coming < Math.min(fitting, have)) return { isShort, text: `${coming} after ${short.after}` };
+  if (noRoom) return { isShort, text: fitting ? `room for ${fitting}` : 'no room' };
+  return { isShort, text: needsRoom ? 'needs room' : `have ${have}` };
+}
+
+/** How many of an item to pack, with a button on either side. For update see `aboutAmount`, and `fits`. */
 function amountRow(ctx, id, onchange, onrefuse) {
   const { name, type } = ITEMS[id];
   const step = type === 'ammo' ? ROUNDS_STEP : 1;
@@ -96,13 +109,13 @@ function amountRow(ctx, id, onchange, onrefuse) {
   const more = stepper('+', 'More', () => (canAdd ? onchange(step) : onrefuse()));
   const amount = el('output');
   const about = el('span', { class: 'have' });
-  const row = el('li', {}, less, el('span', { class: 'amount' }, el('span', { class: 'amount-name' }, name), ' ', el('span', { class: 'amount-now' }, amount, ' ', about)), more);
-  row.update = ({ n, noRoom = 0, fits }) => {
-    const have = ctx.state.items[id] ?? 0;
+  const row = el('li', {}, less, el('span', { class: 'amount' }, el('span', { class: 'amount-name' }, name), ' ', amount, ' ', about), more);
+  row.update = ({ n, fits, ...packed }) => {
+    const { text, isShort } = aboutAmount({ n, have: ctx.state.items[id] ?? 0, ...packed });
     setText(amount, n);
-    const fitting = n - noRoom;
-    setText(about, !noRoom ? `have ${have}` : fitting ? `room for ${fitting}` : 'no room');
-    about.classList.toggle('short', noRoom > 0 || n > have);
+    setText(about, text);
+    about.classList.toggle('short', isShort);
+    row.classList.toggle('needs-room', packed.needsRoom);
     less.disabled = !n;
     canAdd = fits(step);
     setAttr(more, 'aria-disabled', !canAdd && 'true');
@@ -121,23 +134,26 @@ function bagEditor(ctx, name, types, counts, gridOf, fits) {
   const none = el('p', { class: 'dim' }, 'You have none. The shop sells them.');
   const node = el('div', { class: 'bag-editor' }, el('div', { class: 'bag-now' }, bag, picked), list, none);
 
+  let needs = [];
   const make = (id) => amountRow(ctx, id, (by) => {
     counts[id] = Math.max(0, counts[id] + by);
     ctx.redraw();
-  }, () => {
-    const isShort = Object.entries(counts).some(([other, n]) => n > (ctx.state.items[other] ?? 0));
-    ctx.note(`No room in the ${name.toLowerCase()}.${isShort ? ' What you are short of keeps its place.' : ''}`);
-  });
+  }, () => ctx.note(`No room in the ${name.toLowerCase()}.${needsText(needs)}`));
 
-  node.update = ({ stacks, noRoom }) => {
+  node.update = ({ stacks, noRoom, short, ...packed }) => {
+    needs = packed.needs;
+    const entry = (entries, id) => entries.find((item) => item.id === id);
     for (const id of Object.keys(ctx.state.items)) if (types.includes(ITEMS[id].type)) counts[id] ??= 0;
     bag.update(stacks, gridOf());
     picked.update();
     const ids = Object.keys(counts).sort((a, b) => types.indexOf(ITEMS[a].type) - types.indexOf(ITEMS[b].type));
     show(none, !ids.length);
+    const fitsNow = fits(asList(counts));
     keyed(list, ids, (id) => id, make, (row, id) => row.update({
       n: counts[id],
-      noRoom: noRoom.find((item) => item.id === id)?.n,
+      noRoom: entry(noRoom, id)?.n ?? 0,
+      short: entry(short, id),
+      needsRoom: !fitsNow && Boolean(entry(needs, id)),
       fits: (step) => fits(asList({ ...counts, [id]: counts[id] + step })),
     }));
   };

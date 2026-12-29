@@ -337,9 +337,9 @@ test('saveLoadout stores ids and rarities without the kit, and checks the lists'
     [[{ id: 'beans', n: 1 }], [], 'Only ammo, magazines and meds go in the rig.'],
     [[], [{ id: 'bandage', n: 1 }], 'Only food and drink go in the backpack.'],
     [[], [{ id: 'oil', n: 1 }], 'Only food and drink go in the backpack.'],
-    [[{ id: 'bandage', n: 25 }], [], 'That does not fit in your rig.'],
-    [[{ id: 'medkit', n: 6 }, { id: 'bandage', n: 1 }], [], 'That does not fit in your rig.'],
-    [[], [{ id: 'beans', n: 121 }], 'That does not fit in your backpack.'],
+    [[{ id: 'bandage', n: 25 }], [], 'That does not fit in your rig. It needs room for bandage ×25, which you are short of.'],
+    [[{ id: 'medkit', n: 6 }, { id: 'bandage', n: 1 }], [], 'That does not fit in your rig. It needs room for medkit ×6 and bandage ×1, which you are short of.'],
+    [[], [{ id: 'beans', n: 121 }], 'That does not fit in your backpack. It needs room for canned beans ×121, which you are short of.'],
     [[{ id: 'nothing', n: 1 }], [], 'There is no such item.'],
     [[{ id: 'bandage', n: 0 }], [], 'Choose how many of each to pack.'],
     [[{ id: 'bandage', n: 1.5 }], [], 'Choose how many of each to pack.'],
@@ -1251,6 +1251,35 @@ test('previewLoadout gives what would be packed of two lists, as go would, and c
   const most = Math.floor(w / 2) * Math.floor(h / 2) * ITEMS.medkit.stack;
   const small = previewLoadout(none, [{ id: 'medkit', n: most + 2 }], []);
   assert.deepEqual(small.rig.noRoom, [{ id: 'medkit', n: 2 }]);
+});
+
+test('previewLoadout says what is short of what was asked, what used it, and what of it needs room', () => {
+  const rifle = owner(['arifle'], { m_light: 2, r_light: 60, medkit: 1, bandage: 1 });
+  const { rig } = previewLoadout(rifle, [{ id: 'm_light', n: 2 }, { id: 'r_light', n: 40 }], []);
+  assert.deepEqual(rig.stacks.map(({ id }) => id), ['m_light']);
+  assert.deepEqual([rig.short, rig.needs], [[{ id: 'r_light', n: 40, after: 'mags' }], [{ id: 'r_light', n: 40 }]]);
+  // Two more medkits go on the one that is there, so they need no room.
+  const { rig: meds } = previewLoadout(rifle, [{ id: 'medkit', n: 3 }], []);
+  assert.deepEqual([meds.short, meds.needs], [[{ id: 'medkit', n: 2, after: 'guns' }], []]);
+
+  const shotgun = owner(['pump'], { r_shell: 5 });
+  shotgun.equipped.primary.loaded.rounds = 0;
+  const [{ n, after }] = previewLoadout(shotgun, [{ id: 'r_shell', n: 5 }], []).rig.short;
+  assert.deepEqual([n, after], [5, 'guns']);
+});
+
+test('saveLoadout says what it needs room for that is short when the rest does not fit', () => {
+  const state = owner(['arifle'], { medkit: 1, bandage: 9, water: 1 });
+  const rig = [{ id: 'medkit', n: 6 }, { id: 'bandage', n: 1 }];
+  assertRefused(state, () => saveLoadout(state, rig, []), 'That does not fit in your rig. It needs room for medkit ×5, which you are short of.');
+  state.items.medkit = 6;
+  assertRefused(state, () => saveLoadout(state, rig, []), 'That does not fit in your rig.');
+
+  // The first medkits fit, and the one there is hides that the rest do not.
+  Object.assign(state.items, { medkit: 1, m_light: 6 });
+  wear(state, 'rig1');
+  const more = [{ id: 'm_light', n: 6 }, { id: 'bandage', n: 1 }, { id: 'medkit', n: 6 }];
+  assertRefused(state, () => saveLoadout(state, more, []), 'That does not fit in your rig. It needs room for medkit ×5, which you are short of.');
 });
 
 test('checkGo also says what has no room when it refuses', () => {

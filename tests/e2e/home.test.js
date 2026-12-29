@@ -230,6 +230,69 @@ atBothSizes('more than there is at home is said, and only what there is comes al
   await seen(inBag(page, 'Rig', /^Splint ×2/));
 });
 
+atBothSizes('rounds that the magazines use up are not shown as coming along', () => ({
+  state: game((state) => {
+    owner({}, { rig: [{ id: 'm_light', n: 2 }] })(state);
+    Object.assign(state.items, { m_light: 2, r_light: 70 });
+  }),
+}), async (page) => {
+  await button(page, 'Edit loadout').click();
+  const row = page.getByRole('listitem').filter({ has: button(page, 'More Light rounds') });
+  await button(page, 'More Light rounds').click();
+  await seen(inBag(page, 'Rig', /^Light rounds ×10/));
+  await seen(row.getByText('have 70'));
+  await button(page, 'More Light rounds').click();
+  await seen(row.getByText('10 after mags'));
+  await seen(inBag(page, 'Rig', /^Light rounds ×10/));
+});
+
+atBothSizes('a refusal names what is short and needs room, and marks it', () => ({
+  state: game((state) => {
+    owner({ rig: 'rig1' }, { rig: [{ id: 'medkit', n: 6 }, { id: 'm_light', n: 6 }, { id: 'bandage', n: 1 }] })(state);
+    Object.assign(state.items, { m_light: 6, medkit: 1 });
+  }),
+}), async (page) => {
+  await setSizes(page, { rig1: [4, 3] });
+  await button(page, 'Edit loadout').click();
+  const row = (name) => page.getByRole('listitem').filter({ has: button(page, `More ${name}`) });
+  await seen(row('Medkit').getByText('needs room'));
+  assert.deepEqual(await page.locator('.needs-room .amount-name').allTextContents(), ['Medkit']);
+  const why = 'It needs room for medkit ×5, which you are short of.';
+  await button(page, 'Save loadout').click();
+  await seen(page.getByRole('status').getByText(`That does not fit in your rig. ${why}`));
+  await button(page, 'More Splint').click({ force: true });
+  await seen(page.getByRole('status').getByText(`No room in the rig. ${why}`));
+});
+
+test('what a row says of an amount never reaches its buttons or makes it higher', async () => {
+  for (const [width, height] of [...PHONES, [1000, 700], [1280, 800]]) {
+    for (const wide of [4, 5, 6]) {
+      const state = game(owner({ rig: 'rig3', backpack: 'backpack3' }));
+      await loadoutPage({ width, height, state, sizes: { rig3: [4, 5], backpack3: [wide, wide] } }, async (page) => {
+        await button(page, 'Edit loadout').click();
+        await eventually(async () => Math.round((await layout(page, 'Backpack')).wide) === wide, 'the new size is shown');
+        const wrong = await page.evaluate(() => [...document.querySelectorAll('.amounts li')].flatMap((row) => {
+          const [amount, about] = [row.querySelector('output'), row.querySelector('.have')];
+          const had = row.offsetHeight;
+          const loose = /rounds|Shells/.test(row.textContent) ? [['120', '100 after mags']] : [];
+          return [...loose, ['12', 'room for 6'], ['100', 'room for 12'], ['30', 'needs room'], ['100', 'have 999']].flatMap(([n, text]) => {
+            [amount.textContent, about.textContent] = [n, text];
+            const [less, more] = [...row.querySelectorAll('.step')].map((node) => node.getBoundingClientRect());
+            const over = [amount, about].filter((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const { left, right } = range.getBoundingClientRect();
+              return left < less.right || right > more.left;
+            });
+            return over.length || row.offsetHeight !== had ? `${row.textContent}: ${over.length} over, ${row.offsetHeight} of ${had} px` : [];
+          });
+        }));
+        assert.deepEqual(wrong, [], `${width} wide, backpack ${wide} wide`);
+      });
+    }
+  }
+});
+
 test('squares of the loadout are at least 26 px, and nothing scrolls sideways', async () => {
   for (const [width, height] of [...PHONES, [768, 1024], [1000, 700], [1280, 800]]) {
     for (const [pack, rig] of [[[4, 4], [4, 3]], [[5, 5], [4, 4]], [[6, 6], [4, 5]], [[6, 7], [4, 6]]]) {
@@ -384,6 +447,9 @@ for (const wanted of ['walk, free kit', 'open, full pack']) {
     await seen(button(page, /^Go/));
     const message = page.getByText('The game was updated, so your runner came home with everything they found.');
     await seen(message);
+    // Said once, also when run again was on, which it then says too.
+    assert.equal(await page.getByText('The game was updated').filter({ visible: true }).count(), 1);
+    assert.equal(await page.locator('.notice').getByText('Run again is off.').count(), old.again ? 1 : 0);
     const now = await snapshot(page);
     assert.deepEqual([now.run, now.version, now.cash, now.items], [null, 2, old.cash + run.found.cash, home.items]);
     assert.deepEqual(now.equipment.map(({ uid }) => uid), home.equipment);

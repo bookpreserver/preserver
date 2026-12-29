@@ -82,8 +82,10 @@ export function saveLoadout(state, rig, pack) {
   const checkedPack = checkList(pack, PACK_TYPES, 'Only food and drink go in the backpack.');
   if (checkedPack.why) return refuse(checkedPack.why);
   const fits = fitsLoadout(state, checkedRig.list, checkedPack.list);
-  if (!fits.rig) return refuse('That does not fit in your rig.');
-  if (!fits.pack) return refuse('That does not fit in your backpack.');
+  if (!fits.rig || !fits.pack) {
+    const { needs } = previewLoadout(state, checkedRig.list, checkedPack.list)[fits.rig ? 'pack' : 'rig'];
+    return refuse(`That does not fit in your ${fits.rig ? 'backpack' : 'rig'}.${needsText(needs)}`);
+  }
 
   const owned = Object.entries(state.equipped).filter(([, inst]) => inst && !inst.kit);
   const gear = Object.fromEntries(owned.map(([slot, { id, rarity }]) => [slot, { id, rarity }]));
@@ -113,25 +115,45 @@ function fillMags(items, id, n) {
 
 /**
  * Takes a list of supplies out of storage and packs it. Adds to `missing` what storage lacks, and returns
- * the stacks and `noRoom`, as packPlan does.
+ * the stacks and `noRoom`, as packPlan does, and in `short` what has room but is not there, with whether it
+ * comes `after` the 'mags' or only the 'guns' have taken theirs.
  */
 function packList(items, list, grid, missing) {
-  return packPlan(list, grid, (id, n) => {
+  const short = [];
+  const filled = new Set(); // the ammo that went into magazines
+  const plan = packPlan(list, grid, (id, n) => {
     const { type, ammo, rounds: size } = ITEMS[id];
     const taken = take(items, id, n);
-    if (taken < n) add(missing, id, n - taken);
+    if (taken < n) {
+      add(missing, id, n - taken);
+      short.push({ id, n: n - taken, after: type === 'ammo' && filled.has(ammo) ? 'mags' : 'guns' });
+    }
     const stacks = inStacks(id, taken);
     if (type !== 'mag') return stacks;
     return stacks.map((stack) => {
       const rounds = fillMags(items, id, stack.n);
+      if (rounds[0]) filled.add(ammo);
       const unfilled = rounds.reduce((sum, count) => sum + size - count, 0);
       if (unfilled) add(missing, `r_${ammo}`, unfilled);
       return { ...stack, rounds };
     });
   });
+  return { ...plan, short };
 }
 
-/** Packs both lists, as { rig, pack }, each with its stacks and `noRoom`. */
+/** What is short of a list, as { id, n }, and would take up more squares than what was packed of it. */
+function needsRoom(list, { stacks, short }) {
+  return list.filter(({ id }) => short.some((entry) => entry.id === id)).flatMap(({ id, n }) => {
+    const { stack: limit } = ITEMS[id];
+    const there = stacks.reduce((sum, stack) => sum + (stack.id === id ? stack.n : 0), 0);
+    return Math.ceil(there / limit) < Math.ceil(n / limit) ? [{ id, n: n - there }] : [];
+  });
+}
+
+/** Says what needs room though it is short, to follow a refusal, or nothing. Takes `needs` of previewLoadout. */
+export const needsText = (needs) => (needs.length ? ` It needs room for ${listText(needs)}, which you are short of.` : '');
+
+/** Packs both lists, as { rig, pack }, each as from packList. */
 function packBoth({ items, equipped }, { rig, pack }, missing) {
   const { rigGrid, packGrid } = runnerStats(equipped);
   return { rig: packList(items, rig, rigGrid, missing), pack: packList(items, pack, packGrid, missing) };
@@ -147,13 +169,17 @@ function packSupplies(home, lists, missing) {
 }
 
 /**
- * How lists of { id, n } would be packed now that the guns are loaded first, as { rig, pack }, each with its
- * `stacks` and `noRoom`. Only what is in storage gets a place. Changes nothing.
+ * How lists of { id, n } would be packed now, with the guns loaded first, as { rig, pack }, each with its
+ * `stacks`, `noRoom` and `short`, as from packList. A loadout is only saved if all of it fits, also what is
+ * short, so `needs` lists what needs squares that look free. Changes nothing.
  */
 export function previewLoadout(state, rig, pack) {
   const home = draftOf(state);
   loadGuns(home);
-  return packBoth(home, { rig, pack }, {});
+  const packed = packBoth(home, { rig, pack }, {});
+  packed.rig.needs = needsRoom(rig, packed.rig);
+  packed.pack.needs = needsRoom(pack, packed.pack);
+  return packed;
 }
 
 /** What to pack with no saved loadout, as { rig, pack } lists of { id, n }. Never more than there is. */

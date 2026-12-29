@@ -589,7 +589,8 @@ atBothSizes('a swap keeps its time against a plain find that is no rarer', () =>
   assert.deepEqual(await named(page, [[0, swap('bust', 2)], [800, mbox], [2100]]), [name.bust, name.bust, name.mbox], 'also when both are rare');
   assert.deepEqual(await named(page, [[0, swap('vinyl', 1), radio], [2100]]), [name.vinyl, name.radio], 'also when they come at once');
   assert.deepEqual(await named(page, [[0, swap('vinyl', 1)], [800, bust]]), [name.vinyl, name.bust], 'a rarer one takes over');
-  assert.deepEqual(await named(page, [[0, swap('vinyl', 1)], [800, swap('radio', 1)], [2700], [2900]]), [name.vinyl, name.radio, name.radio, name.radio], 'and so does another swap');
+  assert.deepEqual(await named(page, [[0, swap('vinyl', 1)], [800, swap('radio', 1)], [2700], [2900]]), [name.vinyl, name.radio, name.radio, name.radio], 'and so does a swap as rare');
+  assert.deepEqual(await named(page, [[0, swap('bust', 2)], [800, swap('vinyl', 1)], [1900], [2100]]), [name.bust, name.bust, name.bust, name.vinyl], 'but a less rare swap waits');
 });
 
 atBothSizes('the last thing guards dropped is revealed before an interrupted container comes back', () => ({

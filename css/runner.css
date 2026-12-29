@@ -500,11 +500,17 @@
   background: var(--raised);
 }
 
+/* Short, and in the way of something else. */
+.needs-room {
+  outline: 1px dashed var(--pink);
+  outline-offset: -1px;
+}
+
 .amount {
   flex: 1;
   font-size: 12.5px;
   font-stretch: 72%;
-  line-height: 1.15;
+  line-height: 1.05;
   text-align: center;
 }
 
@@ -512,26 +518,20 @@
   display: block;
 }
 
-/* Always one line, so that no row grows while its amount changes. */
-.amount-now {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 3px;
-  white-space: nowrap;
-}
-
 .amounts output {
-  min-width: 2ch; /* so that the second digit moves nothing */
+  display: block;
   font-size: 15px;
   font-stretch: 85%;
-  text-align: right;
+  line-height: 15px;
 }
 
+/* On a line of its own, always one, so that no row grows while its amount changes. */
 .have {
-  flex: none;
+  display: block;
   color: var(--dim);
-  font-stretch: 65%;
+  font-size: 12px;
+  font-stretch: 62%;
+  white-space: nowrap;
 }
 
 .have.short {
