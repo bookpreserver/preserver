@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { MAPS } from '../../src/data/maps.js';
 import { startFight } from '../../src/sim/fight.js';
 import { bagWith } from '../../src/sim/grid.js';
+import { stepRun } from '../../src/sim/run.js';
 import { newSearch } from '../../src/sim/search.js';
 import { placeWindow } from '../../src/ui/mapWindow.js';
 import { anyRunning, equipped } from './games.js';
@@ -115,6 +116,19 @@ function searchingAt(index, [atX, atY], { type = 'locker', what = ['oil', 'vinyl
   return state;
 }
 
+/** A runner about to open a shelf that turns out to hold a few items, however the loot is balanced. */
+function openingFull(index, corner) {
+  for (let seed = 1; seed < 200; seed++) {
+    const state = searchingAt(index, corner, { type: 'shelf', phase: 'open', change: ({ run }) => { run.rng = seed; } });
+    const copy = structuredClone(state);
+    const events = [];
+    for (let ticks = 0; ticks < 40 && copy.run.phase === 'open'; ticks++) events.push(...stepRun(copy));
+    const opened = events.find(({ type }) => type === 'opened');
+    if (opened?.stacks >= 2 && opened.stacks <= 4) return state;
+  }
+  throw new Error('no shelf is like that');
+}
+
 async function onPage(options, body) {
   const { page, close, problems } = await open(options);
   try {
@@ -189,7 +203,7 @@ const watch = (page) => page.evaluate(() => {
 for (const [width, height] of [[375, 660], [844, 390], [1280, 800]]) {
   test(`the window stays put, closes soon after the last item, and nothing else moves (${width}×${height})`, async () => {
     // Opened by the runner, so that the window is there before what is inside is known.
-    await onPage({ width, height, state: searchingAt(0, [0.6, 0.4], { type: 'shelf', phase: 'open' }) }, async (page) => {
+    await onPage({ width, height, state: openingFull(0, [0.6, 0.4]) }, async (page) => {
       await seen(page.locator('.box').getByText('Opening', { exact: true }));
       await watch(page);
       await seen(page.locator('.box .unknown').first());
@@ -378,36 +392,99 @@ const ownScreen = (page, body) => page.evaluate(async (source) => {
   const { runView } = await import('/src/ui/runView.js');
   const { newSearch } = await import('/src/sim/search.js');
   const state = JSON.parse(localStorage.getItem('preserver.v2'));
-  const view = runView({ state, time: () => state.at + 9999, speed: 1 });
+  const viewOf = (its) => runView({ state: its, time: () => its.at + 9999, speed: 1 });
+  const view = viewOf(state);
   document.querySelector('.run').replaceWith(view);
   const box = view.querySelector('.box');
   const frames = (n) => new Promise((resolve) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : resolve()); next(); });
   const go = new Function('tools', `return (${source})(tools)`);
-  return go({ view, state, box, frames, newSearch });
+  return go({ view, viewOf, state, box, frames, newSearch });
 }, body.toString());
 
 atBothSizes('a window of the run before does not carry over to the next', () => ({ state: searchingAt(0, [0.2, 0.2]) }), async (page) => {
-  const { first, second } = await ownScreen(page, async ({ view, state, box, frames }) => {
+  const { first, second, wanted } = await ownScreen(page, async ({ view, state, box, frames, viewOf }) => {
     view.update();
     await frames(3);
-    const at = () => [box.offsetLeft, box.offsetTop];
-    const before = at();
-    // The next run searches a container with the same number, elsewhere. Nothing was drawn in between.
-    const next = structuredClone(state.run);
-    const other = next.containers.find(({ id }) => id === next.search.from);
-    const last = next.containers.findLast(({ area }) => area === 3);
-    Object.assign(other, { area: 3, x: last.x, y: last.y });
-    Object.assign(next, { area: 3, pos: [last.x, last.y] });
-    state.run = next;
-    state.at += 60000;
-    view.play([]);
-    view.update();
-    await frames(3);
-    const after = at();
-    return { first: before, second: after };
+    const at = (node) => [node.offsetLeft, node.offsetTop];
+    const before = at(box);
+    // The next run searches a container with the same number, elsewhere: where a new screen has the window elsewhere too.
+    const { run } = state;
+    const spots = run.containers.filter(({ area }) => area === 3).map(({ x, y }) => [x, y]);
+    for (const [x, y] of spots) {
+      const next = structuredClone(run);
+      Object.assign(next.containers.find(({ id }) => id === next.search.from), { area: 3, x, y });
+      Object.assign(next, { area: 3, pos: [x, y] });
+      const fresh = viewOf({ ...state, run: next });
+      view.after(fresh);
+      fresh.play([]);
+      fresh.update();
+      await frames(3);
+      const place = at(fresh.querySelector('.box'));
+      fresh.remove();
+      if (place.join() === before.join()) continue;
+      state.run = next;
+      state.at += 60000;
+      view.play([]);
+      view.update();
+      await frames(3);
+      return { first: before, second: at(box), wanted: place };
+    }
+    return { first: before };
   });
+  assert.ok(second, 'a place where it shows');
   assert.notDeepEqual(first, second);
+  assert.deepEqual(second, wanted);
 });
+
+for (const phase of ['open', 'identify']) {
+  for (const [width, height] of [[375, 660], [390, 844], [844, 390], [1280, 800]]) {
+    test(`after a fight breaks into a search, the window comes back where it was (${phase}, ${width}×${height})`, async () => {
+      for (const corner of CORNERS) {
+        const state = searchingAt(0, corner, { type: phase === 'open' ? 'shelf' : 'locker', phase, change: ({ run }) => {
+          const box = run.containers.find(({ area }) => area === 0);
+          const group = run.groups.find(({ area }) => area === 0);
+          const [left, top, w, h] = AREAS[0].rect;
+          const beside = (at, start, length) => at + (at < start + length / 2 ? 8 : -8);
+          Object.assign(group, { x: beside(box.x, left, w), y: beside(box.y, top, h), done: false, post: undefined });
+        } });
+        await onPage({ width, height, state, query: '?speed=0.001' }, async (page) => {
+          const places = await ownScreen(page, async ({ view, state: at, box, frames, newSearch: search }) => {
+            const { run } = at;
+            const look = async () => {
+              at.at += 100;
+              view.play([]);
+              view.update();
+              await frames(3);
+              return box.getClientRects().length ? [box.offsetLeft, box.offsetTop].join() : 'closed';
+            };
+            const list = [await look()];
+            if (run.phase === 'open') { // and then what is inside is laid out
+              const spot = run.containers.find(({ id }) => id === run.target);
+              spot.open = true;
+              const inside = search({ from: spot.id, group: null }, { items: [{ id: 'oil', n: 1 }, { id: 'beans', n: 1 }], equipment: [] }, [5, 2]);
+              Object.assign(run, { phase: 'identify', target: null, search: inside });
+            }
+            list.push(await look());
+            const { search: whole } = run;
+            const group = run.groups.find(({ done, area }) => !done && area === 0);
+            Object.assign(run, { phase: 'fight', target: null, fight: { group: group.id, t: 0, runner: { target: 0 }, guards: group.guards.map(() => ({})) } });
+            list.push(await look());
+            Object.assign(group, { done: true });
+            group.guards.forEach((guard) => { guard.hp = 0; });
+            Object.assign(run, { phase: 'identify', fight: null, search: search({ from: null, group: group.id }, { items: [{ id: 'oil', n: 1 }], equipment: [] }, [4, 2]) });
+            await look();
+            run.search = whole;
+            list.push(await look());
+            return list;
+          });
+          assert.equal(places[2], 'closed', 'a fight closes it');
+          assert.equal(places[1], places[0]);
+          assert.equal(places[3], places[0], `${corner}`);
+        });
+      }
+    });
+  }
+}
 
 for (const [width, height] of [[375, 660], [390, 844], [844, 390], [1280, 800]]) {
   test(`a window that lingers closes before the runner walks under it, at the speed of the game (${width}×${height})`, async () => {

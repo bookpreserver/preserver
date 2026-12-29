@@ -42,8 +42,10 @@ function mapPanel(ctx, box) {
   const isWatched = () => Boolean(ctx.state.run) && !document.hidden && !canvas.closest('[hidden]');
   let tied = null; // { key, run, spot } of what the window belongs to
   let isPlaced = false;
+  let places = { run: null }; // where the windows of this run were, by key, for a search that goes on after a fight
   fitCanvas(canvas, () => {
     isPlaced = false;
+    places = { run: null };
     if (!isWatched()) return;
     settle();
     drawMap(canvas, ctx.state, fx);
@@ -55,7 +57,8 @@ function mapPanel(ctx, box) {
     if (!tied || !width || !fx.samples.length) return;
     const { run } = ctx.state;
     const { grid } = box;
-    if (!isPlaced) {
+    if (places.run !== run) places = { run };
+    if (!isPlaced && !places[tied.key]) {
       const { camera, frame, rect } = settledOn(run, tied.spot, width, height);
       const project = projection(camera, frame);
       const unit = camera.scale * largerAt(camera.scale);
@@ -68,7 +71,7 @@ function mapPanel(ctx, box) {
       // What is inside is not known before it is open, and can need more rows.
       const rows = run.phase === 'open' ? LARGEST[1] - Number(grid.style.getPropertyValue('--h')) : 0;
       const size = [box.offsetWidth, box.offsetHeight];
-      const [left, top] = placeWindow({
+      places[tied.key] = placeWindow({
         canvas: [width, height], size, most: [size[0], size[1] + rows * square],
         keep: [boxAt(tied.spot, 2), boxAt(standsAt({ ...fx, larger: largerAt(camera.scale) }, tied.spot), 2)],
         room: boxOf(rect),
@@ -77,6 +80,9 @@ function mapPanel(ctx, box) {
         rest: areas.filter((area) => area.rect !== rect).map((area) => boxOf(area.rect)),
         isNear: frame.isWhole,
       });
+    }
+    if (!isPlaced) {
+      const [left, top] = places[tied.key];
       box.style.left = `${left}px`;
       box.style.top = `${top}px`;
       isPlaced = true;

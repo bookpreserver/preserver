@@ -548,12 +548,19 @@ atBothSizes('reduced motion turns off shake and bursts', () => ({
   assert.ok((await drawn(page, 'places')).length > 5, 'the runner still moves');
 });
 
+/** Whether a fight starts at once and hurts the runner while the test looks, from half a second on. */
+function isHitSoon(state) {
+  const copy = structuredClone(state);
+  const now = play(copy, 6);
+  return now.some(({ type }) => type === 'fight') && play(copy, 8).some(({ type, to, dmg }) => type === 'shot' && to === 'runner' && dmg > 0);
+}
+
 for (const reduced of [true, false]) {
   atBothSizes(`the map ${reduced ? 'holds still' : 'shakes'} in a fight ${reduced ? 'with reduced motion' : 'otherwise'}`, () => ({
     // Reduced: in a fight, where the runner stands still. Otherwise: about to walk into one.
     state: anyRunning((state) => (reduced
       ? state.run.fight?.t > 0.2
-      : state.run.phase === 'walk' && play(structuredClone(state), 6).some(({ type }) => type === 'fight'))),
+      : state.run.phase === 'walk' && isHitSoon(state))),
     init: watchCanvas,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
   }), async (page) => {

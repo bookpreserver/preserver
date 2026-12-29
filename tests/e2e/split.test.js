@@ -7,8 +7,9 @@ import { MAPS } from '../../src/data/maps.js';
 import { startFight } from '../../src/sim/fight.js';
 import { bagWith } from '../../src/sim/grid.js';
 import { fightingText } from '../../src/sim/nowText.js';
+import { stepRun } from '../../src/sim/run.js';
 import { newSearch } from '../../src/sim/search.js';
-import { anyRunning, equipped } from './games.js';
+import { anyRunning, equipped, running } from './games.js';
 import { atBothSizes, open, runScreen, seen } from './helpers.js';
 
 const UPRIGHT = [[375, 812], [375, 660], [360, 640], [390, 844]];
@@ -308,14 +309,41 @@ const film = (page, reduced) => page.evaluate(async (still) => {
   return report;
 }, reduced);
 
+/** The first game whose whole run, as the rooms the runner is in one after the other, is as wanted. */
+function gameWhere(isWanted) {
+  const { areas } = MAPS.blocks;
+  for (let seed = 1; seed < 300; seed++) {
+    const state = running(({ run }) => run.t > 0, (home) => { equipped()(home); home.rng = seed; }, 1);
+    const copy = structuredClone(state);
+    const visits = []; // { room, ticks }, with -1 for the streets
+    while (copy.run && visits.length < 100) {
+      const [x, y] = copy.run.pos;
+      const room = areas.findIndex(({ rect: [l, t, w, h] }) => x >= l && x <= l + w && y >= t && y <= t + h);
+      if (visits.at(-1)?.room !== room) visits.push({ room, ticks: 0 });
+      visits.at(-1).ticks += 1;
+      stepRun(copy);
+    }
+    if (isWanted(visits, copy.last)) return state;
+  }
+  throw new Error('no run is like that');
+}
+
+const RUNS = {
+  'through two rooms': (visits) => new Set(visits.filter(({ room, ticks }) => room >= 0 && ticks > 100).map(({ room }) => room)).size > 1,
+  'across the corner of a room': (visits, last) => last?.out && visits.some(({ room, ticks }, i) => i > 1 && room >= 0 && ticks <= 5 && visits[i + 1]),
+};
+
+const found = {}; // the game for each, since looking for it takes a while
+
 for (const [width, height] of [[375, 660], [360, 640], [844, 390], [1024, 700]]) {
   test(`through a whole run the camera keeps room and runner in view, and glides (${width}×${height})`, async () => {
-    for (const seed of [4, 9]) {
-      const state = anyRunning(({ run }) => run.t > 0, (home) => { equipped()(home); home.rng = seed; });
+    for (const [name, isWanted] of Object.entries(RUNS)) {
+      found[name] ??= gameWhere(isWanted);
+      const state = found[name];
       await onPage({ width, height, state }, async (page) => {
         const { cut, lost, fastest, crossings, frames } = await film(page, false);
         assert.ok(frames > 500 && crossings > 1, `${frames} frames, ${crossings} crossings`);
-        assert.deepEqual(cut, [], 'the room is whole in every frame');
+        assert.deepEqual(cut, [], `${name}: the room is whole in every frame`);
         assert.equal(lost, 0, 'the runner is in every frame');
         assert.ok(fastest < width * 0.16, `at most ${fastest} px in 50 ms`);
         const calm = await film(page, true);

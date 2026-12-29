@@ -3,13 +3,14 @@
 // so that it never lies over anything.
 
 import { MAPS } from '../data/maps.js';
-import { pathLength, pathPoint } from '../sim/world.js';
 
 const LEAST_WHOLE = 4.5; // pixels per map unit under which the whole map is too small to read
 const LEAST_GLANCE = 2.2; // the same for the first look at it, from the exit
 const EDGE = 4; // map units around the whole map
 const PAD = 10; // pixels around a room, more than the picture shakes
 const EXIT = 8; // map units around the exit that count as being there
+const NEAR = 0.5; // map units beside a room that count as in it, since what is drawn cuts corners a little
+const PASSING = 12; // map units within a room up to which the runner only passes through it
 const STRIP = { height: [44, 84], width: [104, 150] }; // pixels, least and most
 const WORTH = 0.72; // the share of its size that a room must keep beside the strip
 const GLIDE = 380; // ms
@@ -33,14 +34,50 @@ function goalOf({ target, containers, map }) {
   return target === 'exit' ? MAPS[map].exit : null;
 }
 
-/** The first room on the way from here, or null if there is none before the exit. */
-function roomAhead(run, from, goal) {
-  const length = pathLength(from, goal);
-  for (let gone = 0; gone < length; gone += 1) {
-    const room = roomAt(run, pathPoint(from, goal, gone));
-    if (room) return room;
+/** The points the runner walks by from here: on the way out they go round guards, otherwise across and then up or down. */
+function wayOf({ leaving, way, target }, from, goal) {
+  if (leaving && way?.to === target && way.points.length) return [from, ...way.points];
+  return [from, [goal[0], from[1]], goal];
+}
+
+/** Which stretch of a straight line is within a rectangle, as [from, to] in map units, or null. */
+function within([ax, ay], [bx, by], [left, top, width, height]) {
+  let [from, to] = [0, 1];
+  for (const [at, along, min, max] of [[ax, bx - ax, left, left + width], [ay, by - ay, top, top + height]]) {
+    if (along === 0) {
+      if (at < min || at > max) return null;
+      continue;
+    }
+    const ends = [(min - at) / along, (max - at) / along];
+    [from, to] = [Math.max(from, Math.min(...ends)), Math.min(to, Math.max(...ends))];
   }
-  return roomAt(run, goal);
+  const length = Math.hypot(bx - ax, by - ay);
+  return from < to ? [from * length, to * length] : null;
+}
+
+/**
+ * What is ahead on a way: `room`, the number of the next room the runner spends time in, or null if there is none
+ * before the exit, and `passed`, those they only cut a corner of before that.
+ */
+function roomsAhead(run, points, goal) {
+  const { areas } = MAPS[run.map];
+  const last = roomAt(run, goal)?.key ?? null;
+  const gone = new Map(); // how far they go in each, by number
+  for (let i = 1; i < points.length; i++) {
+    const met = areas.flatMap(({ rect: [x, y, w, h] }, key) => {
+      const stretch = within(points[i - 1], points[i], [x - NEAR, y - NEAR, w + 2 * NEAR, h + 2 * NEAR]);
+      const isLeaving = i === 1 && stretch?.[0] === 0; // they were in it just now
+      return stretch && !isLeaving ? [{ key, from: stretch[0], long: stretch[1] - stretch[0] }] : [];
+    });
+    for (const { key, long } of met.sort((a, b) => a.from - b.from)) {
+      gone.set(key, (gone.get(key) ?? 0) + long);
+      if (key === last || gone.get(key) > PASSING) {
+        gone.delete(key);
+        return { room: key, passed: [...gone.keys()] };
+      }
+    }
+  }
+  return { room: last, passed: [...gone.keys()] };
 }
 
 /** The largest room, as [width, height]. */
@@ -75,25 +112,35 @@ function both([ax, ay, aw, ah], [bx, by, bw, bh]) {
   return [x, y, Math.max(ax + aw, bx + bw) - x, Math.max(ay + ah, by + bh) - y];
 }
 
+const holds = ([x, y, w, h], [ax, ay, aw, ah]) => ax >= x && ay >= y && ax + aw <= x + w && ay + ah <= y + h;
+
 /**
- * What to show, as { key, room, rect }: the room the runner is in; between rooms where they left the last one
- * with the room they head for, or all of the map from the exit. It stays the same until they get somewhere or
- * change their mind, so the camera moves few times and never back and forth.
+ * What to show, as { key, room, rect, passed }: the room the runner is in; between rooms where they left the last one
+ * with the room they head for, or all of the map from the exit. Rooms they cut a corner of are in it from the start.
+ * It stays the same until they get somewhere or change their mind, and only grows if their way does, so the camera
+ * moves few times and never back and forth.
  */
 function viewFor(fx, run, map, [left, top, right, bottom]) {
-  const inside = roomAt(run, fx.place);
-  if (inside) return { key: `in ${inside.key}`, room: inside.key, rect: inside.rect };
+  const { view, place } = fx;
+  const inside = roomAt(run, place);
   const goal = goalOf(run);
-  if (!goal && fx.view) return fx.view;
-  const ahead = goal && roomAhead(run, fx.place, goal);
-  const key = `to ${ahead ? ahead.key : 'exit'}`;
-  if (fx.view?.key === key) return fx.view;
-  const isAtExit = Math.hypot(fx.place[0] - map.exit[0], fx.place[1] - map.exit[1]) < EXIT;
+  const points = goal && wayOf(run, place, goal);
+  if (inside) {
+    const isPassing = view?.passed?.includes(inside.key) && holds(view.rect, inside.rect)
+      && points && !holds(inside.rect, [...goal, 0, 0]);
+    return isPassing ? view : { key: `in ${inside.key}`, room: inside.key, rect: inside.rect };
+  }
+  if (!goal && view) return view;
+  const { room, passed } = goal ? roomsAhead(run, points, goal) : { room: null, passed: [] };
+  const key = `to ${room ?? 'exit'}`;
+  const isSame = view?.key === key;
+  const isAtExit = Math.hypot(place[0] - map.exit[0], place[1] - map.exit[1]) < EXIT;
   const glance = Math.min((right - left) / map.w, (bottom - top) / map.h);
-  const rect = ahead && isAtExit && glance >= LEAST_GLANCE
-    ? [0, 0, map.w, map.h]
-    : both(around(fx.place, 2), ahead ? ahead.rect : around(map.exit, 4));
-  return { key, room: ahead?.key ?? null, rect };
+  if (!isSame && room !== null && isAtExit && glance >= LEAST_GLANCE) return { key, room, rect: [0, 0, map.w, map.h], passed };
+  const needed = [...passed.map((each) => map.areas[each].rect), ...(points ?? []).slice(0, -1).map((point) => around(point, 1))];
+  if (isSame && needed.every((rect) => holds(view.rect, rect))) return view;
+  const start = isSame ? view.rect : both(around(place, 2), room === null ? around(map.exit, 4) : map.areas[room].rect);
+  return { key, room, rect: needed.reduce(both, start), passed: [...new Set([...isSame ? view.passed : [], ...passed])] };
 }
 
 /**
