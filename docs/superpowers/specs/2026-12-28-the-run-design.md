@@ -57,7 +57,7 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 3. Guards who spot the runner start a fight on the map.
 4. Loot goes into the backpack; ammo, magazines and meds go into the rig. Loot and kills give XP straight away.
 5. The runner heads for the exit when any of the reasons below applies.
-6. On the way out, they open containers near their path and swap up.
+6. On the way out, they go round guards, open the containers near their path that guards can't come near, and swap up.
 7. At the exit, everything carried goes to storage and you see a summary.
 
 **Reasons to head out**
@@ -66,6 +66,17 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 - Ammo runs low: less than one full reload left for every gun carried. **(call)**
 - No food or water left and either meter is below 20. **(call)**
 - Every reachable container is open. **(call)**
+
+**Guards on the move** (changed on 2026-12-29 at the user's request)
+- Guard groups stroll within a few steps of their post, with pauses, and stay in their area. They stop to fight.
+- Guards who come close enough start a fight whatever the runner is doing, also while searching. Waiting at the exit is safe.
+
+**The way out** (changed on 2026-12-29 at the user's request)
+- The first aim is to get out without a fight. The runner takes a way round every group's notice circle, with some room to spare, and the Now line says "Going round the enforcers". If there is no way round them all, they pass the least dangerous.
+- They only stop for a container that can be reached, searched and left again without being noticed.
+- If guards come close anyway, they drop what they are doing and walk away.
+- After 90 seconds they stop going round and walk straight out, so every run ends.
+- While looting, they still fight as they come.
 
 There is no manual extract. The keep list and "head out when hurt" are standing orders: you set them at home and they lock when the run starts. **(call)**
 
@@ -306,17 +317,20 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 - **Standing orders:** keep list and "head out when hurt".
 - **Storage:** everything you own, no limit. Sell, eat, drink, treat, read or study.
 - **Shop:** ammo, magazines, meds, food, water, and Common guns and gear. Uncommon versions open a few levels later. Rare and Epic only come from runs in this step. **(call)**
+- **Runner tab:** Heal all, and Eat and drink, beside what the runner has used by themselves (added on 2026-12-29 at the user's request).
 - **Go**, and the **Run again** toggle. If the runner would turn straight back (too hurt, too few rounds, no food or no water), a line beside Go says so and what fixes it. Go still works. **(call)**
 
 **Shop levels (call):** Pistol and SMG 1; Machine pistol and Pump shotgun 2; Assault rifle 3; Burst rifle and Laser pistol 4; Hand cannon and Heavy SMG 5; Battle rifle 7; Auto shotgun 8; Laser rifle 9; LMG 10; Sniper rifle 11; Beam rifle 13; Railgun 15. Gear size 1 at level 1, size 2 at 4, size 3 at 9.
 
 ### While the game is closed
-- HP refills in about 45 minutes from empty. Bleeds stop on arrival; fractures and zeroed parts heal in about 30 minutes. The right item fixes either at once. **(call)**
+- HP refills in about 10 minutes from empty (was 45). Bleeds stop on arrival; fractures and zeroed parts heal in about 7 minutes (was 30). The right item fixes either at once. (Changed on 2026-12-29 at the user's request.)
+- The runner uses fitting meds from storage by themselves whenever they are home and hurt, with run again on or off and in the order of section 7 (changed on 2026-12-29 at the user's request). They keep back the meds the saved loadout packs and spend no medkit on a scratch. Painkillers wait until just before setting out. The Runner tab says what was used.
+- **Heal all** treats everything at once with every med that helps, also small wounds and also with the loadout's meds. **Eat and drink** fills both meters without waste, the plainest first, and leaves what is on the keep list. (Added on 2026-12-29 at the user's request.)
 - Food and water don't drain, and slowly recover to 50. **(call)**
 - **Runs never progress.** Closing mid-run pauses it, and it resumes exactly where it was. A tab in the background still counts as open. **(call)**
 
 ### Run again
-While the game is open, the runner treats themselves from storage, refills the loadout and goes again after each successful run.
+While the game is open, the runner refills the loadout and goes again after each successful run.
 - They wait until overall health is at least 70%. **(call)**
 - It switches off if the loadout can't be refilled, after a death, or after a run that opened nothing and beat nobody, such as when every open area is too dangerous. It never puts on replacement gear by itself.
 

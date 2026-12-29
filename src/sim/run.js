@@ -12,11 +12,13 @@ import { startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun } from './finish.js';
 import { areaOf, bagWith, isFull } from './grid.js';
 import * as text from './nowText.js';
+import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
 import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime } from './search.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
+import { findWay, follow, isNear, isQuiet, metOn, watching } from './wayOut.js';
 import { gainXp, levelOf } from './xp.js';
 
 export { finishRun };
@@ -56,6 +58,8 @@ function setOut(state, mapId, supplies, build) {
     skipped: {}, // area index: 'level' or 'danger'
     leaving: null, // the reason to head out
     leftFrom: null, // where the way out starts
+    leftAt: null, // and when
+    way: null, // on the way out: { to: the target, points, meets, round } as from findWay
     pack: bagWith(stats.packGrid, pack), // with the guns and gear found
     rig: { ...bagWith(stats.rigGrid, rig), held: [] },
     found: { cash: 0, coins: 0 },
@@ -115,8 +119,10 @@ export function stepRun(state) {
   const events = [];
   run.t = (Math.round(run.t / B.tick) + 1) * B.tick; // counted in ticks, so rounding never adds up
   tickBody(body, B.tick, run.stats);
+  movePatrols(run);
+  if (run.leaving) run.leftAt ??= run.t; // not in saves from before runners avoided guards
   if (deathCause(body)) end(state, 'dead', events);
-  else PHASES[run.phase](state, events);
+  else if (!meetGuards(state, events)) PHASES[run.phase](state, events);
   return events;
 }
 
@@ -161,35 +167,59 @@ function timed(finish, then = decide) {
 
 function walk(state, events) {
   const { run, body } = state;
-  const { exit } = MAPS[run.map];
-  if (run.target === 'exit' && pathLength(run.pos, exit) === 0) {
+  if (isAtExit(run)) {
     if (timeUp(run)) end(state, 'out', events);
     return;
   }
 
-  const group = noticedBy(run);
+  const isLost = run.leaving && run.way?.to !== run.target; // in saves from before runners avoided guards
+  if (!run.target || isLost || Math.round(run.t / B.tick) % LOOK_TICKS === 0) decide(state, events);
+  if (run.phase !== 'walk') return;
+
+  const goal = goalOf(run);
+  const step = RULES.walk * run.stats.walk * penalties(body).walk * B.tick;
+  if (run.leaving) {
+    run.pos = follow(run.way.points, run.pos, step);
+  } else {
+    run.pos = pathLength(run.pos, goal) <= step ? [...goal] : pathPoint(run.pos, goal, step);
+  }
+  if (run.target !== 'exit' && pathLength(run.pos, goal) === 0) startOpening(state);
+}
+
+const goalOf = (run) => (run.target === 'exit' ? MAPS[run.map].exit : spot(targetContainer(run)));
+const isAtExit = (run) => run.target === 'exit' && pathLength(run.pos, MAPS[run.map].exit) === 0;
+
+// --- Meeting guards ---
+
+/**
+ * Guards that notice the runner start a fight, whatever they are doing, but for waiting at the exit. On the
+ * way out the runner drops what they are doing if guards come close. Returns whether either happened.
+ */
+function meetGuards(state, events) {
+  const { run } = state;
+  if (run.phase === 'fight' || isAtExit(run)) return false;
+  const [x, y] = run.pos;
+  const group = run.groups.find((other) => (
+    !other.done && !run.skipped[other.area] && Math.hypot(other.x - x, other.y - y) <= RULES.notice
+  ));
   if (group) {
+    stopPatrol(run, group);
     run.fight = startFight(group);
     startPhase(run, 'fight', text.fightingText(group));
     events.push({ type: 'fight', group: group.id, guards: group.guards.map(({ kind }) => kind) });
-    return;
+    return true;
   }
-
-  if (!run.target || Math.round(run.t / B.tick) % LOOK_TICKS === 0) decide(state, events);
-  if (run.phase !== 'walk') return;
-
-  const goal = run.target === 'exit' ? exit : spot(targetContainer(run));
-  const step = RULES.walk * run.stats.walk * penalties(body).walk * B.tick;
-  const arrived = pathLength(run.pos, goal) <= step;
-  run.pos = arrived ? [...goal] : pathPoint(run.pos, goal, step);
-  if (arrived && run.target !== 'exit') startOpening(state);
+  if (run.phase === 'walk' || !isWary(run)) return false;
+  if (run.phase === 'open') run.target = null;
+  decide(state, events);
+  return true;
 }
 
-function noticedBy({ groups, pos: [x, y], skipped }) {
-  return groups.find((group) => (
-    !group.done && !skipped[group.area] && Math.hypot(group.x - x, group.y - y) <= RULES.notice
-  ));
-}
+/** Whether the runner still goes round guards on the way out. After a while they stop, so that every run ends. */
+const avoidsGuards = (run) => run.leaving !== null && run.t - run.leftAt < RULES.wayOut.limit;
+
+/** Whether guards are so close on the way out that walking on comes first. */
+const isWary = (run) => avoidsGuards(run) && isNear(run.pos, watching(run));
 
 // --- Searching ---
 
@@ -325,19 +355,20 @@ function guardDown(state, group, kind, events) {
 /** In order: treat, refill magazines, eat or drink, search what is open, check reasons to leave, then walk on. */
 function decide(state, events) {
   const { run } = state;
-  if (startTreatment(state) || startRefill(state) || startMeal(state) || startIdentifying(state)) return;
+  if (isWary(run)) {
+    if (isUnderWay(run.search)) endSearch(run.search);
+  } else if (startTreatment(state) || startRefill(state) || startMeal(state) || startIdentifying(state)) return;
   const reason = reasonToLeave(state);
   if (reason) leave(run, reason, events);
   // Wounded on the way out for another reason: straight to the exit, with no more stops.
   if (run.leaving && run.leaving !== 'hurt' && shouldLeave(state.body, state.orders.leaveAt)) run.target = 'exit';
-  run.target ??= run.leaving ? nextOnWayOut(run) : nextContainer(state);
+  run.target ??= run.leaving ? nextOnWayOut(state) : nextContainer(state);
   if (!run.target) {
     leave(run, 'clear', events);
     run.target = 'exit';
   }
-  const now = run.leaving
-    ? text.leavingText(run.leaving, text.isTooDangerous(run))
-    : text.walkingText(run.map, targetContainer(run));
+  if (run.leaving) planWay(state);
+  const now = run.leaving ? wayOutText(run) : text.walkingText(run.map, targetContainer(run));
   startPhase(run, 'walk', now, run.target === 'exit' ? RULES.exfil : 0);
 }
 
@@ -416,20 +447,52 @@ function leave(run, reason, events) {
   if (run.leaving) return;
   run.leaving = reason;
   run.leftFrom = [...run.pos];
+  run.leftAt = run.t;
   run.target = null;
   events.push({ type: 'leaving', reason });
 }
 
-/** The next closed container near the way out that is not behind the runner, or null. */
-function nextOnWayOut(run) {
+const wayTo = (state, from, to) => {
+  const { run, body, equipped } = state;
+  const groups = avoidsGuards(run) ? watching(run) : [];
+  return findWay(run.map, from, to, groups, (group) => danger(equipped, body, run.rig, group));
+};
+
+/** Settles the way to the target on the way out. One that still meets no more guards than it did is kept. */
+function planWay(state) {
+  const { run } = state;
+  const isKept = run.way?.to === run.target && avoidsGuards(run)
+    && metOn(run.pos, run.way.points, watching(run)).length <= run.way.meets;
+  if (isKept) return;
+  run.way = { to: run.target, ...wayTo(state, run.pos, goalOf(run)) };
+  if (run.target === 'exit' || !run.way.meets) return;
+  run.target = nextOnWayOut(state) ?? 'exit'; // guards have come between the runner and the container
+  run.way = { to: run.target, ...wayTo(state, run.pos, goalOf(run)) };
+}
+
+function wayOutText(run) {
+  const { points, round } = run.way;
+  const group = points.length > 1 && run.groups.find(({ id, done }) => id === round && !done);
+  return group ? text.goingRoundText(group) : text.leavingText(run.leaving, text.isTooDangerous(run));
+}
+
+/**
+ * The next closed container near the way out that is not behind the runner, or null. Only one that can be
+ * reached, searched and left again without meeting guards.
+ */
+function nextOnWayOut(state) {
+  const { run } = state;
+  if (!avoidsGuards(run)) return null;
   const { exit } = MAPS[run.map];
+  const isSafe = ({ at }) => isQuiet(at, watching(run)) && [[run.pos, at], [at, exit]].every((ends) => !wayTo(state, ...ends).meets);
   const offset = (point) => pathOffset(point, run.leftFrom, exit);
   const passed = offset(run.pos).along;
-  const [first] = run.containers
+  const first = run.containers
     .filter(({ open, area }) => !open && !run.skipped[area])
-    .map((container) => ({ id: container.id, ...offset(spot(container)) }))
+    .map((container) => ({ id: container.id, at: spot(container), ...offset(spot(container)) }))
     .filter(({ along, off }) => along > 0 && along >= passed && off <= RULES.detour)
-    .sort((a, b) => a.along - b.along || a.off - b.off);
+    .sort((a, b) => a.along - b.along || a.off - b.off)
+    .find(isSafe);
   return first?.id ?? null;
 }
 

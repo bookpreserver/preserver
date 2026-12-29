@@ -2,7 +2,7 @@
 // them. During a run its screen takes over, and afterwards the summary, until it is closed.
 
 import { MAPS } from '../data/maps.js';
-import { checkGo, go, kitOffered, refill, takeKit } from '../sim/home.js';
+import { checkGo, go, healedText, kitOffered, refill, takeKit } from '../sim/home.js';
 import { skillPoints } from '../sim/xp.js';
 import { againButton, whyOff } from './againButton.js';
 import { announcer } from './announcer.js';
@@ -96,14 +96,15 @@ function isMarked(summary) {
   }
 }
 
-/** A summary with what to do next: the free kit or a refill after a death. */
+/** A summary with what to do next, the free kit or a refill after a death, and what has happened at home since. */
 function withOffer(ctx, summary) {
   const { state } = ctx;
   const does = (action) => () => ctx.act(action).ok;
   const offer = summary.out ? null
     : kitOffered(state) ? { label: 'Take the free kit', act: does(takeKit) }
       : state.loadout ? { label: 'Refill', act: does(refill) } : null;
-  return { ...summary, offer, note: !state.again && state.againOff ? whyOff(state.againOff) : null };
+  const note = [!state.again && state.againOff && whyOff(state.againOff), healedText(state)].filter(Boolean).join(' ');
+  return { ...summary, offer, note };
 }
 
 // --- The tab ---

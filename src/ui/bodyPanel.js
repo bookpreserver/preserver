@@ -4,7 +4,7 @@
 import B, { PARTS } from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
 import { restNeeded, total } from '../sim/body.js';
-import { buy, itemPrice, remedies, use } from '../sim/home.js';
+import { buy, healedText, itemPrice, remedies, use } from '../sim/home.js';
 import { lower } from '../sim/nowText.js';
 import { el, keyed, setAttr, setText, show, svg } from './dom.js';
 import { money, timeLeft } from './format.js';
@@ -124,6 +124,7 @@ export function bodyPanel(ctx) {
   const drawing = figure();
   const overall = el('b');
   const rest = el('span');
+  const healed = el('p', { class: 'dim' });
   const food = meter('Food', METER_ICONS.food);
   const water = meter('Water', METER_ICONS.water);
 
@@ -133,7 +134,8 @@ export function bodyPanel(ctx) {
       el('ul', {}, LEFT.map((name) => readouts[name])),
       drawing,
       el('ul', {}, RIGHT.map((name) => readouts[name]))),
-    el('div', { class: 'meters' }, food, water));
+    el('div', { class: 'meters' }, food, water),
+    healed);
 
   node.update = () => {
     const { body } = ctx.state;
@@ -143,6 +145,8 @@ export function bodyPanel(ctx) {
     const { heal, mend } = restNeeded(body);
     const longest = Math.max(heal, mend);
     if (show(rest, longest)) setText(rest, `Healed by rest in ${timeLeft(longest)}`);
+    const text = healedText(ctx.state);
+    if (show(healed, text)) setText(healed, text);
     food.update(body.food);
     water.update(body.water);
   };

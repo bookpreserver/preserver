@@ -106,6 +106,68 @@ test('closed for a day at home: healed, cells charged, food and water at 50', ()
   assert.deepEqual([state.run, state.at], [null, NOW + DAY]);
 });
 
+/** Plays a run in an open tab with these meds in storage, to the tick that ends it. */
+function comeBack(seed, items, isWanted) {
+  for (let from = seed; from < seed + 300; from++) {
+    const state = onRun(from);
+    Object.assign(state.items, items);
+    while (state.run) advance(state, state.at + B.tick * SECOND, true);
+    if (isWanted(state)) return state;
+  }
+  return assert.fail('no such run');
+}
+
+test('a hurt runner treats themselves the moment they are home, after getting out and after a death', () => {
+  const meds = { medkit: 9, splint: 9, surgery: 9, painkiller: 9 };
+  for (const out of [true, false]) {
+    const state = comeBack(1, meds, ({ last, healedWith }) => last.out === out && healedWith);
+    assert.equal(state.again, false);
+    assert.ok(state.items.medkit < 9 && state.items.painkiller >= 9);
+    assert.ok(Object.values(state.body.parts).reduce((sum, { hp, max }) => sum + max - hp, 0) < B.body.otherHp);
+  }
+});
+
+test('closing and reopening the game changes nothing about what is used at home', () => {
+  const make = () => {
+    const state = Object.assign(resting(0.4), { again: false });
+    Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+    state.body.parts.armR.broken = true;
+    Object.assign(state.items, { medkit: 4, surgery: 1, splint: 1, painkiller: 1 });
+    state.loadout = { gear: {}, rig: [{ id: 'medkit', n: 1 }], pack: [] };
+    return state;
+  };
+  const open = make();
+  advance(open, NOW + 60 * SECOND, true);
+  assert.deepEqual([open.healedWith, open.items.surgery, open.items.splint], [['medkit', 'surgery', 'splint'], undefined, undefined]);
+  assert.ok(open.items.medkit >= 1);
+
+  const data = new Map();
+  const store = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  save(store, make());
+  const { state: closed } = load(store, NOW + 60 * SECOND);
+  advance(closed, NOW + 60 * SECOND, false);
+  assert.deepEqual([closed.items, closed.healedWith], [open.items, open.healedWith]);
+  for (const [name, { hp }] of Object.entries(open.body.parts)) assert.ok(Math.abs(hp - closed.body.parts[name].hp) < 1e-6, name);
+
+  // Neither does closing it halfway, when all that helps is used already.
+  save(store, open);
+  const { state: later } = load(store, NOW + HOUR);
+  advance(later, NOW + HOUR, false);
+  assert.deepEqual([later.items, later.healedWith], [open.items, open.healedWith]);
+});
+
+test('a runner brought home by an update treats themselves too', () => {
+  const state = onRun();
+  state.run.pos = [999, 0];
+  state.body.parts.chest.hp = 5;
+  state.items.medkit = 1;
+  const { state: home, note } = load({ getItem: () => JSON.stringify(state), setItem() {} }, NOW);
+  assert.equal(note, 'home');
+  advance(home, NOW, false);
+  advance(home, NOW + SECOND, true);
+  assert.deepEqual([home.items.medkit, home.healedWith], [undefined, ['medkit']]);
+});
+
 test('closed: run again does not start a run', () => {
   const state = resting(1);
   advance(state, NOW + DAY, false);
@@ -122,8 +184,8 @@ test('open tab at home: rests, then run again starts and the rest of the gap is 
   const state = resting();
   advance(state, NOW + 60 * SECOND, true);
   assert.ok(state.run, 'a run should have started');
-  // 1% of HP rests in 27 s, and the run takes the rest of the minute.
-  assert.ok(state.run.t > 25 && state.run.t < 40, `played ${state.run.t}`);
+  // 1% of HP rests in 6 s, and the run takes the rest of the minute.
+  assert.ok(state.run.t > 45 && state.run.t < 60, `played ${state.run.t}`);
 });
 
 test('a run that ends in the middle of a gap leaves the rest of it as time at home', () => {

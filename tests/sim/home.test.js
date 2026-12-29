@@ -9,8 +9,8 @@ import { shouldLeave, total } from '../../src/sim/body.js';
 import { makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipment.js';
 import { isValid } from '../../src/sim/grid.js';
 import {
-  buy, checkGo, confirmsSale, defaultLoadout, equip, fitsLoadout, go, itemSellPrice, KEEP_TYPES, kitOffered, learnXp, recoverHome,
-  packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, tryAgain,
+  buy, checkGo, confirmsSale, defaultLoadout, eatAndDrink, equip, fitsLoadout, go, healedText, itemSellPrice, KEEP_TYPES, healAll, kitOffered, learnXp, recoverHome,
+  packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, treatAtHome, tryAgain,
   unequip, use, waitingFor,
 } from '../../src/sim/home.js';
 import { cellTimeLeft } from '../../src/sim/rig.js';
@@ -928,45 +928,152 @@ test('run again treats what would send the runner home before deciding to wait',
   const strapped = returned({ r_light: 90, tourniquet: 1 });
   strapped.body.parts.legL.bleed = 2;
   assert.equal(restUntilAgain(strapped), 0);
-  assert.equal(strapped.items.tourniquet, undefined);
+  assert.equal(strapped.items.tourniquet, 1); // being home stops it
 
   const bleeding = returned();
   bleeding.body.parts.legL.bleed = 2;
-  assert.equal(restUntilAgain(bleeding), 1); // resting stops it
+  assert.equal(restUntilAgain(bleeding), 1); // resting does too
 });
 
-test('run again says so when it used up the loadout\'s own meds for healing', () => {
-  const packed = (rig, items) => {
-    const state = headHurt(0.2, 35, { r_light: 90, ...items });
-    assert.ok(saveLoadout(state, rig, []).ok);
-    return state;
-  };
-  const one = packed([{ id: 'medkit', n: 1 }], { medkit: 1 });
-  assert.equal(tryAgain(one), false);
-  assert.equal(one.againOff, 'Run again is off. Short of medkit ×1. The medkit was used for healing.');
+const share = ({ body }, part) => body.parts[part].hp / body.parts[part].max;
 
-  // Also when it had to wait after using it.
-  const waited = packed([{ id: 'medkit', n: 1 }, { id: 'bandage', n: 1 }], { medkit: 1 });
-  setHealth(waited, 0.3);
-  assert.equal(tryAgain(waited), false);
-  assert.equal(waited.again, true);
-  setHealth(waited, 1);
-  assert.equal(tryAgain(waited), false);
-  assert.equal(waited.againOff, 'Run again is off. Short of medkit ×1 and bandage ×1. The medkit was used for healing.');
+test('a runner at home treats themselves with spare meds, whether run again is on or off', () => {
+  for (const again of [true, false]) {
+    const state = Object.assign(headHurt(0.2, 35, { medkit: 1, splint: 2, tourniquet: 1 }), { again });
+    state.body.parts.armL.broken = true;
+    treatAtHome(state);
+    assert.equal(share(state, 'head'), 1);
+    assert.equal(state.body.parts.armL.broken, false);
+    assert.deepEqual([state.items.medkit, state.items.splint, state.items.tourniquet], [undefined, 1, 1]);
+    assert.deepEqual(state.healedWith, ['medkit', 'splint']); // the most urgent first
+    assert.equal(healedText(state), 'Used for healing: medkit and splint.');
+  }
+});
 
-  const two = packed([{ id: 'medkit', n: 1 }, { id: 'painkiller', n: 1 }], { medkit: 1, painkiller: 1 });
-  two.body.parts.legL.broken = true;
-  assert.equal(tryAgain(two), false);
-  assert.equal(two.againOff, 'Run again is off. Short of medkit ×1 and painkillers ×1. The medkit and painkillers were used for healing.');
+test('meds that the saved loadout packs are held back, and run again goes with them', () => {
+  const state = headHurt(0.2, 35, { r_light: 90, medkit: 1 });
+  assert.ok(saveLoadout(state, [{ id: 'medkit', n: 1 }], []).ok);
+  assert.equal(tryAgain(state), false);
+  assert.deepEqual([state.items.medkit, state.again, state.healedWith], [1, true, undefined]);
+  assert.equal(healedText(state), null);
+  assert.ok(restUntilAgain(state) > 0);
+  assert.ok(state.run.rig.stacks.some(({ id }) => id === 'medkit'));
 
-  // Not when there were enough, when none was used, or for a run before.
-  const enough = packed([{ id: 'medkit', n: 1 }], { medkit: 2 });
-  assert.equal(tryAgain(enough), true);
-  finishRun(enough, 'out');
-  delete enough.items.medkit;
-  Object.assign(enough, { again: true, againOff: null });
-  assert.equal(tryAgain(enough), false);
-  assert.equal(enough.againOff, 'Run again is off. Short of medkit ×1.');
+  // Only the ones beyond it are used, also painkillers.
+  const more = headHurt(0.2, 35, { r_light: 90, medkit: 3, painkiller: 1 });
+  assert.ok(saveLoadout(more, [{ id: 'medkit', n: 2 }, { id: 'painkiller', n: 1 }], []).ok);
+  Object.assign(more.body.parts.legL, { hp: 0, zero: true });
+  assert.equal(tryAgain(more), true);
+  assert.equal(more.items.medkit, undefined);
+  assert.equal(more.run.rig.stacks.find(({ id }) => id === 'medkit').n, 2);
+  assert.ok(more.run.rig.stacks.some(({ id }) => id === 'painkiller'));
+});
+
+test('heal all treats everything, also scratches and with meds of the saved loadout, but wastes none', () => {
+  const state = returned({ medkit: 4, splint: 2, bandage: 1, tourniquet: 1, painkiller: 2, surgery: 1 });
+  Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+  Object.assign(state.body.parts.armL, { broken: true, bleed: 1 });
+  state.body.parts.head.hp -= 1;
+  assert.ok(saveLoadout(state, [{ id: 'medkit', n: 3 }], []).ok);
+  assert.deepEqual(healAll(state), { ok: true });
+  assert.equal(total(state.body), 1);
+  assert.ok(Object.values(state.body.parts).every(({ zero, broken, bleed }) => !zero && !broken && !bleed));
+  assert.deepEqual(state.items, { medkit: 3, splint: 1, bandage: 1, tourniquet: 1, painkiller: 2 });
+  assert.deepEqual(state.healedWith, ['surgery', 'splint', 'medkit']);
+
+  const before = structuredClone(state);
+  assert.deepEqual(healAll(state), { ok: false, why: 'Nothing to heal.' });
+  assert.deepEqual(state, before);
+});
+
+test('heal all takes painkillers only for pain it cannot treat, and refuses without a med that helps', () => {
+  const state = returned({ painkiller: 3, splint: 1 });
+  Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+  assert.ok(healAll(state).ok);
+  assert.deepEqual([state.items, state.healedWith], [{ painkiller: 2, splint: 1 }, ['painkiller']]);
+  const before = structuredClone(state);
+  assert.deepEqual(healAll(state), { ok: false, why: 'No meds in storage that help.' });
+  assert.deepEqual(state, before);
+
+  const away = headHurt(0.2, 35, { medkit: 1, water: 1 });
+  assert.ok(go(away, 'blocks').ok);
+  const same = structuredClone(away);
+  assert.equal(healAll(away).ok, false);
+  assert.equal(eatAndDrink(away).ok, false);
+  assert.deepEqual(away, same);
+});
+
+test('eat and drink fills up without waste, plainest first, and leaves what is kept or worth reading', () => {
+  const state = returned({ beans: 1, rice: 1, honey: 5, orange: 1, juice: 1, water: 2, coffee: 9, poetry: 2 });
+  Object.assign(state.body, { food: 10, water: 0 });
+  assert.ok(setKeep(state, 'id', 'honey', true).ok);
+  assert.deepEqual(eatAndDrink(state), { ok: true });
+  // Water 45 + 45, then neither juice nor coffee fits. Beans 20 and rice 30; the oranges' 50 would be too much.
+  assert.deepEqual([state.body.water, state.body.food], [90, 60]);
+  assert.deepEqual(state.items, { honey: 5, orange: 1, juice: 1, coffee: 9, poetry: 2 });
+  assert.equal(healedText(state), 'Eaten or drunk: water bottle, canned beans and rice sack.');
+
+  const before = structuredClone(state);
+  assert.deepEqual(eatAndDrink(state), { ok: false, why: 'Nothing in storage to eat or drink without waste.' });
+  Object.assign(state.body, { food: 100, water: 100 });
+  assert.deepEqual(eatAndDrink(state), { ok: false, why: 'Not hungry or thirsty.' });
+  assert.deepEqual(state, { ...before, body: { ...before.body, food: 100, water: 100 } });
+});
+
+test('no medkit goes on a scratch', () => {
+  const state = returned({ medkit: 1 });
+  state.body.parts.chest.hp -= B.body.otherHp - 1;
+  treatAtHome(state);
+  assert.equal(state.items.medkit, 1);
+  state.body.parts.chest.hp -= 1;
+  treatAtHome(state);
+  assert.equal(state.items.medkit, undefined);
+});
+
+test('painkillers wait until the runner sets out', () => {
+  const state = returned({ r_light: 90, painkiller: 1 });
+  Object.assign(state.body.parts.legL, { hp: 0, zero: true });
+  recoverHome(state, 60);
+  assert.equal(state.items.painkiller, 1);
+  assert.equal(tryAgain(state), true);
+  assert.equal(state.items.painkiller, undefined);
+});
+
+test('meds that are bought, or that a smaller loadout frees, are used if the runner is still hurt', () => {
+  const state = headHurt(0.2, 35);
+  state.cash = 1000;
+  assert.ok(buy(state, 'medkit', 1).ok);
+  recoverHome(state, B.tick);
+  assert.deepEqual([state.items.medkit, share(state, 'head')], [undefined, 1]);
+
+  const packed = headHurt(0.2, 35, { medkit: 1 });
+  assert.ok(saveLoadout(packed, [{ id: 'medkit', n: 1 }], []).ok);
+  recoverHome(packed, B.tick);
+  assert.equal(packed.items.medkit, 1);
+  assert.ok(saveLoadout(packed, [], []).ok);
+  recoverHome(packed, B.tick);
+  assert.equal(packed.items.medkit, undefined);
+});
+
+test('nobody is treated at home during a run, and what was used is forgotten on the next', () => {
+  const state = headHurt(0.2, 35, { r_light: 90, medkit: 1 });
+  treatAtHome(state);
+  assert.ok(go(state, 'blocks').ok);
+  assert.equal(healedText(state), null);
+  state.items.medkit = 1;
+  state.body.parts.chest.hp = 5;
+  treatAtHome(state);
+  assert.equal(state.items.medkit, 1);
+});
+
+test('run again says so when meds that a later loadout needs were used for healing', () => {
+  const state = headHurt(0.2, 35, { r_light: 90, medkit: 1 });
+  treatAtHome(state);
+  state.items.medkit = 1;
+  assert.ok(saveLoadout(state, [{ id: 'medkit', n: 1 }], []).ok);
+  delete state.items.medkit;
+  assert.equal(tryAgain(state), false);
+  assert.equal(state.againOff, 'Run again is off. Short of medkit ×1. The medkit was used for healing.');
 });
 
 test('run again saves painkillers while it waits for a hurt head', () => {

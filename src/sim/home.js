@@ -142,11 +142,105 @@ export function setAgain(state, on) {
   return { ok: true };
 }
 
+// --- Treating at home ---
+
+/** The meds in storage beyond those that the saved loadout packs, by id. Rest heals everything, so those can wait. */
+function spareMeds({ items, loadout }) {
+  const packed = (med) => (loadout?.rig ?? []).filter(({ id }) => id === med).reduce((sum, { n }) => sum + n, 0);
+  const spare = Object.entries(items).filter(([id]) => ITEMS[id].type === 'med').map(([id, n]) => [id, n - packed(id)]);
+  return Object.fromEntries(spare.filter(([, n]) => n > 0));
+}
+
+/**
+ * The runner treats themselves at home with the spare meds in storage, most urgent first, as on a run: no
+ * medkit goes on a scratch. Painkillers wear off, so they are only for just before setting out.
+ * state.healedWith lists what was used, here and by healAll and eatAndDrink, until the next run.
+ */
+export function treatAtHome(state, { settingOut = false } = {}) {
+  if (state.run) return;
+  for (;;) {
+    const meds = spareMeds(state);
+    if (!settingOut) delete meds.painkiller;
+    if (!Object.keys(meds).length) return;
+    atHome(state.body);
+    const treatment = nextTreatment(state.body, meds);
+    if (!treatment) return;
+    apply(state, treatment);
+  }
+}
+
+/** Being home stops bleeds and undoes the limit surgery sets, however short the rest so far. */
+const atHome = (body) => recover(body, 0);
+
+function apply(state, { med, part }) {
+  applyTreatment(state.body, med, part);
+  useUp(state, med);
+}
+
+function useUp(state, id) {
+  take(state.items, id, 1);
+  state.healedWith = [...new Set([...state.healedWith ?? [], id])];
+}
+
+/**
+ * Treats all that is wrong, most urgent first, with every med in storage that helps: also small wounds, and
+ * also with meds that the saved loadout packs.
+ */
+export function healAll(state) {
+  if (state.run) return refuse(LOCKED);
+  const next = (body) => nextTreatment(body, state.items) ?? treatments(body).find(({ med }) => state.items[med]);
+  const body = structuredClone(state.body);
+  atHome(body);
+  if (!treatments(body).length) return refuse('Nothing to heal.');
+  if (!next(body)) return refuse('No meds in storage that help.');
+  for (;;) {
+    atHome(state.body);
+    const treatment = next(state.body);
+    if (!treatment) return { ok: true };
+    apply(state, treatment);
+  }
+}
+
+/** Eats and drinks until nothing more fits, the plainest first. Leaves what the keep list names. */
+export function eatAndDrink(state) {
+  if (state.run) return refuse(LOCKED);
+  const { body, items, orders: { keep } } = state;
+  if (['food', 'water'].every((meter) => body[meter] >= B.body.meter - EPSILON)) return refuse('Not hungry or thirsty.');
+  const next = () => {
+    const free = Object.keys(items).filter((id) => !keep.ids.includes(id) && !keep.types.includes(ITEMS[id].type));
+    return nextMeal(body, free, true);
+  };
+  if (!next()) return refuse('Nothing in storage to eat or drink without waste.');
+  for (let id = next(); id; id = next()) {
+    consume(body, ITEMS[id]);
+    useUp(state, id);
+  }
+  return { ok: true };
+}
+
+const listNames = (ids) => {
+  const names = ids.map((id) => ITEMS[id].name.toLowerCase());
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+};
+
+/** Says what the runner has used at home since the last run, or null. */
+export function healedText({ healedWith = [] }) {
+  const isMed = (id) => ITEMS[id].type === 'med';
+  const meds = healedWith.filter(isMed);
+  const meals = healedWith.filter((id) => !isMed(id));
+  const texts = [meds.length && `Used for healing: ${listNames(meds)}.`, meals.length && `Eaten or drunk: ${listNames(meals)}.`];
+  return texts.filter(Boolean).join(' ') || null;
+}
+
 // --- Passing time ---
 
-/** Rests at home: heals the body and charges cells, all at the same time. Does nothing during a run. */
+/**
+ * Rests at home: heals the body and charges cells, all at the same time. Meds that help are used first, so any
+ * that were bought, stored or freed from the loadout just before are too. Does nothing during a run.
+ */
 export function recoverHome(state, seconds) {
   if (state.run || !(seconds >= 0)) return;
+  treatAtHome(state);
   recover(state.body, seconds);
 
   const left = state.cells.map((time) => time - seconds);
@@ -168,19 +262,6 @@ function chargeInGun(loaded, seconds) {
   loaded.rounds = Math.min(loaded.size, loaded.rounds + gained);
   loaded.charge = Math.max(0, time - gained * perRound);
   if (loaded.rounds === loaded.size) delete loaded.charge;
-}
-
-/** Treats with the meds in storage, most urgent first. state.healedWith lists those used until the next run. */
-function treatFromStorage(state, { painkillers }) {
-  for (;;) {
-    const meds = painkillers ? state.items : { ...state.items, painkiller: 0 };
-    const treatment = nextTreatment(state.body, meds);
-    if (!treatment) return;
-    const { med, part } = treatment;
-    take(state.items, med, 1);
-    applyTreatment(state.body, med, part);
-    state.healedWith = [...new Set([...state.healedWith ?? [], med])];
-  }
 }
 
 function eatFromStorage(state) {
@@ -209,10 +290,10 @@ export function waitingFor(state) {
  */
 export function tryAgain(state) {
   if (!state.again || state.run || !state.last?.out) return false;
-  treatFromStorage(state, { painkillers: false });
+  treatAtHome(state);
   eatFromStorage(state);
   if (waitingFor(state)) return false;
-  treatFromStorage(state, { painkillers: true }); // they wear off, so not while still waiting
+  treatAtHome(state, { settingOut: true });
 
   const result = go(state, state.last.map, { complete: true });
   if (!result.ok) Object.assign(state, { again: false, againOff: `Run again is off. ${result.why}` });

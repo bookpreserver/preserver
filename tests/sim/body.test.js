@@ -329,16 +329,16 @@ function wreck() {
   return body;
 }
 
-test('recover: empty to full in 45 minutes, bleeds stop, fractures and zeroed parts mend in 30, food and water rise to 50 only', () => {
+test('recover: empty to full in 10 minutes, bleeds stop, fractures and zeroed parts mend in 7, food and water rise to 50 only', () => {
   const body = wreck();
-  recover(body, 900);
+  recover(body, 200);
   assert.equal(body.parts.armL.bleed, 0);
   assert.equal(body.parts.legL.max, 65);
   close(body.parts.chest.hp, 85 / 3);
   close(body.food, 50 / 3);
   assert.equal(body.water, 80);
 
-  recover(body, 899);
+  recover(body, 219);
   assert.equal(body.parts.armR.broken, true);
   assert.ok(PARTS.every((part) => body.parts[part].zero));
   recover(body, 1);
@@ -346,7 +346,7 @@ test('recover: empty to full in 45 minutes, bleeds stop, fractures and zeroed pa
   assert.ok(PARTS.every((part) => !body.parts[part].zero));
   assert.equal(body.mend, 0);
 
-  recover(body, 900);
+  recover(body, 180);
   assert.equal(total(body), 1);
   close(body.food, 50);
   assert.equal(body.water, 80);
@@ -355,8 +355,8 @@ test('recover: empty to full in 45 minutes, bleeds stop, fractures and zeroed pa
 test('recover: one long call matches many short ones', () => {
   const long = wreck();
   const short = wreck();
-  recover(long, 2000);
-  for (let i = 0; i < 20000; i++) recover(short, 0.1);
+  recover(long, 450);
+  for (let i = 0; i < 4500; i++) recover(short, 0.1);
   for (const part of PARTS) {
     close(short.parts[part].hp, long.parts[part].hp, part);
     assert.equal(short.parts[part].zero, long.parts[part].zero, part);
@@ -368,14 +368,14 @@ test('recover: one long call matches many short ones', () => {
 
 test('time at home only counts towards mending while something needs it', () => {
   const body = newBody();
-  recover(body, 1700);
+  recover(body, 400);
   body.parts.armL.broken = true;
-  recover(body, 200);
+  recover(body, 50);
   assert.equal(body.parts.armL.broken, true);
 });
 
 test('surgery never lowers the HP a part recovered at home', () => {
-  for (const [seconds, expected] of [[900, 65 / 3], [1700, 39]]) {
+  for (const [seconds, expected] of [[200, 65 / 3], [400, 39]]) {
     const body = zeroed('legL');
     recover(body, seconds);
     applyTreatment(body, 'surgery', 'legL');
@@ -386,18 +386,18 @@ test('surgery never lowers the HP a part recovered at home', () => {
   }
 });
 
-/** An arm broken, then all but 100 s of the mending done at home. */
+/** An arm broken, then all but 20 s of the mending done at home. */
 function nearlyMended() {
   const body = newBody();
   body.parts.armL.broken = true;
-  recover(body, 1700);
+  recover(body, 400);
   return body;
 }
 
 function assertLegNeedsFullMend(body) {
-  recover(body, 100);
+  recover(body, 20);
   assert.equal(body.parts.legL.broken, true);
-  recover(body, 1699);
+  recover(body, 399);
   assert.equal(body.parts.legL.broken, true);
   recover(body, 1);
   assert.equal(body.parts.legL.broken, false);

@@ -278,6 +278,48 @@ test('a run whose bags or container do not pack any more comes home with everyth
   }
 });
 
+test('a run on a map that has changed comes home with everything found', () => {
+  const cases = {
+    'the runner beyond the edge': ({ run }) => { run.pos = [170, 40]; },
+    'the runner off the other edge': ({ run }) => { run.pos = [40, -1]; },
+    'a container outside its area': ({ run }) => { run.containers[0].x += 100; },
+    'a container of an area that is gone': ({ run }) => { run.containers.at(-1).area = 9; },
+    'guards outside their area': ({ run }) => { run.groups[0].y += 50; },
+  };
+  for (const phase of ['walk', 'identify', 'fight']) {
+    for (const [name, change] of Object.entries(cases)) {
+      const old = Object.assign(during(phase), { again: true, cash: 40 });
+      Object.assign(old.run.found, { cash: 30, coins: 2 });
+      change(old);
+      const { state, note } = load(memory({ [KEY]: JSON.stringify(old) }), LATER);
+      assert.deepEqual([note, state.run, state.cash, state.coins], ['homeOff', null, 70, old.coins + 2], `${phase}: ${name}`);
+      const extracted = structuredClone(old);
+      finishRun(extracted, 'out');
+      for (const key of ['items', 'equipment', 'cells', 'equipped']) assert.deepEqual(state[key], extracted[key], `${phase}: ${name}: ${key}`);
+    }
+  }
+});
+
+test('a run saved at any time goes on where it was', () => {
+  let saves = 0;
+  for (const scenario of ['kit', 'mid', 'midOneMag']) {
+    for (let seed = 1; seed <= 15; seed++) {
+      const state = prepare(SCENARIOS[scenario]);
+      state.rng = seed * 7919;
+      state.xp += seed % 2 ? 0 : 50000; // opens every area
+      assert.ok(go(state, 'blocks').ok);
+      for (let tick = 0; state.run; tick++) {
+        if (tick % 15 === 0) {
+          saves += 1;
+          assert.deepEqual(reloaded(state), state, `${scenario} ${seed} at ${state.run.t}`);
+        }
+        stepRun(state);
+      }
+    }
+  }
+  assert.ok(saves > 1000, `${saves} saves`);
+});
+
 test('a run that does not pack and cannot be counted either is bad', () => {
   const old = during('walk');
   old.run.pack.stacks = [{ id: 'beans', n: 1, x: 99, y: 0 }];

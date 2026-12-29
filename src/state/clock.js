@@ -1,7 +1,7 @@
 // Passing time. state.at is the time in ms up to which play has been simulated.
 
 import B from '../data/balance.js';
-import { recoverHome, tryAgain } from '../sim/home.js';
+import { recoverHome, treatAtHome, tryAgain } from '../sim/home.js';
 import { stepRun } from '../sim/run.js';
 
 const TICK = Math.round(B.tick * 1000);
@@ -29,6 +29,7 @@ export function advance(state, now, open) {
     state.at += TICK;
     if (state.run) {
       events.push(...stepRun(state));
+      treatAtHome(state); // at once if that was the end of the run
     } else {
       recoverHome(state, B.tick);
       if (Math.floor(state.at / AGAIN_EVERY) > period) tryAgain(state);

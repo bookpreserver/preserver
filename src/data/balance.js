@@ -70,8 +70,8 @@ export default {
     painkiller: 240,
     treatTime: { tourniquet: 3, bandage: 2, medkit: 5, surgery: 8, splint: 5, painkiller: 2 },
     home: {
-      refill: 45 * 60, // empty to full HP
-      mend: 30 * 60, // fractures and zeroed parts
+      refill: 10 * 60, // empty to full HP
+      mend: 7 * 60, // fractures and zeroed parts
       supplies: 50, // food and water rise to this
     },
   },
@@ -107,7 +107,9 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    scale: 2, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
+    // At 1, about 2 fights in 100 are lost over all guns, but gear matters: the free kit, without armor, loses
+    // about 5 when healthy and 15 when hurt, and level 1 gear under 1 and about 3. An area is several in a row.
+    scale: 2,
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,
@@ -125,7 +127,23 @@ export default {
     eatBelow: 40, // food or water
     leaveBelow: 20, // food or water, with nothing left that refills it
     dangerLimit: 1, // areas above this are skipped
+    // On the way out the runner goes round guards. Someone who is not out by then walks straight to the exit.
+    wayOut: {
+      margin: 2, // kept beyond `notice`
+      alarm: 1.5, // guards this close beyond `notice` make them drop what they are doing
+      limit: 90, // seconds
+      meeting: 1000, // units of walking that meeting guards of no danger is worth avoiding
+    },
     straightBack: 4, // turning back within this much walking is straight back: nothing can be reached sooner
+  },
+  // Guards walk about near their post. The walk is always shorter than `every`, and a pause makes up the rest.
+  patrol: {
+    roam: 3.5, // how far from the post
+    speed: 0.8, // units per second
+    every: 14, // seconds from one pause to the next
+    edge: 2, // kept from the edge of the area
+    apart: 1.4, // guards from the middle of their group
+    lag: 0.4, // seconds each guard is behind the one before
   },
   // Searching: seconds before tools, gear and arm injuries.
   search: {

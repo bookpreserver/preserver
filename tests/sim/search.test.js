@@ -232,7 +232,7 @@ test('useless rounds given up for a useful find in the rig are in its event', ()
 
 const drone = { id: 90, area: 0, x: 20, y: 20, done: false, guards: [{ kind: 'drone', hp: 1 }] };
 
-/** Has a group attack, as nothing does yet while the runner searches. */
+/** Has a group attack at once. */
 function attack(state, group = copy(drone)) {
   state.run.groups.push(group);
   Object.assign(state.run, { phase: 'fight', fight: startFight(group), now: 'Fighting' });
@@ -274,13 +274,14 @@ test('a fight while a container is being opened only delays it', () => {
   assert.equal(ofType(events, 'opened')[0].container, 1);
 });
 
-test('no guard starts a fight with a runner who is opening or identifying', () => {
+test('guards who walk up to a runner who is opening or identifying start a fight, and the search goes on after it', () => {
   for (const phase of ['open', 'identify']) {
     const state = phase === 'open' ? atContainer() : searching(['beans', 'coin']);
     play(state, ({ run }) => run.phase === phase);
     state.run.groups.push(copy(drone));
-    const events = play(state, ({ run }) => run.phase !== phase);
-    assert.deepEqual(ofType(events, 'fight'), []);
+    assert.equal(ofType(stepRun(state), 'fight').length, 1);
+    const events = play(state, ({ run }) => !run || run.search?.next === null);
+    assert.ok(state.run && ofType(events, phase === 'open' ? 'opened' : 'identified').length > 0, phase);
   }
 });
 
