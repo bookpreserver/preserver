@@ -3,7 +3,7 @@
 
 import B, { PARTS } from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
-import { restNeeded, total } from '../sim/body.js';
+import { regenOf, restNeeded, total } from '../sim/body.js';
 import { buy, itemPrice, remedies, use } from '../sim/home.js';
 import { lower } from '../sim/nowText.js';
 import { el, keyed, setAttr, setText, show, svg } from './dom.js';
@@ -54,12 +54,25 @@ function figure() {
   return node;
 }
 
-/** A part's HP and injuries. */
-export function readout(name) {
+/** What a part heals a second. It keeps its place when there is nothing to show. */
+function healRate() {
+  const seen = el('span', { 'aria-hidden': 'true' });
+  const spoken = el('span', { class: 'hidden-text' });
+  const node = el('span', { class: 'rate' }, seen, spoken);
+  node.update = (rate) => {
+    const text = Math.max(0.01, rate).toFixed(2); // never 0.00 while it heals
+    setText(seen, rate ? `+${text}/s` : '');
+    setText(spoken, rate ? `heals ${text} HP a second` : '');
+  };
+  return node;
+}
+
+/** A part's HP and injuries, with `rate`, if given, beside the bar. */
+export function readout(name, rate = null) {
   const hp = el('b');
   const level = bar();
   const wounds = el('span', { class: 'wounds' });
-  const node = el('li', { class: 'readout' }, el('span', {}, PART_NAMES[name]), hp, level, wounds);
+  const node = el('li', { class: 'readout' }, el('span', {}, PART_NAMES[name]), hp, rate ? el('div', { class: 'healing' }, level, rate) : level, wounds);
   node.update = (part) => {
     setText(hp, `${Math.ceil(part.hp)}/${part.max}`);
     level.update(part.hp / part.max);
@@ -120,7 +133,8 @@ export function remedyList(ctx) {
 }
 
 export function bodyPanel(ctx) {
-  const readouts = Object.fromEntries(PARTS.map((name) => [name, readout(name)]));
+  const rates = Object.fromEntries(PARTS.map((name) => [name, healRate()]));
+  const readouts = Object.fromEntries(PARTS.map((name) => [name, readout(name, rates[name])]));
   const drawing = figure();
   const overall = el('b');
   const rest = el('span');
@@ -138,7 +152,10 @@ export function bodyPanel(ctx) {
   node.update = () => {
     const { body } = ctx.state;
     drawing.update(body);
-    for (const name of PARTS) readouts[name].update(body.parts[name]);
+    for (const name of PARTS) {
+      readouts[name].update(body.parts[name]);
+      rates[name].update(regenOf(body, name));
+    }
     setText(overall, `${Math.floor(total(body) * 100)}%`);
     const { heal, mend } = restNeeded(body);
     const longest = Math.max(heal, mend);

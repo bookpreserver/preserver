@@ -39,7 +39,7 @@
 
 .body {
   display: grid;
-  grid-template-columns: 1fr minmax(110px, 146px) 1fr;
+  grid-template-columns: 1fr clamp(110px, 36vw, 146px) 1fr;
   gap: 8px;
 }
 
@@ -101,12 +101,46 @@
 }
 
 .readout .bar,
+.healing,
 .wounds {
   grid-column: 1 / -1;
 }
 
 .readout .bar {
   height: 4px;
+}
+
+/* Little room beside the figure on a phone. */
+.body .readout {
+  column-gap: 4px;
+}
+
+.body .readout > span:first-child {
+  font-stretch: 72%;
+}
+
+/* At home, the bar and what the part heals a second. The size stays the same without a rate. */
+.healing {
+  display: flex;
+  height: 14px;
+  align-items: center;
+  gap: 5px;
+}
+
+.healing .bar {
+  flex: 1;
+}
+
+.rate {
+  width: 42px;
+  color: var(--lime);
+  font-size: 12px;
+  font-stretch: 85%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .readout.hurt .bar i,

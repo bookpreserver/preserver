@@ -268,6 +268,12 @@ export function shouldLeave(body, leaveAt) {
     || PARTS.some((name) => body.parts[name].bleed === 2);
 }
 
+/** HP per second that a part gets back by rest at home as it is now: 0 when it is full. */
+export function regenOf(body, name) {
+  const full = RULES.hp[name];
+  return body.parts[name].hp < full ? full / RULES.home.refill : 0;
+}
+
 /** Rest at home. Only HP, meters, the painkiller and the mend timer depend on how long. */
 export function recover(body, seconds) {
   const { refill, mend, supplies } = RULES.home;
@@ -275,7 +281,7 @@ export function recover(body, seconds) {
     const part = body.parts[name];
     part.max = RULES.hp[name];
     part.bleed = 0;
-    part.hp = Math.min(part.max, part.hp + (part.max * seconds) / refill);
+    part.hp = Math.min(part.max, part.hp + regenOf(body, name) * seconds);
   }
   for (const meter of ['food', 'water']) {
     const raised = Math.min(supplies, body[meter] + (supplies * seconds) / refill);
@@ -293,10 +299,12 @@ export function recover(body, seconds) {
 
 /** Seconds of rest at home until HP is full, and until fractures and zeroed parts are mended. */
 export function restNeeded(body) {
-  const { refill, mend } = RULES.home;
-  const missing = PARTS.map((name) => 1 - body.parts[name].hp / RULES.hp[name]);
+  const times = PARTS.map((name) => {
+    const rate = regenOf(body, name);
+    return rate && (RULES.hp[name] - body.parts[name].hp) / rate;
+  });
   return {
-    heal: Math.max(0, ...missing) * refill,
-    mend: unmended(body).length ? mend - body.mend : 0,
+    heal: Math.max(...times),
+    mend: unmended(body).length ? RULES.home.mend - body.mend : 0,
   };
 }

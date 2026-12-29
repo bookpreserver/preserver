@@ -1,13 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import B, { PARTS } from '../../src/data/balance.js';
 import { ITEMS } from '../../src/data/items.js';
+import { regenOf } from '../../src/sim/body.js';
 import { gridInside, makeGear, makeGun } from '../../src/sim/equipment.js';
 import { placedShape } from '../../src/sim/grid.js';
 import { checkGo } from '../../src/sim/home.js';
 import { xpToNext } from '../../src/sim/xp.js';
 import { newState } from '../../src/state/state.js';
-import { atBothSizes, button, eventually, KEY, open, saved, seen, SIZES, snapshot, tab } from './helpers.js';
+import { running } from './games.js';
+import { atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, tab } from './helpers.js';
 
 const ELSEWHERE = 'Preserver is open in another tab. Tap to play here.';
 const NOT_SAVING = "This browser isn't saving your progress.";
@@ -717,6 +720,98 @@ atBothSizes('a browser that blocks storage plays on, and says so once', () => ({
   assert.equal(await cash(page), '$45');
   await page.waitForTimeout(5500);
   assert.equal(await page.getByText(NOT_SAVING).count(), 0);
+});
+
+/** Keeps the game that the page saves as window.game. */
+function keepGame() {
+  const { stringify } = JSON;
+  JSON.stringify = (value, ...rest) => {
+    if (value?.body) window.game ??= value;
+    return stringify(value, ...rest);
+  };
+}
+
+/** The part of the runner's body with this name. */
+const readout = (page, name) => page.locator('.stage .readout').filter({ has: page.getByText(name, { exact: true }) });
+
+/** Every part hurt; the parts with two injuries have the longest list there is at home. */
+function battered({ body }) {
+  for (const name of PARTS) body.parts[name].hp /= 2;
+  for (const name of ['armL', 'armR', 'legL', 'legR']) Object.assign(body.parts[name], { hp: 0, zero: true, broken: true });
+}
+
+atBothSizes('each hurt part shows what it heals a second at home, until it is full', () => ({
+  init: keepGame,
+  state: game(({ body }) => {
+    body.parts.chest.hp -= 10; // too little for a medkit to be offered
+    Object.assign(body.parts.legL, { hp: 0, zero: true });
+  }),
+}), async (page) => {
+  const { body } = await saved(page);
+  const rates = page.locator('.stage .rate');
+  for (const [name, text] of [['chest', 'Chest'], ['legL', 'Left leg']]) {
+    const rate = regenOf(body, name).toFixed(2);
+    await seen(readout(page, text).getByText(`+${rate}/s`, { exact: true }));
+    assert.equal(await readout(page, text).getByText(`heals ${rate} HP a second`, { exact: true }).count(), 1);
+  }
+  assert.equal(await readout(page, 'Head').locator('.rate').textContent(), '');
+  assert.equal((await rates.allTextContents()).filter(Boolean).length, 2);
+  assert.equal(await page.locator('.stage').locator('[aria-live], [role=status]').count(), 0);
+
+  const places = () => page.locator('.stage, .stage .readout, .stage .readout .bar, .stage .readout b, .home > *').evaluateAll((nodes) => (
+    nodes.map((node) => { const { x, y, width, height } = node.getBoundingClientRect(); return [x, y, width, height]; })));
+  await snapshot(page);
+  const before = await places();
+  await page.evaluate(() => { const { chest } = window.game.body.parts; chest.hp = chest.max; });
+  await eventually(async () => (await rates.allTextContents()).filter(Boolean).length === 1, 'the full chest shows no rate');
+  assert.deepEqual(await places(), before);
+});
+
+for (const width of [320, 360, 375, 390, 1000, 1280]) {
+  test(`the healing rates fit beside the longest lists of injuries (${width} wide)`, async () => {
+    const { page, close, problems } = await open({ width, height: 800, state: game(battered) });
+    try {
+      for (const minutes of [7, 15, 45, 600]) {
+        await page.evaluate(async (refill) => {
+          const { default: rules } = await import('/src/data/balance.js');
+          rules.body.home.refill = refill;
+        }, minutes * 60);
+        const head = `+${Math.max(0.01, B.body.hp.head / (minutes * 60)).toFixed(2)}/s`;
+        await seen(readout(page, 'Head').getByText(head, { exact: true }));
+        const { shown, wrong } = await page.evaluate(() => {
+          const boxOf = (node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect();
+          };
+          const parts = [...document.querySelectorAll('.stage .readout')];
+          const cut = parts.flatMap((part) => {
+            const { left, right, top, bottom } = part.getBoundingClientRect();
+            const [name, hp, rate, wounds] = [':scope > span', 'b', '.rate > span', '.wounds'].map((what) => part.querySelector(what));
+            const texts = [name, hp, rate, wounds].filter((node) => node.getClientRects().length).map((node) => [node.textContent, boxOf(node)]);
+            const bar = part.querySelector('.bar').getBoundingClientRect();
+            const problemsHere = texts.filter(([, box]) => box.left < left - 0.6 || box.right > right + 0.6 || box.top < top - 2 || box.bottom > bottom + 2).map(([text]) => `${text} sticks out`);
+            if (boxOf(name).right > boxOf(hp).left) problemsHere.push(`${name.textContent} meets its HP`);
+            if (bar.right > boxOf(rate).left || bar.width < 25) problemsHere.push(`${name.textContent}: a bar of ${bar.width}`);
+            return problemsHere;
+          });
+          return { shown: parts.map((part) => part.querySelector('.rate > span').textContent), wrong: cut };
+        });
+        assert.deepEqual(wrong, [], `${minutes} minutes`);
+        assert.ok(shown.length === PARTS.length && shown.every((text) => /^\+\d\.\d\d\/s$/.test(text) && text !== '+0.00/s'), shown.join());
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
+atBothSizes('no healing rate shows during a run', () => ({ state: running(({ run }) => run, ({ body }) => { body.parts.legL.hp = 30; }) }), async (page) => {
+  await seen(runScreen(page).getByText('Left leg', { exact: true }));
+  assert.equal(await page.locator('.rate').filter({ visible: true }).count(), 0);
+  assert.equal(await runScreen(page).getByText('a second').count(), 0);
 });
 
 /** A little of everything, to see that it all fits. */

@@ -301,7 +301,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 
 ## 10. Home screen
 
-- **Runner:** body diagram, food and water, gear, rig, backpack supplies.
+- **Runner:** body diagram, food and water, gear, rig, backpack supplies. Beside each part that is not full, the HP it heals per second at home. *(Added on 2026-12-29 at the user's request.)*
 - **Loadout:** save one loadout of gear, ammo, magazines and supplies, and refill it from storage in one tap.
 - **Standing orders:** keep list and "head out when hurt".
 - **Storage:** everything you own, no limit. Sell, eat, drink, treat, read or study.
