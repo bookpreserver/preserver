@@ -86,7 +86,7 @@ A fourth tab: Runner, Storage, Skills, Shop. The skills first, then the masterie
 
 ## 8. Saves
 
-Save version 3. Versions 1 and 2 load: skills start at 0; magazines in storage count as full, as they do today; containers of a run in progress are unlocked, and tools keep working for that run's containers as unlocked ones.
+Save version 3. Versions 1 and 2 load: skills start at 0; magazines in storage are filled from the loose rounds there at once, as heading out did until now; containers of a run in progress are unlocked, and tools keep working for that run's containers as unlocked ones.
 
 ## 9. Balance
 
