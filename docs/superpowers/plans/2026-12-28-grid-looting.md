@@ -146,10 +146,11 @@ test('hurt runners abandon a search; a full backpack does not cut one short', ..
 **Files:** Modify `src/data/{balance,maps,items,guards}.js`, `src/sim/world.js`, `tools/{simulate,careers,guns,report}.js`, `tests/sim/balance.test.js`.
 
 **Targets**, all measured by `npm run simulate`:
-- Every section 12 target of the run spec.
+- Every section 12 target of the run spec. Runs take 2.5 to 4 minutes at every level.
+- Walking is at most 45% of a typical run, and the median run's longest stretch of only walking is at most 20 seconds.
 - A typical container takes 5 to 10 seconds; searching is at most 45% of a typical run; a healthy runner without heavy gear never waits more than 3 seconds between reveals while searching.
 - Containers hold 3 to 6 items, with an occasional nearly empty one.
-- Money and XP per run and per hour, by level, stay within 15% of the baseline measured at commit `2d08a82` with the same simulator.
+- Money and XP per hour, by level, stay within 15% of the baseline measured at commit `2d08a82` with the same simulator.
 - The backpack is a real choice: at level 4 with a medium backpack, 20 to 60% of runs end because it is full, and at least 10% of found guns are left behind.
 - Every area still opens as the run spec says.
 

@@ -339,7 +339,7 @@ While the game is open, the runner treats themselves from storage, refills the l
 - The same runner with one magazine and no spare rounds: earns clearly less per run and heads out early.
 - With a sensible loadout, ammo is the reason for heading out in 5-20% of runs.
 - Every gun is the best choice in at least one realistic situation, counting ammo cost.
-- A typical run lasts 4-10 minutes.
+- A typical run lasts 2.5-4 minutes (was 4-10; changed with [grid looting](2026-12-28-grid-looting-design.md)).
 - No sequence of deaths leaves a player unable to start another run.
 
 **Checked by rules tests**
