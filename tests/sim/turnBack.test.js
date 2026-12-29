@@ -214,7 +214,7 @@ test('the warning always matches what really happens at the start of a run', () 
     const really = reallyTurnsBack(state);
     const expected = ['food', 'water'].includes(turnsBack) ? 'supplies' : turnsBack ?? null;
     // With every area too dangerous they turn back at once, before running out of anything on the way.
-    if (really === 'clear') assert.ok([null, 'supplies'].includes(expected), `${expected}, but ${really}`);
+    if (['clear', 'worn'].includes(really)) assert.ok([null, 'supplies'].includes(expected), `${expected}, but ${really}`);
     else assert.equal(expected, really, JSON.stringify(state));
     assert.equal(Boolean(warning), Boolean(turnsBack));
     seen[turnsBack ?? 'fine'] = (seen[turnsBack ?? 'fine'] ?? 0) + 1;

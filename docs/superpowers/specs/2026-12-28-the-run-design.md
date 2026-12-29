@@ -93,7 +93,7 @@ The same four areas as 1.0, with about 1.5 times the walking distance and contai
 
 - Locked areas are visible and labelled "Opens at level N".
 - The runner goes to the hardest area they can handle first, then works down, nearest container first within an area. **(call, changed from easiest first during balancing: packs filled up before the harder areas were ever reached)**
-- **The runner skips an area whose guards badly outmatch their current gear and health.** The map labels it "Too dangerous with this gear". **(call)**
+- **The runner skips an area whose guards badly outmatch their current gear and health.** The map labels it "Too dangerous with this gear", or "Too dangerous while hurt" if only their wounds are the reason. **(call)**
 - Containers and guards are placed afresh every run.
 - The eight 1.0 container types stay, with their item biases, cash and gear odds. Their noise values go. The hidden cache isn't placed until step 3.
 - The lootbox reveal stays and never pauses the run.

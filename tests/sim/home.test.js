@@ -1411,6 +1411,7 @@ test('run again stops after any other run that opened and beat nothing, and only
   // Turning back for the runner's own sake is the real reason, whatever was skipped.
   const turnedBack = (leaving) => ended((run) => { Object.assign(run, { leaving, skipped: { 0: 'danger', 1: 'danger', 2: 'danger', 3: 'level' } }); });
   assert.deepEqual(turnedBack('hurt'), [false, 'Your runner was too hurt to go on.']);
+  assert.deepEqual(turnedBack('worn'), [false, 'Your runner was hurt and out of medkits.']);
   assert.deepEqual(turnedBack('ammo'), [false, 'Your runner was low on ammo.']);
   assert.deepEqual(turnedBack('supplies'), [false, 'Your runner ran out of food or water.']);
   assert.deepEqual(turnedBack('clear'), [false, TOO_DANGEROUS]);

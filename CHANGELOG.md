@@ -11,7 +11,7 @@ After playing step 1 you said looting was too slow. Containers now open as grids
 - **Backpacks** are 4×4, 5×5 and 6×6, and **rigs** 4×3, 4×4 and 4×5. Without one it is 4×2.
 - **The backpack is full** when no 1×2 is left. One thing that doesn't fit no longer sends the runner home.
 - **The loadout** at home shows the same grids and says what won't fit. Storage and Shop show sizes, such as 2×2.
-- **Shorter runs on a smaller map:** 2 to 3 minutes on average instead of 5 to 8, and a bit less with the free kit. A run pays less, and an hour about the same.
+- **Shorter runs on a smaller map:** 2 to 3 minutes on average instead of 5 to 8, and a bit under 2 with the free kit or with shop gear at level 4. A run pays less, and an hour about the same.
 - **Walking is 40% faster,** which takes it from 29 to 46% of a run down to 24 to 38%.
 - **The first Rare comes early:** in your third run at the median. ValuMart and the gallery hold more of them. About 1 in 10 careers reaches level 4 without one, where it was half.
 
@@ -27,7 +27,7 @@ After playing step 1 you said looting was too slow. Containers now open as grids
 - **Guards walk about** near their posts instead of standing still.
 - **On the way out the runner avoids fights.** They go round guards where they can, open only containers that guards don't come near, and drop a search if guards get close. After 90 seconds they walk straight out. Out of 100 runners who head out, fewer than 1 gets into a fight on the way, where there were 18 to 57 fights.
 
-- **They know when to stop.** A runner who is hurt and has used up the medkits they packed leaves an area whose guards are too much for them now: "Heading out: hurt and out of medkits". This doesn't apply to runners who packed no medkit, or with "head out when hurt" off.
+- **They know when to stop.** A runner who is hurt and has used up the medkits they packed leaves an area whose guards are too much for them now: "Heading out: hurt and out of medkits". They don't choose such an area either, and the map then says "Too dangerous while hurt". This doesn't apply to runners who packed no medkit, or with "head out when hurt" off.
 
 ### At home
 
@@ -60,9 +60,9 @@ There are 118 targets, and 16 of them are not met. They are listed as still to d
 | XP per open hour, levels 4-6 | within 15% of before | 16.3% lower |
 | Guns that are the best choice somewhere | all 16 | 14, not the SMG and the machine pistol |
 
-**Too close to call:** money per hour of running at levels 11-12 is 13.1% higher than before, and XP per hour of running at levels 13-16 is 14.5% higher, against a limit of 15%. On other seeds they were over.
+**Too close to call:** money per hour of running at levels 11-12 is 13.1% higher than before, and XP per hour of running at levels 13-16 is 14.5% higher, against a limit of 15%. On other seeds they were over. Rare and better finds per hour of running at levels 4-6 are 19.6% more frequent, against a limit of 25%, but about 26% on average over 16 other seeds, 10 of them over the limit. You asked for more of them, so that stays.
 
-**The medium backpack is no longer a trap.** Before this rule the runner judged an area only when choosing it. The medium backpack kept them out for more fights, and by the fifth the medkits were used up: 64.5% got out against 85.4% with the small one, and a run brought 7% less. Now it is 87.3% against 93.4%, and a run brings 9% more. The new rule makes runs with good gear safer than the target of 75 to 85%. Whether to change that target is up to you, with skills and locks.
+**The medium backpack is much less of a risk.** Before this rule the runner judged an area only when choosing it. The medium backpack kept them out for more fights, and by the fifth the medkits were used up: 64.5% got out against 85.4% with the small one, and a run brought 7% less. Now it is 87.3% against 93.4%, and a run brings 9% more. That is still 6.1 points below the small one, where at most 5 are wanted. The new rule makes runs with good gear safer than the target of 75 to 85%. Whether to change that target is up to you, with skills and locks.
 
 ### How it was checked
 
@@ -83,7 +83,7 @@ These are the lines of section 10, "Done when", of [the design](docs/superpowers
 
 - [ ] You say looting is no longer too slow. **Open.**
 
-**The whole suites:** `npm test` 519 pass. `npm run test:balance` 101 pass and 18 are still to do: the 16 misses and the two too close to call. `npm run e2e` 466 pass.
+**The whole suites:** `npm test` 521 pass. `npm run test:balance` 100 pass and 19 are still to do: the 16 misses and the three too close to call. `npm run e2e` 466 pass.
 
 ## 2.0.0, step 1: the run (2026-12-28)
 

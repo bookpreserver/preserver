@@ -155,7 +155,7 @@ Retuned with the simulator, so faster looting doesn't break the rest:
 - Money and XP per hour at each level stay within 15% of what they were before this change, per hour of running and per hour the game is open, which counts resting at home. Each run pays less, because it is shorter.
 - Rare and better finds per hour of running stay within 25% of what they were, and so do guns and gear. At levels 1-3 the next line but one replaces this for Rare and better finds.
 - **Walking is faster:** 4.5 units per second instead of 3.2 (changed on 2026-12-29 at the user's request: "Walking could be faster"). Walking went from 29 to 46% of a run down to 24 to 38%, and runs got 12 to 16% shorter, the next rule included.
-- **Leaving when worn down** (added on 2026-12-29): a runner below 85% health who has used up every medkit they packed takes on less danger, 0.6 instead of 1. They leave an area above that and don't choose one. Fights and searches are finished first. It doesn't apply to a runner who packed no medkit, such as with the free kit, or with "head out when hurt" off. The game says "Heading out: hurt and out of medkits".
+- **Leaving when worn down** (added on 2026-12-29): a runner below 85% health who has used up every medkit they packed takes on less danger, 0.6 instead of 1. They don't choose an area above that. If they get worn down in the middle of one they go home, even if a safer area is open. Fights and searches are finished first. It doesn't apply to a runner who packed no medkit, such as with the free kit, or with "head out when hurt" off. The game says "Heading out: hurt and out of medkits", and the map labels an area they stay out of only for this "Too dangerous while hurt".
 - **The first Rare comes early:** in run 3 or 4 for the median career, and at most 12% of careers reach level 4 without one (added on 2026-12-29 at the user's request: "I'm level 4 and have only ran into uncommons no rares yet"). About half had none before. ValuMart and the gallery hold more Rares, mostly fancy food and wine. Measured: run 3, and 10.7%. This outranks the baseline at levels 1-3, where Rare and better finds are now 3.4 times as frequent per hour.
 - An upgrade is no trap: with the medium backpack, survival is at most 5 points below the small one and a run brings at least as much (added on 2026-12-29).
 - Backpacks keep the sizes in section 5.
@@ -182,13 +182,13 @@ Retuned with the simulator, so faster looting doesn't break the rest:
 | XP per open hour, levels 4-6 | within 15% | 16.3% lower |
 | Guns that are the best choice somewhere | all 16 | 14, not the SMG and the machine pistol |
 
-**The medium backpack is no longer a trap.** Before this rule the runner judged an area only when choosing it. The medium backpack kept them out for more fights, and by the fifth the medkits were used up: 64.5% got out against 85.4% with the small one, and a run brought 7% less. Now it is 87.3% against 93.4%, and a run brings 9% more. The rule takes survival with shop gear further above its 75 to 85%. That target stays as it is, and whether to set it again is decided with skills and locks. Over whole careers survival rises by 0 to 3 points.
+**The medium backpack is much less of a risk, but still misses its target.** Before this rule the runner judged an area only when choosing it. The medium backpack kept them out for more fights, and by the fifth the medkits were used up: 64.5% got out against 85.4% with the small one, and a run brought 7% less. Now it is 87.3% against 93.4%, which is 6.1 points where at most 5 are wanted, and a run brings 9% more. The rule takes survival with shop gear further above its 75 to 85%. That target stays as it is, and whether to set it again is decided with skills and locks. Over whole careers survival rises by 0 to 3 points.
 
 Most deaths at level 4 with shop gear are by bleeding now, since the rule prevents more of the others. Both have become rarer.
 
 Run length is missed by more since walking is faster. More containers don't win it back: a full backpack, wounds or low ammo end most runs first.
 
-Too close to call: money per hour of running at levels 11-12 is 13.1% higher and XP per hour of running at levels 13-16 is 14.5% higher. Both were over the limit on other seeds.
+Too close to call: money per hour of running at levels 11-12 is 13.1% higher and XP per hour of running at levels 13-16 is 14.5% higher. Both were over the limit on other seeds. Rare and better finds per hour of running at levels 4-6 are 19.6% more frequent, but about 26% on average over 16 other seeds, 10 of them over the limit of 25%. The user asked for more Rares, so this isn't tuned down.
 
 ## 8. Saves
 

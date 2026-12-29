@@ -31,6 +31,9 @@ test('areaStatus says what is locked, too dangerous, finished and still to open'
   assert.deepEqual(areas.map(({ text }) => text), [
     `1 of ${rest.length + 1} opened`, 'Too dangerous with this gear', 'Everything opened', 'Opens at level 12',
   ]);
+  run.skipped[1] = 'worn';
+  const { state: why, text, isOut } = areaStatus(state)[1];
+  assert.deepEqual([why, text, isOut], ['worn', 'Too dangerous while hurt', true]);
   assert.deepEqual(areas.map(({ name }) => name), MAPS.blocks.areas.map(({ name }) => name));
   assert.equal(areas[0].groups, run.groups.filter(({ area }) => area === 0).length - 1);
 });

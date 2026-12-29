@@ -25,6 +25,7 @@ const MISSED = {
 };
 /** Met here by less than the sample can tell, and missed on other seeds. Counted as still to do. */
 const TOO_CLOSE = {
+  'Rare or better finds per hour of running, levels 4-6': 0.196, // about 0.26 on average over 16 other seeds, 10 of them over the limit
   'money per hour of running, levels 11-12': 0.131,
   'XP per hour of running, levels 13-16': 0.145,
 };

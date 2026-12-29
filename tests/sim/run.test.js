@@ -6,7 +6,8 @@ import { ITEMS } from '../../src/data/items.js';
 import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
-import { beginRun, finishRun, stepRun } from '../../src/sim/run.js';
+import { beginRun, finishRun, stepRun, willFindDanger } from '../../src/sim/run.js';
+import { areaStatus } from '../../src/sim/watch.js';
 import { leavingText, leftText } from '../../src/sim/nowText.js';
 import { makeGear, makeGun, sellPrice } from '../../src/sim/equipment.js';
 import { bagWith, isFull, isValid, place } from '../../src/sim/grid.js';
@@ -364,6 +365,35 @@ test('a worn runner chooses only among the safer areas', () => {
   };
   assert.equal(firstOpened(false), 1);
   assert.equal(firstOpened(true), 3);
+});
+
+test('a worn runner with no safe area left to choose says they are hurt, not that their gear is too weak', () => {
+  const choosing = (kinds) => {
+    const state = wornRun({ kinds });
+    state.run.area = null;
+    play(state, () => state.run.leaving);
+    const { skipped, leaving, now } = state.run;
+    const label = areaStatus(state)[1].text;
+    play(state);
+    return [skipped[1], leaving, now, label, leftText(state.last.leaving, state.last.tooDangerous)];
+  };
+  assert.deepEqual(choosing(['drone', 'drone']), [
+    'worn', 'worn', 'Heading out: hurt and out of medkits', 'Too dangerous while hurt', 'Headed out: hurt and out of medkits',
+  ]);
+  // Too much for anyone with this gear.
+  assert.deepEqual(choosing(['riot', 'riot']), [
+    'danger', 'clear', 'Heading out: every open area left is too dangerous', 'Too dangerous with this gear',
+    'Headed out: every open area left was too dangerous',
+  ]);
+});
+
+test('go and run again give the reason of a runner who is worn at the start', () => {
+  const state = wornRun();
+  state.run.area = null;
+  state.again = true;
+  assert.ok(willFindDanger(state));
+  play(state);
+  assert.deepEqual([state.again, state.againOff], [false, 'Your runner was hurt and out of medkits.']);
 });
 
 test('hurt is checked after treatment and only when the order is on', () => {

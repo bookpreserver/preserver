@@ -55,7 +55,7 @@ function setOut(state, mapId, supplies, build) {
     target: null, // a container's id or 'exit'
     area: null, // the area being searched, as an index
     search: null, // the latest container or drops opened, from newSearch; kept until the next
-    skipped: {}, // area index: 'level' or 'danger'
+    skipped: {}, // area index: 'level', 'danger', or 'worn' if it is only too dangerous for someone worn
     leaving: null, // the reason to head out
     leftFrom: null, // where the way out starts
     leftAt: null, // and when
@@ -109,7 +109,7 @@ export function turnsBack(state, mapId, supplies) {
 export function willFindDanger(state) {
   const trial = structuredClone(state); // the run's randomness is in it, so this is what will happen
   while (trial.run && !trial.run.leaving && !trial.run.target) stepRun(trial);
-  return Boolean(trial.run) && text.isTooDangerous(trial.run);
+  return Boolean(trial.run) && (trial.run.leaving === 'worn' || text.isTooDangerous(trial.run));
 }
 
 /** Advances the run by one tick and returns what happened, for the screen. */
@@ -364,7 +364,7 @@ function decide(state, events) {
   if (run.leaving && run.leaving !== 'hurt' && shouldLeave(state.body, state.orders.leaveAt)) run.target = 'exit';
   run.target ??= run.leaving ? nextOnWayOut(state) : nextContainer(state);
   if (!run.target) {
-    leave(run, 'clear', events);
+    leave(run, Object.values(run.skipped).includes('worn') ? 'worn' : 'clear', events);
     run.target = 'exit';
   }
   if (run.leaving) planWay(state);
@@ -539,7 +539,11 @@ function updateSkipped(state) {
   run.skipped = {};
   areasOf(run).forEach((area, index) => {
     if (area.level > level) run.skipped[index] = 'level';
-    else if (closedIn(run, index).length && areaDanger(state, index) > dangerLimit(state)) run.skipped[index] = 'danger';
+    else if (closedIn(run, index).length) {
+      const risk = areaDanger(state, index);
+      if (risk > RULES.dangerLimit) run.skipped[index] = 'danger';
+      else if (risk > dangerLimit(state)) run.skipped[index] = 'worn';
+    }
   });
 }
 
