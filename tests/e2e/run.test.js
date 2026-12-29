@@ -459,7 +459,7 @@ atBothSizes('names of areas are drawn under guards, containers and the runner, s
 }), async (page) => {
   const order = await page.evaluate(async () => {
     const { drawMap } = await import('/src/ui/mapCanvas.js');
-    const { createFx, guardSpot, trackRunner } = await import('/src/ui/mapFx.js');
+    const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
     const state = JSON.parse(localStorage.getItem('preserver.v2'));
     const { run } = state;
     const canvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 700, ratio: 1 }); // all of the map, with every name
@@ -475,7 +475,7 @@ atBothSizes('names of areas are drawn under guards, containers and the runner, s
     const names = steps.flatMap((step, i) => (step === 'name' ? [i] : []));
     return {
       containers: places(run.containers.map(({ x: left, y }) => [left, y])),
-      guards: places(run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(run, group, i)))),
+      guards: places(run.groups.flatMap((group) => group.guards.map((_, i) => fx.guards[`${group.id}:${i}`].spot))),
       names,
       runner: steps.lastIndexOf(run.pos.join()),
     };

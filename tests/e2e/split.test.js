@@ -218,7 +218,10 @@ test('nothing depends on the height that changes with the bars of a phone browse
     for (const [line] of css.matchAll(/^.*\d(?<!s)vh\b.*$/gm)) assert.match(line, /--tall: 100vh;/, line);
   }
   const css = await readFile(new URL('../../css/run.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /\((max-width|min-height): /, 'a width between two whole numbers would match neither side');
+  for (const [query] of css.matchAll(/@media [^{]*/g)) {
+    assert.doesNotMatch(query, /[<>]/, 'older Safari drops these queries whole');
+    assert.doesNotMatch(query, /\((max-width|min-height): \d+px\)/, 'a width between two whole numbers would match neither side');
+  }
 });
 
 test('at a fraction of a pixel under the split everything is stacked', async () => {
@@ -387,7 +390,7 @@ for (const [width, height] of [[360, 640], [375, 812], [568, 320], [1280, 800]])
 atBothSizes('no name of an area covers a container, a guard or the exit', () => ({ state: inArea(0) }), async (page) => {
   const { covered, names } = await page.evaluate(async () => {
     const { drawMap } = await import('/src/ui/mapCanvas.js');
-    const { createFx, guardSpot, trackRunner } = await import('/src/ui/mapFx.js');
+    const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
     const { MAPS: maps } = await import('/src/data/maps.js');
     const state = JSON.parse(localStorage.getItem('preserver.v2'));
     const { run } = state;
@@ -399,7 +402,7 @@ atBothSizes('no name of an area covers a container, a guard or the exit', () => 
     let steps = [];
     x.fillRect = (...box) => { if (x.fillStyle === 'rgba(7, 9, 10, 0.78)') steps.push({ box }); fillRect.apply(x, box); };
     x.translate = (...at) => { steps.push({ at: at.join() }); translate.apply(x, at); };
-    const things = [[...exit], ...run.containers.map((box) => [box.x, box.y]), ...run.groups.flatMap((group) => group.guards.map((_, i) => guardSpot(run, group, i)))];
+    const things = [[...exit], ...run.containers.map((box) => [box.x, box.y])];
     const report = { covered: [], names: 0 };
     for (let px = 2; px < w; px += 10) {
       for (let py = 2; py < h; py += 9) {
@@ -413,7 +416,7 @@ atBothSizes('no name of an area covers a container, a guard or the exit', () => 
         steps.forEach(({ box }, i) => {
           if (!box) return;
           report.names += 1;
-          for (const [tx, ty] of things) {
+          for (const [tx, ty] of [...things, ...Object.values(fx.guards).map(({ spot }) => spot)]) {
             const [sx, sy] = [(tx - cx) * scale + mx, (ty - cy) * scale + my];
             const isUnder = sx > box[0] && sx < box[0] + box[2] && sy > box[1] && sy < box[1] + box[3];
             // Drawn after the name, it is on top of it.

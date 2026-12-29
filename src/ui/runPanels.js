@@ -88,6 +88,10 @@ export function gunPanel() {
   return node;
 }
 
+/** Hurt enough to leave for, or the head or chest as low as its bar shows it, whatever the orders. */
+const isBadlyHurt = ({ body, orders }) => shouldLeave(body, orders.leaveAt)
+  || ['head', 'chest'].some((name) => body.parts[name].hp / body.parts[name].max < B.body.critical);
+
 /**
  * Overall health and loaded rounds, for the head line of a phone, where the panels for them can be out of view.
  * What is badly hurt or empty has a mark and stands out.
@@ -110,7 +114,7 @@ export function conditionLine() {
   node.update = (state) => {
     const parts = Object.values(state.body.parts);
     const sum = (key) => Math.ceil(parts.reduce((all, each) => all + each[key], 0));
-    hp.update(`${sum('hp')}/${sum('max')}`, shouldLeave(state.body, state.orders.leaveAt), ', badly hurt');
+    hp.update(`${sum('hp')}/${sum('max')}`, isBadlyHurt(state), ', badly hurt');
     const gun = gunInHand(state);
     const { size = 0, rounds = 0 } = gun?.loaded ?? {};
     loaded.update(gun ? `${rounds}/${size}` : 'No gun', !rounds, gun ? ' rounds loaded, empty' : '');

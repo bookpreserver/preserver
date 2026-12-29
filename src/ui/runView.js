@@ -40,7 +40,7 @@ function mapPanel(ctx, box) {
   let fx = createFx({ reduced: REDUCED.matches, clock });
   REDUCED.addEventListener('change', () => { fx = createFx({ reduced: REDUCED.matches, clock }); });
   const isWatched = () => Boolean(ctx.state.run) && !document.hidden && !canvas.closest('[hidden]');
-  let tied = null; // { key, run, spot, away } of what the window belongs to, with how far the runner was from it
+  let tied = null; // { key, run, spot } of what the window belongs to
   let isPlaced = false;
   fitCanvas(canvas, () => {
     isPlaced = false;
@@ -72,7 +72,7 @@ function mapPanel(ctx, box) {
         canvas: [width, height], size, most: [size[0], size[1] + rows * square],
         keep: [boxAt(tied.spot, 2), boxAt(standsAt({ ...fx, larger: largerAt(camera.scale) }, tied.spot), 2)],
         room: boxOf(rect),
-        guards: run.groups.filter((group) => isHere(group) && !group.done).map(({ x, y }) => boxAt([x, y], 3)),
+        guards: run.groups.filter((group) => isHere(group) && !group.done).map(({ x, y, guards }) => boxAt([x, y], guards.length > 1 ? 4.5 : 3)),
         others: [...run.containers.filter((container) => isHere(container) && !container.open).map(({ x, y }) => boxAt([x, y], 1.7)), boxAt(exit, 3)],
         rest: areas.filter((area) => area.rect !== rect).map((area) => boxOf(area.rect)),
         isNear: frame.isWhole,
@@ -91,7 +91,7 @@ function mapPanel(ctx, box) {
     const { run } = ctx.state;
     // Two runs in a row can search something with the same number.
     if (key !== (tied?.key ?? null) || (tied && tied.run !== run)) {
-      tied = key && { key, run, spot: spotOf(run, search), away: Infinity };
+      tied = key && { key, run, spot: spotOf(run, search) };
       isPlaced = false;
       fx.window = null;
     }
@@ -99,15 +99,14 @@ function mapPanel(ctx, box) {
     box.classList.toggle('unplaced', !isPlaced);
   };
 
-  /** Whether the runner is on the way to the window, and nearly there. To be asked after every step. */
-  node.isMet = () => {
-    if (!fx.window || !fx.runner || !fx.camera) return false;
+  /** Whether the runner is on the way to the window that lingers, and nearly there. To be asked after every step. */
+  node.isMet = (lingering) => {
+    if (!lingering || !fx.window || !fx.runner || !fx.camera) return false;
     const [x, y] = projection(fx.camera, fx.frame)(fx.runner);
     const [toX, toY] = nearest(fx.window.box, [x, y]);
     const away = Math.hypot(toX - x, toY - y);
-    const isCloser = away < tied.away - 1;
-    tied.away = Math.min(tied.away, away);
-    return isCloser && away < CLEAR * fx.camera.scale * fx.larger + 8;
+    lingering.away ??= away;
+    return away < lingering.away - 1 && away < CLEAR * fx.camera.scale * fx.larger + 8;
   };
 
   let isDrawing = false;
@@ -217,7 +216,7 @@ export function runView(ctx) {
   let finds = []; // the latest to show moving
   let pickFind;
   let search = null; // the one last seen
-  let lingering = null; // { search, until }: what is all identified, still on screen
+  let lingering = null; // { search, until, away }: what is all identified, still on screen, and how far the runner was from it
   let money = null; // the latest found, as { from, cash, coins }
 
   const node = el('div', { class: 'run', role: 'group', 'aria-label': 'Run in progress' },
@@ -276,7 +275,7 @@ export function runView(ctx) {
     const { pack: { stacks }, rig: { stacks: rigged, held } } = state.run;
     const bags = [[pack.grid, stacks], [rig.grid, rigged], [rig.heldGrid, held]];
     const before = new Set(bags.flatMap(([grid, list]) => list.filter((stack) => grid.itemOf(stack))));
-    const isMet = map.isMet();
+    const isMet = map.isMet(lingering);
     if (performance.now() >= lingering?.until || isMet) lingering = null;
     const { phase, target } = state.run;
     const isSearching = phase === 'open' || phase === 'identify';

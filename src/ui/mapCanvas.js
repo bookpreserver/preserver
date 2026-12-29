@@ -241,11 +241,11 @@ export function drawMap(canvas, state, fx) {
   const [width, height] = [canvas.width / ratio, canvas.height / ratio];
   expire(fx, now);
   moveRunner(fx, state, dt);
-  moveGuards(fx, state, dt, now);
   moveCamera(fx, run, width, height, gone);
 
   const { scale } = fx.camera;
   fx.larger = largerAt(scale);
+  moveGuards(fx, state, dt, now);
   const { port, hud } = fx.frame;
   const steady = projection(fx.camera, fx.frame);
   const [sx, sy] = shakeAt(fx, now);

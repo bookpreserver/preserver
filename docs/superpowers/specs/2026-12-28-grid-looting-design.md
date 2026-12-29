@@ -125,7 +125,7 @@ On a phone held upright the map is on top and what the runner has is below it. T
 
 - While the runner is in a room, all of that room is in view, also in a fight. There is no zooming in.
 - Where the whole map fits at a readable size, all of it is shown and the camera stands still.
-- Guards are drawn where the rules have them at that moment, also between two steps, so they glide at every speed.
+- Guards are drawn where the rules have them at that moment, also between two steps, so they glide at every speed. Those of one group are drawn far enough apart to be counted, and within the walls.
 - Between rooms the camera shows where the runner left and the room they head for. It glides there once; with reduced motion it cuts.
 - The small map and the room's name have a strip of their own beside or below the map, so they cover nothing.
 - Figures, containers and effects have a smallest size on screen. Names of areas lie under them. Names of finds stay on the map.

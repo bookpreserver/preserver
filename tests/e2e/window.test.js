@@ -410,7 +410,7 @@ atBothSizes('a window of the run before does not carry over to the next', () => 
 });
 
 for (const [width, height] of [[375, 660], [390, 844], [844, 390], [1280, 800]]) {
-  test(`a window that lingers closes before the runner walks under it (${width}×${height})`, async () => {
+  test(`a window that lingers closes before the runner walks under it, at the speed of the game (${width}×${height})`, async () => {
     // The runner's glow says where they are drawn.
     const init = () => {
       const { createRadialGradient } = CanvasRenderingContext2D.prototype;
@@ -422,31 +422,49 @@ for (const [width, height] of [[375, 660], [390, 844], [844, 390], [1280, 800]])
       };
     };
     await onPage({ width, height, init, state: searchingAt(0, [0.5, 0.5]) }, async (page) => {
-      const { under, closed, before } = await ownScreen(page, async ({ view, state, box, frames }) => {
+      const { under, closed, before, first, last } = await ownScreen(page, async ({ view, state, box, frames }) => {
+        const { default: B } = await import('/src/data/balance.js');
         const { run } = state;
         view.update();
         await frames(3);
         const lay = [box.offsetLeft, box.offsetTop, box.offsetLeft + box.offsetWidth, box.offsetTop + box.offsetHeight];
+        const isOpen = () => box.getClientRects().length > 0;
+        const away = () => {
+          const [x, y] = window.runner;
+          return Math.hypot(Math.max(lay[0] - x, 0, x - lay[2]), Math.max(lay[1] - y, 0, y - lay[3]));
+        };
+        // To just outside of what counts as near, which the walk from a container can take longer to than it lingers.
+        const step = async (length) => {
+          const way = [(lay[0] + lay[2]) / 2 - window.runner[0], (lay[1] + lay[3]) / 2 - window.runner[1]];
+          run.pos = run.pos.map((n, i) => n + (way[i] / Math.hypot(...way)) * length);
+          state.at += 50;
+          view.play([]);
+          view.update();
+          await frames(1);
+        };
+        for (let i = 0; i < 200 && away() > 36; i++) await step(0.4);
+        for (let i = 0; i < 12; i++) await step(0); // drawn there too
         run.search.stacks.forEach((stack) => { stack.known = true; });
         run.search.next = null;
         run.phase = 'walk';
         view.play([{ type: 'identified', from: run.search.from, id: 'oil', n: 1, rarity: 1, kept: 0, left: 1, dropped: [] }]);
         view.update();
         await frames(1);
-        const isOpen = () => box.getClientRects().length > 0;
-        const result = { under: 0, closed: null, before: isOpen() };
+        const result = { under: 0, closed: null, before: isOpen(), first: away(), last: 0 };
         const begun = performance.now();
-        for (let step = 0; step < 60 && performance.now() < begun + 900; step++) {
+        // As fast as in the game, and looked at twice a tick: less than a pixel at a time.
+        while (performance.now() < begun + 1500) {
           const way = [(lay[0] + lay[2]) / 2 - window.runner[0], (lay[1] + lay[3]) / 2 - window.runner[1]];
-          run.pos = run.pos.map((n, i) => n + (way[i] / Math.hypot(...way)) * 1.2);
+          run.pos = run.pos.map((n, i) => n + (way[i] / Math.hypot(...way)) * B.run.walk * 0.05);
           state.at += 50;
           view.play([]);
           view.update();
-          await frames(1);
+          await new Promise((resolve) => { setTimeout(resolve, 50); });
           const [x, y] = window.runner;
           if (isOpen() && x > lay[0] && x < lay[2] && y > lay[1] && y < lay[3]) result.under += 1;
           if (!isOpen()) {
             result.closed = performance.now() - begun;
+            result.last = away();
             break;
           }
         }
@@ -454,7 +472,7 @@ for (const [width, height] of [[375, 660], [390, 844], [844, 390], [1280, 800]])
       });
       assert.ok(before, 'it lingers at first');
       assert.equal(under, 0);
-      assert.ok(closed !== null && closed < 900, `closed after ${closed} ms`);
+      assert.ok(closed < 900, `closed after ${closed} ms, from ${first} to ${last} px away`);
     });
   });
 }

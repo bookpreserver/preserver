@@ -202,6 +202,80 @@ atBothSizes('guards who move about glide at every speed, face where they go, and
   }
 });
 
+test('guards of a group can be counted: they never overlap or leave the room, on any size of map', async () => {
+  const { page, close } = await open({ width: 390, height: 844, state: wearing() });
+  try {
+    const results = await page.evaluate(async () => {
+      const { drawMap } = await import('/src/ui/mapCanvas.js');
+      const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
+      const { movePatrols, stopPatrol } = await import('/src/sim/patrol.js');
+      const { startFight } = await import('/src/sim/fight.js');
+      const { MAPS } = await import('/src/data/maps.js');
+      const saved = localStorage.getItem('preserver.v2');
+      const list = [];
+      for (const [width, height] of [[390, 330], [375, 150], [320, 135], [620, 640], [706, 640]]) {
+        for (const count of [2, 3, 4]) {
+          for (const [atX, atY] of [[0.5, 0.5], [0, 0], [1, 1]]) {
+            const state = JSON.parse(saved);
+            const { run } = state;
+            const [group] = run.groups;
+            const [left, top, wide, tall] = MAPS[run.map].areas[0].rect;
+            run.groups = [group];
+            Object.assign(group, { done: false, area: 0, x: left + 2 + (wide - 4) * atX, y: top + 2 + (tall - 4) * atY });
+            group.guards = Array.from({ length: count }, () => ({ ...group.guards[0], kind: 'hound' }));
+            delete group.post;
+            Object.assign(run, { pos: [left + wide / 2, top + tall / 2 + 6], area: 0, target: null, fight: null, phase: 'walk' });
+            const canvas = Object.assign(document.createElement('canvas'), { width, height, ratio: 1 });
+            const fx = createFx({ reduced: true, clock: () => state.at });
+            let [nearest, out] = [Infinity, 0];
+            for (let step = 0; step < 90; step++) {
+              run.t += 0.7;
+              state.at += 700;
+              movePatrols(run);
+              if (step === 80) {
+                stopPatrol(run, group);
+                Object.assign(run, { phase: 'fight', fight: startFight(group) });
+              }
+              trackRunner(fx, state.at, run.pos, run.t);
+              drawMap(canvas, state, fx);
+              const spots = group.guards.map((_, n) => fx.guards[`${group.id}:${n}`].spot);
+              spots.forEach(([x, y], n) => {
+                for (const [ox, oy] of spots.slice(n + 1)) nearest = Math.min(nearest, Math.hypot(x - ox, y - oy) / fx.larger);
+                const edge = 1.9 * fx.larger;
+                out = Math.max(out, left + edge - x, x + edge - left - wide, top + edge - y, y + edge - top - tall);
+              });
+            }
+            list.push({ size: `${width}x${height}`, count, at: [atX, atY], nearest, out });
+          }
+        }
+      }
+      return list;
+    });
+    // Shoulders are 3.1 across and a hound is 4.2 long, before they are drawn larger.
+    assert.deepEqual(results.filter(({ nearest, out }) => nearest < 3.9 || out > 0), []);
+  } finally {
+    await close();
+  }
+});
+
+test('health is marked low on a phone when the head or chest is, also with leaving when hurt turned off', async () => {
+  for (const [part, share, isLow] of [['head', 0.45, true], ['chest', 0.45, true], ['legL', 0.45, false], ['chest', 0.55, false]]) {
+    const state = wearing((each) => {
+      each.orders.leaveAt = 0;
+      for (const every of Object.values(each.body.parts)) Object.assign(every, { hp: every.max, bleed: 0 });
+      each.body.parts[part].hp = each.body.parts[part].max * share;
+    });
+    const { page, close } = await open({ width: 390, height: 844, state, query: '?speed=0.001' });
+    try {
+      await seen(runScreen(page));
+      assert.equal(await page.locator('.hp').evaluate((node) => node.classList.contains('bad') && !node.firstChild.hidden), isLow, `${part} at ${share}`);
+      assert.equal(await page.locator('.run .rate').count(), 0, 'nothing heals by rest on a run');
+    } finally {
+      await close();
+    }
+  }
+});
+
 test('names of areas stay where they are while guards and runner move', async () => {
   const { page, close } = await open({ width: 375, height: 812, state: wearing() });
   try {
