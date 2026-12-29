@@ -25,7 +25,7 @@ function newsOf(events, { run, last }) {
   const find = events.findLast(({ type, rarity }) => type === 'identified' && isGood(rarity));
   if (!find) return null;
   const { name } = ITEMS[find.id] ?? definition(find.id);
-  return { text: `${rarityName(find.rarity)} find: ${name}${find.kept ? '' : ', left behind'}`, repeats: true };
+  return { text: `${rarityName(find.rarity)} find: ${name}${find.kept ? '' : ', left behind, no room'}`, repeats: true };
 }
 
 /** Returns the live `region`, and `say(events, state)` to call after every step. */

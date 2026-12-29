@@ -346,13 +346,14 @@ atBothSizes('what is left behind is dimmed and said, and what is dropped leaves 
     look();
   });
   await eventually(() => allKnown(page), 'everything is known', 200);
+  await seen(findLine(page).getByText(/left behind/)); // the painting stays named for a while first
   await settled(page);
   const { texts, gone } = await page.evaluate(() => ({ texts: [...window.texts].join(' | '), gone: window.gone }));
-  assert.match(texts, /Swapped .+ for Van Gogh sunflower study/);
-  assert.match(texts, /Common Assault rifle left behind/);
+  assert.match(texts, /Van Gogh sunflower study, LegendarySwapped .+ for it/);
+  assert.match(texts, /Common Assault rifle, left behind, no room/);
   assert.ok(gone > 0, 'the dropped ones are seen to go');
   assert.equal(await page.locator('.going').count(), 0, 'and are gone');
-  assert.match((await labels(page, 'Container')).join(' | '), /Common Assault rifle, 2×4, left behind/);
+  assert.match((await labels(page, 'Container')).join(' | '), /Common Assault rifle, 2×4, no room/);
 });
 
 atBothSizes('between containers the last one stays, dimmed', () => ({
@@ -450,7 +451,7 @@ for (const [width, height] of [[568, 320], [667, 375]]) {
   });
 }
 
-for (const [width, height] of [[320, 640], [360, 740], [375, 812], [568, 320], [812, 375], [1280, 800]]) {
+for (const [width, height] of [[320, 640], [360, 640], [375, 635], [360, 740], [375, 812], [568, 320], [812, 375], [1280, 800]]) {
   test(`the grids stay where they are when the longest fight begins (${width}×${height})`, async () => {
     const places = [];
     for (const state of [searching(['beans'], { change: equipped() }), fighting(['enforcer', 'riot', 'marksman', 'medic'])]) {
@@ -477,4 +478,157 @@ atBothSizes('a find whose container is no longer on screen still gets to its pla
     return [style.getPropertyValue('--x'), style.getPropertyValue('--y'), className];
   });
   assert.deepEqual(moved, ['2', '3', '']);
+});
+
+atBothSizes('every find starts where it lay, also more of the same while one is still on its way', () => ({
+  state: searching(['cloth', 'cloth', 'cloth'].map((id) => ({ id, n: 1 })), { change: equipped() }),
+}), async (page) => {
+  const { starts, sideways } = await page.evaluate(async () => {
+    const lay = () => [...document.querySelectorAll('.box .grid li')].map((node) => node.getBoundingClientRect());
+    const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+    const seenOnes = new Set();
+    const found = [];
+    let wide = 0;
+    const until = performance.now() + 4000;
+    while (found.length < 3 && performance.now() < until) {
+      wide = Math.max(wide, document.documentElement.scrollWidth - innerWidth);
+      for (const animation of document.querySelector('.pack').getAnimations({ subtree: true })) {
+        const { target } = animation.effect;
+        if (target.tagName !== 'LI' || seenOnes.has(animation) || animation instanceof CSSTransition) continue;
+        seenOnes.add(animation);
+        const time = animation.currentTime;
+        animation.currentTime = 0;
+        const [x, y] = middle(target.getBoundingClientRect());
+        animation.currentTime = time;
+        const [atX, atY] = middle(lay()[found.length]);
+        found.push(Math.round(Math.hypot(x - atX, y - atY)));
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return { starts: found, sideways: wide };
+  });
+  assert.equal(starts.length, 3);
+  assert.ok(starts.every((away) => away <= 2), `they start ${starts} px from where they lay`);
+  assert.equal(sideways, 0);
+});
+
+const SHORT = [[360, 640], [375, 635], [390, 664]];
+
+for (const [width, height] of SHORT) {
+  for (const packGrid of [[5, 5], [6, 6]]) {
+    test(`container, backpack and find are in view without scrolling (${width}×${height}, backpack ${packGrid.join('×')})`, async () => {
+      const state = fighting(['enforcer', 'riot', 'marksman', 'medic']);
+      state.run.pack = bagWith(packGrid, []);
+      state.run.containers.forEach((container) => { container.open = false; });
+      Object.assign(state.run, { leaving: 'clear', skipped: { 0: 'danger' } }); // the longest reason
+      await onPage({ width, height, state }, async (page) => {
+        const { bar, parts, map, now } = await page.evaluate(() => {
+          const bottom = (selector) => [selector, document.querySelector(selector).getBoundingClientRect().bottom];
+          const box = document.querySelector('.now-box');
+          return {
+            bar: document.querySelector('.run-again').getBoundingClientRect().top,
+            parts: ['.box-room', '.pack .grid', '.loot'].map(bottom),
+            map: document.querySelector('.map-frame').offsetHeight,
+            now: [box.scrollHeight, box.clientHeight],
+          };
+        });
+        for (const [name, bottom] of parts) assert.ok(bottom <= bar, `${name} ends at ${bottom}, run again starts at ${bar}`);
+        assert.ok((await layout(page, 'Backpack')).square >= 26);
+        assert.ok(map >= 134, `the map is ${map} px high`);
+        assert.ok(now[0] <= now[1], `the Now line needs ${now[0]} px and has ${now[1]}`);
+        assert.match(await page.getByTestId('why').textContent(), /too dangerous/);
+      });
+    });
+  }
+}
+
+/** Shows finds one after the other on a run screen, and gives what the line names, by the ms since the start. */
+const named = (page, finds) => page.evaluate(async (list) => {
+  const { runView } = await import('/src/ui/runView.js');
+  const state = JSON.parse(localStorage.getItem('preserver.v2'));
+  const view = runView({ state, time: () => 0, speed: 1 });
+  const { now } = performance;
+  let time = 1000;
+  performance.now = () => time;
+  const texts = [];
+  for (const [at, ...events] of list) {
+    time = 1000 + at;
+    view.play(events.map((event) => ({ type: 'identified', from: 1, n: 1, kept: 1, left: 0, dropped: [], ...event })));
+    texts.push(view.querySelector('.hero b')?.textContent);
+  }
+  performance.now = now;
+  return texts;
+}, finds);
+
+atBothSizes('a good find, or one that something was swapped for, stays named for a while', () => ({ state: searching(['beans']) }), async (page) => {
+  const [bust, beans, cloth, mbox, vinyl] = [['bust', 2], ['beans', 0], ['cloth', 0], ['mbox', 2], ['vinyl', 1]].map(([id, rarity]) => ({ id, rarity }));
+  assert.deepEqual(await named(page, [[0, bust], [800, beans], [1600, cloth], [1900], [2100]]),
+    ['Bronze bust', 'Bronze bust', 'Bronze bust', 'Bronze bust', 'Cloth scraps'], 'then the latest, and only that');
+  assert.deepEqual(await named(page, [[0, bust], [800, mbox], [2100, beans], [2900]]),
+    ['Bronze bust', 'Music box', 'Music box', 'Canned beans'], 'one as rare takes over');
+  assert.deepEqual(await named(page, [[0, { ...vinyl, dropped: [{ id: 'beans', n: 1 }] }], [800, beans], [2100]]),
+    ['Vinyl record', 'Vinyl record', 'Canned beans'], 'and so with a swap');
+  assert.deepEqual(await named(page, [[0, beans], [800, cloth]]), ['Canned beans', 'Cloth scraps']);
+  assert.deepEqual(await named(page, [[0, bust, beans, cloth], [2100]]), ['Bronze bust', 'Cloth scraps'], 'also when they come at once');
+});
+
+atBothSizes('the last thing guards dropped is revealed before an interrupted container comes back', () => ({
+  state: (() => {
+    const state = searching(['beans', 'cloth', 'paper']);
+    const { run } = state;
+    run.groups = [{ id: 1, area: 0, x: 22, y: 22, done: true, guards: [{ kind: 'enforcer', hp: 0 }] }];
+    const drops = newSearch({ from: null, group: 1 }, { items: stacksOf(['badge', 'vinyl']), equipment: [] }, [4, 2]);
+    run.search = { ...drops, interrupted: run.search };
+    return state;
+  })(),
+}), async (page) => {
+  const { lit, start } = await page.evaluate(async () => {
+    const pack = document.querySelector('.pack .grid');
+    const vinyl = () => pack.querySelector('[aria-label^="Vinyl"]');
+    while (!vinyl()) await new Promise(requestAnimationFrame);
+    const known = document.querySelector('.box .grid [aria-label^="Vinyl"]');
+    const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+    if (!known) return { lit: false };
+    const [a, b] = [known, vinyl().parentElement].map((node) => middle(node.getBoundingClientRect()));
+    return { lit: true, start: Math.hypot(a[0] - b[0], a[1] - b[1]) };
+  });
+  assert.ok(lit, 'it is seen among the drops');
+  assert.ok(start < 4, `it starts ${start} px from where it lay`);
+  await seen(page.locator('.box').getByText('Crate'));
+  assert.equal((await labels(page, 'Container')).length, 3, 'then the container is back');
+});
+
+atBothSizes('the focus is seen on the grid while the next container opens', () => ({
+  state: (() => {
+    const state = searching(['beans']);
+    Object.assign(state.run.containers[1], { x: 21, y: 20 });
+    return state;
+  })(),
+}), async (page) => {
+  await grid(page, 'Container').locator('button').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await seen(page.locator('.box').getByText('Opening', { exact: true }));
+  const { isGrid, style, width } = await page.evaluate(() => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(document.activeElement);
+    return { isGrid: document.activeElement.matches('.box .grid'), style: outlineStyle, width: outlineWidth };
+  });
+  assert.deepEqual([isGrid, style, width], [true, 'solid', '2px']);
+});
+
+test('the find line never covers what is below it', async () => {
+  for (const [width, height] of [[320, 640], [360, 640], [375, 812], [568, 320], [1000, 700], [1280, 800]]) {
+    await onPage({ width, height, state: searching(['beans']) }, async (page) => {
+      const { text, needs, has } = await page.evaluate(async () => {
+        const { showLoot } = await import('/src/ui/lootbox.js');
+        const node = document.querySelector('.loot');
+        showLoot(node, {
+          type: 'identified', id: 'shakes', n: 3, rarity: 2, kept: 1, left: 2,
+          dropped: ['paper', 'phone', 'photo', 'scrapm'].map((id) => ({ id, n: 3 })),
+        }, 'Dropped by guards');
+        return { text: node.textContent, needs: node.firstChild.offsetHeight, has: node.clientHeight };
+      });
+      assert.match(text, /Swapped Water-stained paperback ×3, Pre-ban smartphone ×3 and 2 more for it/);
+      assert.ok(needs <= has, `${width}×${height}: it takes ${needs} px and has ${has}`);
+    });
+  }
 });

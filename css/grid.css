@@ -15,6 +15,11 @@
   box-shadow: 1px 1px 0 var(--edge); /* the last lines */
 }
 
+.grid:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .grid li {
   position: absolute;
   top: calc(var(--y) * var(--sq));
@@ -94,10 +99,10 @@
 
 .count {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
-  padding: 1px 1px 0 2px;
-  background: rgb(8 10 11 / 72%);
+  right: 0;
+  bottom: 0;
+  padding: 2px 2px 1px 3px;
+  background: #0a0d0e; /* solid, so that no line of the picture runs into the number */
   font-variant-numeric: tabular-nums;
 }
 

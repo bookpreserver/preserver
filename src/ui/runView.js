@@ -8,7 +8,7 @@ import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
 import { el, setText, show } from './dom.js';
 import { duration, number, shortMoney } from './format.js';
-import { pickedLine } from './gridView.js';
+import { isGood, pickedLine } from './gridView.js';
 import { icon } from './icons.js';
 import { showLoot } from './lootbox.js';
 import { drawMap, fitCanvas } from './mapCanvas.js';
@@ -18,6 +18,8 @@ import { summaryLine } from './summary.js';
 
 const BEHIND = 220; // ms the map is behind the game, so that there is always a next step to move to
 const MOST_FINDS = 3; // the latest of a batch that are seen moving
+const STAYS = 2000; // ms a good find stays named, whatever else is found
+const LINGER = 1000; // ms that drops stay on screen after the last one, when a container comes back
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The map and the same facts in words. */
@@ -57,9 +59,35 @@ function mapPanel(ctx) {
   return node;
 }
 
-/** The latest event that found something, or opened something with nothing in it. */
-const latestFind = (events) => events.findLast(({ type, cash, coins, stacks }) => (
+/** The events that found something, or opened something with nothing in it. */
+const findsIn = (events) => events.filter(({ type, cash, coins, stacks }) => (
   type === 'identified' || cash || coins || stacks === 0));
+
+/**
+ * Chooses which find to name. A good one, or one that something was dropped for, stays for a while unless one
+ * at least as rare comes. Of what is found meanwhile only the latest is kept, to be named after it.
+ */
+function findPicker() {
+  let named = null;
+  let until = 0;
+  let waiting = null;
+  /** Returns the event to name from now on, or null if that stays as it is. */
+  return (events) => {
+    const time = performance.now();
+    const before = named;
+    const name = (event) => {
+      named = event;
+      waiting = null;
+      until = isGood(event.rarity) || event.dropped?.length ? time + STAYS : 0;
+    };
+    if (waiting && time >= until) name(waiting);
+    for (const event of findsIn(events)) {
+      if (time >= until || event.rarity >= (named.rarity ?? 0)) name(event);
+      else waiting = event;
+    }
+    return named === before ? null : named;
+  };
+}
 
 /** Where an event found it, in a word or two. Guards' drops have no container. */
 const sourceOf = (run, { container, from = container ?? null }) => titleOf(run, { from });
@@ -92,6 +120,9 @@ export function runView(ctx) {
   const again = againButton(ctx, 'again-reason-run');
   let shown = null; // the run on screen
   let finds = []; // the latest to show moving
+  let pickFind;
+  let search = null; // the one last seen
+  let lingering = null; // { search, until }: drops that are all identified, still on screen
 
   const node = el('div', { class: 'run', role: 'group', 'aria-label': 'Run in progress' },
     el('div', { class: 'run-head' },
@@ -114,13 +145,23 @@ export function runView(ctx) {
     if (!run) return;
     if (run !== shown) {
       shown = run;
-      const sizes = { 'box-w': LARGEST[0], 'box-h': LARGEST[1], 'pack-w': run.pack.w, 'rig-w': run.rig.w };
+      pickFind = findPicker();
+      search = null;
+      lingering = null;
+      const sizes = { 'box-w': LARGEST[0], 'box-h': LARGEST[1], 'pack-w': run.pack.w, 'pack-h': run.pack.h, 'rig-w': run.rig.w };
       for (const [name, size] of Object.entries(sizes)) node.style.setProperty(`--${name}`, size);
       loot.replaceChildren(el('p', { class: 'loot-none' }, last ? `Last run: ${summaryLine(last)}.` : 'What the runner finds shows up here.'));
     }
     const current = events.slice(events.findLastIndex(({ type }) => type === 'finished') + 1);
-    finds = findsAt(run.search, current).slice(-MOST_FINDS);
-    const find = latestFind(current);
+    const news = current.findLast(({ type }) => type === 'identified' || type === 'opened' || type === 'looted');
+    if (news || run.phase === 'open') lingering = null;
+    // With the last of the drops, the container that the guards interrupted is back at once.
+    if (search?.interrupted && search.interrupted === run.search && news?.type === 'identified' && news.from === search.from) {
+      lingering = { search, until: performance.now() + LINGER };
+    }
+    search = run.search;
+    finds = findsAt(lingering?.search ?? search, current).slice(-MOST_FINDS);
+    const find = pickFind(current);
     if (find) showLoot(loot, find, sourceOf(run, find));
   };
 
@@ -129,7 +170,11 @@ export function runView(ctx) {
     const { pack: { stacks }, rig: { stacks: rigged, held } } = state.run;
     const bags = [[pack.grid, stacks], [rig.grid, rigged], [rig.heldGrid, held]];
     const before = new Set(bags.flatMap(([grid, list]) => list.filter((stack) => grid.itemOf(stack))));
-    for (const panel of [box, pack, rig]) panel.update(state);
+    if (performance.now() >= lingering?.until) lingering = null;
+    // Drops that linger look like any container that is done with, when the runner has walked on.
+    box.update(lingering ? { ...state, run: { ...state.run, search: lingering.search, phase: 'walk' } } : state);
+    pack.update(state);
+    rig.update(state);
     for (const { index, id, inst, kept } of finds) {
       box.grid.light(index);
       if (!kept) continue;

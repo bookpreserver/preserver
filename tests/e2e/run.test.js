@@ -370,9 +370,9 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
     });
     return texts.join(' | ');
   });
-  assert.match(text, /Swapped Canned beans and Scrap metal ×3 for Vinyl record/);
-  assert.match(text, /Enforcer badge ×2 Common, 3 left behind/);
-  assert.match(text, /Cloth scraps Common, left behind/);
+  assert.match(text, /Vinyl record ×2, UncommonSwapped Canned beans and Scrap metal ×3 for it/);
+  assert.match(text, /Enforcer badge ×2, Common, 3 left behind, no room/);
+  assert.match(text, /Cloth scraps, Common, left behind, no room/);
 });
 
 atBothSizes('after a long batch the reveal names the container its find came from', () => ({}), async (page) => {

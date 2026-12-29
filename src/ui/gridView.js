@@ -28,7 +28,7 @@ export const stacksIn = (bag) => bag.stacks.map((stack) => {
   return { key: stack, x, y, w, h, known: true, id, n, inst, rounds, rarity: rarityOf(stack) };
 });
 
-const FATES = { left: 'left behind', part: 'partly left behind', kept: 'taken' };
+const FATES = { left: 'no room', part: 'no room for all', kept: 'taken' };
 
 /** What a stack is, as its `name` and the `rest`: its rarity, rounds, size and what became of it. */
 function wordsFor({ known, id, n, inst, rounds, rarity, w, h, fate }) {
@@ -240,11 +240,13 @@ export function gridView({ label: name }) {
     const stack = stacks.find((other) => other.key === key);
     if (REDUCED.matches || !stack) return;
     const row = wasHere ? makeItem({ ...stack, n: 1 }) : rows.get(key);
-    const [start, end] = [from, rows.get(key)].map((at) => at.getBoundingClientRect());
-    const middle = (rect) => [rect.x + rect.width / 2, rect.y + rect.height / 2];
-    const [dx, dy] = middle(start).map((n, i) => n - middle(end)[i]);
+    // Its own element can still be on the way from an earlier find, so its place is worked out from the grid's.
+    const [start, all] = [from, node].map((at) => at.getBoundingClientRect());
+    const square = all.width / Number(node.style.getPropertyValue('--w'));
+    const dx = start.x + start.width / 2 - all.x - (stack.x + stack.w / 2) * square;
+    const dy = start.y + start.height / 2 - all.y - (stack.y + stack.h / 2) * square;
     // It lay the other way round if its sides have changed places.
-    const isTurned = (start.width > start.height) !== (end.width > end.height) && stack.w !== stack.h;
+    const isTurned = (start.width > start.height) !== (stack.w > stack.h) && stack.w !== stack.h;
     const there = `translate(${dx}px, ${dy}px) rotate(${isTurned ? 90 : 0}deg)`;
     const lit = isGood(stack.rarity) ? LIT_GOOD : LIT;
     const frames = [

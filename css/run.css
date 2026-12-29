@@ -1,4 +1,4 @@
-/* The run screen. runView.js sets --box-w, --box-h, --pack-w and --rig-w, in squares. */
+/* The run screen. runView.js sets --box-w, --box-h, --pack-w, --pack-h and --rig-w, in squares. */
 .run {
   /* The room for container and backpack side by side, and the largest squares with which both fit in it. */
   --room: calc(100vw - max(var(--side), env(safe-area-inset-left)) - max(var(--side), env(safe-area-inset-right)));
@@ -209,13 +209,14 @@
 
 /* --- The latest find --- */
 
-/* Room for two lines. If it takes more, they go over what is below, which stays in place. */
+/* Room for the longest find and what was swapped for it, so that it never covers what is below. */
 .loot {
   position: relative;
   z-index: 1;
-  height: 36px;
+  height: 47px;
   font-size: 13.5px;
-  line-height: 18px;
+  font-stretch: 78%;
+  line-height: 15px;
 }
 
 .loot-none {
@@ -223,7 +224,7 @@
 }
 
 .loot-card {
-  padding: 1px 0 3px 9px;
+  padding: 1px 0 1px 9px;
   background: var(--bg);
   border-left: 3px solid var(--rarity);
 }
@@ -238,6 +239,7 @@
 
 .hero b {
   font-size: 15.5px;
+  line-height: 0; /* the lines stay as high as they are */
   font-weight: 750;
 }
 
@@ -250,8 +252,7 @@
 .swap {
   color: var(--dim);
   font-size: 13px;
-  font-stretch: 82%;
-  line-height: 16px;
+  font-stretch: 62%;
 }
 
 /* --- Health and gun --- */
@@ -388,11 +389,55 @@
   }
 }
 
+/* --- A short phone: the grids and the find first, all above run again, and the gun below them --- */
+
+@media (max-width: 559px) and (max-height: 799px) {
+  .run {
+    --map: clamp(135px, 100dvh - var(--header-height) - var(--bottom-bar) - 383px, 230px);
+    /* What is left for the taller of the two after everything around them. */
+    --tall: calc(100dvh - var(--header-height) - var(--bottom-bar) - var(--map) - 208px);
+    --sq: clamp(26px, round(down, min(
+      (var(--room) - var(--between) - 2px) / (var(--box-w) + var(--pack-w)),
+      var(--tall) / max(var(--box-h), var(--pack-h))
+    ), 1px), 34px);
+
+    row-gap: 4px;
+    padding-top: 4px;
+  }
+
+  .map-frame {
+    height: var(--map);
+  }
+
+  .now-box {
+    min-height: 45px;
+    padding-block: 0;
+  }
+
+  .now {
+    font-size: 14px;
+    font-stretch: 80%;
+  }
+
+  .why-leaving {
+    font-size: 12.5px;
+    line-height: 1.1;
+  }
+
+  .run .gun {
+    order: 4;
+  }
+}
+
 @media (max-width: 359px) {
   .gun > b:first-of-type,
   .loaded,
   .spare {
     font-stretch: 62%;
+  }
+
+  .loot {
+    height: 62px;
   }
 
   .vitals {
@@ -574,6 +619,10 @@
   .run .gun .spare {
     grid-column: 1 / -1;
     font-stretch: 62%;
+  }
+
+  .loot {
+    height: 62px;
   }
 
   .vitals {

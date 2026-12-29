@@ -1,10 +1,12 @@
-// The line under the grids that names the latest find, and what was dropped for it. It stays until the next.
+// The line under the grids that names a find, and what was dropped for it.
 
 import { ITEMS } from '../data/items.js';
-import { definition, label, rarityName } from '../sim/equipment.js';
+import { label, rarityName } from '../sim/equipment.js';
 import { el } from './dom.js';
 import { money, number } from './format.js';
 import { isGood } from './gridView.js';
+
+const MOST_NAMED = 2; // of the things dropped for a find
 
 const times = (n) => (n > 1 ? ` ×${n}` : '');
 
@@ -22,15 +24,16 @@ function findsOf({ type, id, n, inst, rarity, kept, left, cash, coins }) {
 /** A find's name in its rarity's colour, with the rarity in words. A gun's name already has it. */
 function nameOf({ name, rarity, named, kept, left }) {
   const isLoot = rarity !== undefined;
-  const words = [isLoot && !named && rarityName(rarity), !kept ? 'left behind' : left > 0 && `${left} left behind`].filter(Boolean).join(', ');
-  return el('span', {}, el('b', { class: isLoot ? `rarity-${rarity}` : '' }, name), words && ` ${words}`);
+  const words = [isLoot && !named && rarityName(rarity), left > 0 && `${kept ? `${left} ` : ''}left behind, no room`].filter(Boolean);
+  return el('span', {}, el('b', { class: isLoot ? `rarity-${rarity}` : '' }, name), words.map((word) => `, ${word}`));
 }
 
-/** What was given up for a find: "Swapped Canned beans and Wire ×3 for Vinyl record". */
-function swapText({ id: kept, dropped }) {
-  const names = dropped.map(({ id, n, inst }) => (inst ? label(inst) : ITEMS[id].name + times(n)));
-  const last = names.pop();
-  return `Swapped ${names.length ? `${names.join(', ')} and ` : ''}${last} for ${(ITEMS[kept] ?? definition(kept)).name}`;
+/** What was given up for the find above it: "Swapped Canned beans, Wire ×3 and 1 more for it". */
+function swapText({ dropped }) {
+  const names = dropped.slice(0, MOST_NAMED).map(({ id, n, inst }) => (inst ? label(inst) : ITEMS[id].name + times(n)));
+  const more = dropped.length - names.length;
+  const all = more ? `${names.join(', ')} and ${more} more` : names.join(' and ');
+  return `Swapped ${all} for it`;
 }
 
 /** Shows what an 'opened', 'looted' or 'identified' event found, in place of the last one. `from` says where. */
