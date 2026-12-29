@@ -6,11 +6,10 @@ import { GUNS } from '../data/guns.js';
 import { GUARDS } from '../data/guards.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
-import { label } from '../sim/equipment.js';
 import { patrolAt } from '../sim/patrol.js';
 import { attackKind, gunInHand } from '../sim/watch.js';
 import { pathLength, pathPoint } from '../sim/world.js';
-import { money } from './format.js';
+import { findsOf } from './lootbox.js';
 
 const { patrol: PATROL } = B;
 const MAX_EVENTS = 16; // the latest of a batch that get an effect
@@ -112,21 +111,13 @@ function playShot(fx, state, group, { from, to, hit, crit, dmg }, delay) {
   }
 }
 
-/** What an event found and the runner has, as { text, rarity }. Cash and coins have no rarity. */
-function findsOf({ type, id, inst, rarity, kept, cash, coins }) {
-  if (type === 'identified') {
-    const name = inst ? label(inst) : ITEMS[id].name;
-    return kept ? [{ text: kept > 1 ? `${name} ×${kept}` : name, rarity }] : [];
-  }
-  return [cash && { text: `+${money(cash)}` }, coins && { text: `+${coins} ghost coin${coins > 1 ? 's' : ''}` }].filter(Boolean);
-}
-
+/** Names what the runner got, one line each. */
 function playFinds(fx, place, event) {
-  const finds = findsOf(event);
+  const finds = findsOf(event).filter(({ kept }) => kept);
   // The next find comes before the last has faded, and at the same place.
   if (finds.length) fx.list = fx.list.filter(({ isFind }) => !isFind);
-  finds.forEach(({ text, rarity }, line) => (
-    pop(fx, place, text, rarity === undefined ? 'white' : `rarity-${rarity}`, line, { isFind: true })));
+  finds.forEach(({ name, short = name, rarity }, line) => (
+    pop(fx, place, short, rarity === undefined ? 'white' : `rarity-${rarity}`, line, { isFind: true })));
   const empty = event.stacks === 0 && !finds.length;
   if (!fx.reduced && (finds.length || empty)) add(fx, 'burst', { place, rarity: finds[0]?.rarity ?? null, empty });
 }

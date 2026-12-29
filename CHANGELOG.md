@@ -83,7 +83,7 @@ These are the lines of section 10, "Done when", of [the design](docs/superpowers
 
 - [ ] You say looting is no longer too slow. **Open.**
 
-**The whole suites:** `npm test` 521 pass. `npm run test:balance` 100 pass and 19 are still to do: the 16 misses and the three too close to call. `npm run e2e` 466 pass.
+**The whole suites:** `npm test` 522 pass. `npm run test:balance` 100 pass and 19 are still to do: the 16 misses and the three too close to call. `npm run e2e` 468 pass.
 
 ## 2.0.0, step 1: the run (2026-12-28)
 

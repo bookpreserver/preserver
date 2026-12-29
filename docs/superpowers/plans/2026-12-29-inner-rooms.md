@@ -10,18 +10,18 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-inner-rooms-design.md`. It overrides `2026-12-28-the-run-design.md` and `2026-12-28-grid-looting-design.md` where they differ.
 
-**Starts after** the grid looting plan is finished and reviewed.
+**Starts after** skills and locks is finished and reviewed. That step brings save version 3.
 
 ## Global Constraints
 
 - No framework, build step, npm dependency or request to other sites.
 - `src/sim/`, `src/data/` and `src/state/` never reference `window`, `document`, `localStorage`, `Date.now()` or `Math.random()`. Randomness comes from the seeded generator in the state.
 - Tuning numbers live in `src/data/`. Views hold no rules or tuning numbers and never replace their HTML on a timer.
-- The save key stays `preserver.v2`. Saves of version 1 and 2 must load with all progress. Never touch `contraband.v1`.
+- The save key stays `preserver.v2`. Saves of every earlier version must load with all progress. Never touch `contraband.v1`.
 - The player never has to act during a run, and nothing they do then changes its outcome.
 - Nothing is created or lost by moving, packing or reloading. Pieces take no space in the backpack or rig and never come home.
 - Player text is plain and short. No gore. Rarity is never shown by colour alone.
-- Without a room, runs take 2.5 to 4 minutes, and walking stays at most 45% of a typical run.
+- Without a room, runs take 2.5 to 4 minutes, and walking stays at most 46% of a typical run.
 - `npm test`, `npm run e2e` and `npm run test:balance` pass at the end of every task, except where a task says otherwise.
 
 ## Review Focus
@@ -83,12 +83,12 @@ test('without rooms the layout of containers and guards is as before', ...);
 **Rules (spec section 5):**
 - A piece is identified like any item, goes to `run.pieces` and always fits. With "Never", pieces are left where they are.
 - While holding a piece for a room that isn't open, the runner finishes that area before going to another.
-- With every piece in hand, treating and reloading come first, then `verdict`. "When healthy" needs no open wound, `DEEPER.health`, a full reload for every gun and a danger inside below the usual limit. "Always" only needs not being hurt by the "head out when hurt" setting.
-- The door comes before a full backpack. Someone leaving because of `pack`, `supplies` or `clear` turns back when the last piece turns up; someone leaving because of `hurt` or `ammo` doesn't. Inside, the full backpack does not end the search. After the last room, `leaving` is `'pack'` if the backpack is full, or the original reason; otherwise the runner heads out with the new reason `'room'`, "Heading out: cleared the Armory".
+- With every piece in hand, treating and reloading come first, then `verdict`. "When healthy" needs no open wound, `DEEPER.health`, not being worn (`isWorn` in `run.js`: hurt, with every packed medkit used up), a full reload for every gun and a danger inside below the usual limit. "Always" only needs not being hurt by the "head out when hurt" setting.
+- The door comes before a full backpack. Someone leaving because of `pack`, `supplies` or `clear` turns back when the last piece turns up; someone leaving because of `hurt`, `worn` or `ammo` doesn't. Inside, the full backpack does not end the search. After the last room, `leaving` is `'pack'` if the backpack is full, or the original reason; otherwise the runner heads out with the new reason `'room'`, "Heading out: cleared the Armory".
 - Being hurt inside ends it at once, as anywhere else.
 - Guards inside never notice anyone outside, and room containers and groups don't count for choosing areas, for danger or for containers on the way out.
 - After the Evidence room, the same rules decide about the Black archive.
-- Save version 3: version 2 saves get `orders.deeper`, and a run in progress carries on without rooms. Make the version 2 fixtures with the code this plan starts from.
+- Saves: skills and locks bring version 3, and this builds on it. If version 3 hasn't been released by then, `orders.deeper` becomes part of it; only if it has does this get version 4. Older saves get `orders.deeper`, and a run in progress carries on without rooms. Make the fixtures with the code this plan starts from.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -96,13 +96,13 @@ test('without rooms the layout of containers and guards is as before', ...);
 test('a piece goes to its room\'s count, takes no space and is gone when the run ends', ...);
 test('with a piece in hand the runner finishes the area first', ...);
 test('the door opens with the last piece, also with a full backpack', ...);
-test('found on the way out, the last piece turns the runner back unless hurt or low on ammo', ...);
+test('found on the way out, the last piece turns the runner back unless hurt, worn or low on ammo', ...);
 test('each setting goes in, or stays out, for the stated reason', ...); // table: 3 settings x 5 conditions
 test('hurt inside: the runner leaves at once', ...);
 test('the Evidence room leads to the Black archive, by the same rules', ...);
 test('no run gets stuck or circles, in 3,000 varied runs', ...);
 test('saving and reloading at every step gives the same result', ...);
-test('version 1 and 2 saves load, and a version 2 run carries on without rooms', ...);
+test('saves of every earlier version load, and a run from before rooms carries on without them', ...);
 ```
 
 - [ ] **Step 2: Run** them. Expected: FAIL.

@@ -38,6 +38,25 @@ test('areaStatus says what is locked, too dangerous, finished and still to open'
   assert.equal(areas[0].groups, run.groups.filter(({ area }) => area === 0).length - 1);
 });
 
+test('areaStatus says why a worn runner leaves an area halfway, and does not mark it as one they stay out of', () => {
+  const state = kitRun();
+  const { run } = state;
+  const here = () => areaStatus(state)[0];
+  const [first, ...rest] = run.containers.filter(({ area }) => area === 0);
+  first.open = true;
+  run.area = 0;
+  Object.assign(run, { skipped: {}, leaving: 'worn' });
+  assert.deepEqual([here().state, here().text, here().isOut], ['worn', 'Too dangerous while hurt', false]);
+  assert.equal(areaStatus(state)[1].state, 'open', 'only the area they were in');
+  assert.deepEqual(run.skipped, {}, 'its guards still notice the runner');
+
+  run.leaving = 'hurt';
+  assert.equal(here().state, 'open');
+  run.leaving = 'worn';
+  for (const box of rest) box.open = true;
+  assert.equal(here().state, 'done');
+});
+
 test('areaStatus says Unlocked once the level is reached, though the run has not chosen again yet', () => {
   const state = kitRun();
   state.run.skipped = { 1: 'level', 2: 'danger', 3: 'level' };

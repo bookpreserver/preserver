@@ -10,14 +10,18 @@ const LONGEST = 42; // characters of the names of two things dropped for a find,
 
 const times = (n) => (n > 1 ? ` ×${n}` : '');
 
-/** What an event found, as { name, rarity, named, kept, left }. Money has no rarity. `left` is how many did not fit. */
-function findsOf({ type, id, n, inst, rarity, kept, left, cash, coins }) {
+/**
+ * What an event found, as { name, rarity, named, kept, left }. Money has no rarity, and `short` is its name on the
+ * map. `left` is how many did not fit.
+ */
+export function findsOf({ type, id, n, inst, rarity, kept, left, cash, coins }) {
   if (type === 'identified') {
     return [{ name: inst ? label(inst) : ITEMS[id].name + times(kept || n), rarity, named: Boolean(inst), kept: kept > 0, left }];
   }
+  const ghosts = `${number(coins)} ghost coin${coins > 1 ? 's' : ''}`;
   return [
-    cash && { name: `${money(cash)} cash`, kept: true },
-    coins && { name: `${number(coins)} ghost coin${coins > 1 ? 's' : ''}`, kept: true },
+    cash && { name: `${money(cash)} cash`, short: `+${money(cash)}`, kept: true },
+    coins && { name: ghosts, short: `+${ghosts}`, kept: true },
   ].filter(Boolean);
 }
 

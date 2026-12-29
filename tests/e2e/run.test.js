@@ -225,6 +225,19 @@ atBothSizes('locked and dangerous areas are labelled', () => ({
   }, 'both labels are drawn on the map');
 });
 
+atBothSizes('an area that a worn runner leaves halfway says that their wounds are why', () => ({
+  state: anyRunning(({ run }) => run.leaving === 'worn' && run.phase === 'walk' && run.area !== null, (state) => {
+    equipped()(state);
+    state.items.medkit = 1;
+  }),
+  init: watchCanvas,
+}), async (page) => {
+  await seen(runScreen(page));
+  await seen(runScreen(page).getByText('Heading out: hurt and out of medkits'));
+  assert.match(await page.locator('#map-facts').textContent(), /: Too dangerous while hurt\./);
+  await eventually(async () => /Too dangerous.* while.* hurt/.test((await drawn(page, 'texts')).join(' ')), 'the label is drawn');
+});
+
 atBothSizes('an area whose level was reached during the run says so', () => ({
   state: anyRunning(({ run, xp }) => run.skipped[1] === 'level' && run.phase === 'walk' && xp >= levelXp(2)),
   init: watchCanvas,

@@ -22,7 +22,7 @@ const AWAY = 400; // ms without a picture after which there is nothing to glide 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
 /** The room a point is in, as { key, rect }, or null between rooms. The camera shows all of it. */
-export function roomAt({ map }, [px, py]) {
+function roomAt({ map }, [px, py]) {
   const { areas } = MAPS[map];
   const key = areas.findIndex(({ rect: [x, y, w, h] }) => px >= x && px <= x + w && py >= y && py <= y + h);
   return key === -1 ? null : { key, rect: areas[key].rect };
@@ -75,7 +75,7 @@ const largest = ({ areas }) => [2, 3].map((side) => Math.max(...areas.map(({ rec
  * How the canvas is used: `port` is the part that shows the map and `hud` the strip for the small map, or null,
  * both as [left, top, right, bottom]. It only depends on the size, so that nothing moves during a run.
  */
-export function frameFor(map, width, height) {
+function frameFor(map, width, height) {
   const all = [0, 0, width, height];
   const isWhole = Math.min(width / (map.w + 2 * EDGE), height / (map.h + 2 * EDGE)) >= LEAST_WHOLE;
   if (isWhole) return { port: all, hud: null, isWhole };

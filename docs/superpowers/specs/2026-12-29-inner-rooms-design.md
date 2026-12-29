@@ -64,11 +64,11 @@ A setting at home, "Go deeper": **Always**, **When healthy** (default) or **Neve
 | All pieces, and the setting allows it | Goes to the door, opens it, fights, loots, then heads out |
 | All pieces, backpack full | Same, and swaps up inside |
 | Pieces missing, backpack full | Heads home, as now |
-| Last piece found on the way out | Turns back for the door, unless they are leaving because they are hurt or low on ammo **(call)** |
+| Last piece found on the way out | Turns back for the door, unless they are leaving because they are badly hurt, hurt and out of medkits, or low on ammo **(call)** |
 | Badly hurt, by your "head out when hurt" setting | Goes home, whatever the setting |
 | Never | Ignores pieces |
 
-- **When healthy** means: no open wounds, health above half, a full reload for every gun, and a fight inside that isn't rated too dangerous. **(call)**
+- **When healthy** means: no open wounds, health above half, not hurt with all packed medkits used up (below 85% health, see [grid looting](2026-12-28-grid-looting-design.md) §7), a full reload for every gun, and a fight inside that isn't rated too dangerous. **(call)**
 - **Always** skips those checks, except for being badly hurt. **(call)**
 - With all the pieces but not healthy enough, the runner treats and reloads first, then decides. **(call)**
 - After the Evidence room, the same rules decide about the Black archive.
@@ -99,7 +99,7 @@ A setting at home, "Go deeper": **Always**, **When healthy** (default) or **Neve
 - Rules tests cover pieces, doors, both rooms in the Ministry, all three settings, a full backpack, and leaving or dying with pieces.
 - In thousands of simulated runs no runner gets stuck, no door stays unreachable, and closing and reopening at any moment gives the same result.
 - The balance figures above hold on seeds never used for tuning.
-- Older saves load, including ones made during a run.
+- Older saves load, including ones made during a run. [Skills and locks](2026-12-29-skills-and-locks-design.md) comes first and brings save version 3. Inner rooms build on that version, and get one of their own only if version 3 has been released by then.
 - You say runs feel like they build up to something.
 
 ## 10. Left to the builder

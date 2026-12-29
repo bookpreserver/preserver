@@ -61,7 +61,7 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 7. At the exit, everything carried goes to storage and you see a summary.
 
 **Reasons to head out**
-- A find doesn't fit in the backpack.
+- The backpack is full: no 1×2 is left in it, even after rearranging (changed on 2026-12-29; it was a find that doesn't fit).
 - Health falls below your "head out when hurt" setting (§7).
 - They are below 85% health, the medkits they packed are used up, and the guards left in the area are too much for someone in that state (added on 2026-12-29, see [grid looting](2026-12-28-grid-looting-design.md) §7).
 - Ammo runs low: less than one full reload left for every gun carried. **(call)**
@@ -88,8 +88,8 @@ The same four areas as 1.0, with about 1.5 times the walking distance and contai
 |---|---|---|---|
 | ValuMart ruins | Valu | 1 | Single contractors and drones |
 | Shuttered gallery | Valu | 2 | Single drones, contractors and hounds; now and then a shield contractor (were pairs until 2026-12-29, which nobody dared to go near) |
-| Ration Depot 7 | Directorate | 4 | Groups of 2-3 enforcers and riot troopers |
-| Ministry of Culture vaults | Directorate | 12 | Groups of 3-4, adding marksmen and field medics |
+| Ration Depot 7 | Directorate | 4 | Groups of 2 enforcers, now and then a riot trooper (2-3 until 2026-12-29) |
+| Ministry of Culture vaults | Directorate | 12 | Groups of 2-3, adding marksmen and field medics (3-4 until 2026-12-29) |
 
 - Locked areas are visible and labelled "Opens at level N".
 - The runner goes to the hardest area they can handle first, then works down, nearest container first within an area. **(call, changed from easiest first during balancing: packs filled up before the harder areas were ever reached)**

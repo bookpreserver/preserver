@@ -46,7 +46,7 @@ function must(result) {
 }
 
 /** The XP at which a level starts. */
-export function xpAt(level) {
+function xpAt(level) {
   let xp = 0;
   for (let n = 1; n < level; n++) xp += xpToNext(n);
   return xp;

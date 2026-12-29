@@ -33,7 +33,7 @@ export const BASELINE = {
 export const PACE_BEFORE = { level4Minutes: 24.3, level12Hours: 5.43 };
 
 /** What is compared with it. Finds and equipment count also when they were left behind or lost. */
-export const RATES = {
+const RATES = {
   money: ({ valuePerHour }) => valuePerHour,
   XP: ({ xpPerHour }) => xpPerHour,
   'Rare or better finds': ({ finds }) => finds.slice(2).reduce((a, b) => a + b, 0),

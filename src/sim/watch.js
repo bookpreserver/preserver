@@ -28,7 +28,8 @@ const AREA_TEXT = {
  * `state` is 'level', 'danger', 'worn' or 'next' if the runner stays out, which `isOut` tells too. It is 'next'
  * if the level was reached with XP earned at home meanwhile, which counts from the next run on. It is
  * 'unlocked' if the run reached the level since the runner last chose an area, 'done' if nothing is left
- * to open, else 'open'.
+ * to open, else 'open'. An area left halfway because the runner is worn is 'worn' too, but not `isOut`: its
+ * guards still notice them.
  * `groups` is how many guard groups still stand.
  */
 export function areaStatus({ xp, run }) {
@@ -40,8 +41,9 @@ export function areaStatus({ xp, run }) {
     const opened = boxes.filter(({ open }) => open).length;
     const unlocked = reachedOnRun >= level ? 'unlocked' : 'next';
     const skip = skipped[index] === 'level' && reached >= level ? unlocked : skipped[index];
-    const state = skip ?? (opened === boxes.length ? 'done' : 'open');
-    const isOut = ['level', 'danger', 'worn', 'next'].includes(state);
+    const isLeft = run.leaving === 'worn' && index === run.area && opened < boxes.length;
+    const state = skip ?? (isLeft ? 'worn' : opened === boxes.length ? 'done' : 'open');
+    const isOut = !isLeft && ['level', 'danger', 'worn', 'next'].includes(state);
     const status = { name, side, rect, level, state, isOut, opened, total: boxes.length };
     const standing = groups.filter(({ area, done }) => area === index && !done).length;
     return { ...status, text: AREA_TEXT[state](status), groups: standing };
