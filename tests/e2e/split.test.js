@@ -309,36 +309,53 @@ const film = (page, reduced) => page.evaluate(async (still) => {
   return report;
 }, reduced);
 
-/** The first game whose whole run, as the rooms the runner is in one after the other, is as wanted. */
-function gameWhere(isWanted) {
+/** A whole run as the rooms the runner is in, one after the other: { room, ticks }, with -1 for the streets. */
+function visitsOf(state) {
   const { areas } = MAPS.blocks;
+  const copy = structuredClone(state);
+  const visits = [];
+  while (copy.run) {
+    const [x, y] = copy.run.pos;
+    const room = areas.findIndex(({ rect: [l, t, w, h] }) => x >= l && x <= l + w && y >= t && y <= t + h);
+    if (visits.at(-1)?.room !== room) visits.push({ room, ticks: 0 });
+    visits.at(-1).ticks += 1;
+    stepRun(copy);
+  }
+  return visits;
+}
+
+/** A game whose run goes through two rooms, for a while in each. */
+function throughTwoRooms() {
   for (let seed = 1; seed < 300; seed++) {
-    const state = running(({ run }) => run.t > 0, (home) => { equipped()(home); home.rng = seed; }, 1);
-    const copy = structuredClone(state);
-    const visits = []; // { room, ticks }, with -1 for the streets
-    while (copy.run && visits.length < 100) {
-      const [x, y] = copy.run.pos;
-      const room = areas.findIndex(({ rect: [l, t, w, h] }) => x >= l && x <= l + w && y >= t && y <= t + h);
-      if (visits.at(-1)?.room !== room) visits.push({ room, ticks: 0 });
-      visits.at(-1).ticks += 1;
-      stepRun(copy);
-    }
-    if (isWanted(visits, copy.last)) return state;
+    const state = running(({ run }) => run.t > 0, equipped(), seed);
+    if (new Set(visitsOf(state).filter(({ room, ticks }) => room >= 0 && ticks > 100).map(({ room }) => room)).size > 1) return state;
   }
   throw new Error('no run is like that');
 }
 
-const RUNS = {
-  'through two rooms': (visits) => new Set(visits.filter(({ room, ticks }) => room >= 0 && ticks > 100).map(({ room }) => room)).size > 1,
-  'across the corner of a room': (visits, last) => last?.out && visits.some(({ room, ticks }, i) => i > 1 && room >= 0 && ticks <= 5 && visits[i + 1]),
-};
+/** A game whose only two containers are in rooms across from each other. Walking goes across, then down, over a third one's corner. */
+function acrossACorner() {
+  const state = running(({ run }) => run.t > 0, equipped());
+  const { run } = state;
+  run.groups.forEach((group) => { group.done = true; });
+  run.containers.forEach((box) => { box.open = true; });
+  const [from, to] = [0, 3].map((area) => run.containers.find((box) => box.area === area));
+  Object.assign(from, { x: 50, y: 40, open: false });
+  Object.assign(to, { x: 83, y: 60, open: false });
+  Object.assign(run, { pos: [from.x, from.y], target: null, area: null });
+  const visits = visitsOf(state);
+  assert.deepEqual(visits.slice(0, 5).map(({ room }) => room), [0, -1, 1, -1, 3]);
+  assert.ok(visits[2].ticks <= 5, 'the way cuts the corner');
+  return state;
+}
 
+const RUNS = { 'through two rooms': throughTwoRooms, 'across the corner of a room': acrossACorner };
 const found = {}; // the game for each, since looking for it takes a while
 
 for (const [width, height] of [[375, 660], [360, 640], [844, 390], [1024, 700]]) {
   test(`through a whole run the camera keeps room and runner in view, and glides (${width}×${height})`, async () => {
-    for (const [name, isWanted] of Object.entries(RUNS)) {
-      found[name] ??= gameWhere(isWanted);
+    for (const [name, findGame] of Object.entries(RUNS)) {
+      found[name] ??= findGame();
       const state = found[name];
       await onPage({ width, height, state }, async (page) => {
         const { cut, lost, fastest, crossings, frames } = await film(page, false);

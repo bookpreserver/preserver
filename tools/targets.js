@@ -43,8 +43,9 @@ export async function measureAll(seed, runs) {
     Promise.all(names.map((name, n) => inThread('simulate', name, runs, seed + n))),
   ]);
   const pace = average(whole);
+  const { band, ...finds } = average(first);
   return {
-    pace: { ...pace, bands: [average(first), ...pace.bands.slice(1)] },
+    pace: { ...pace, ...finds, bands: [band, ...pace.bands.slice(1)] },
     results: Object.fromEntries(names.map((name, n) => [name, played[n]])),
     wins: winsByGun(compared),
   };
@@ -106,16 +107,22 @@ export function targets(measured) {
   atMost('runs to level 2, median career', pace.level2Runs, 2, (value) => value.toFixed(1));
   between('level 4, median career', pace.level4Minutes, 20, 40, minutes);
   between('level 12, median career', pace.level12Hours, 4, 6, hours);
+  between('run of the first Rare find, median career', pace.firstRare, 3, 4, (value) => value.toFixed(1));
+  atMost('careers without a Rare find before level 4', pace.noRare, 0.12, percent);
   atLeast('Depot opened, levels 7-10', opened('7-10', 'depot'), 0.25, percent);
   atLeast('Ministry opened, levels 13-16', opened('13-16', 'culture'), 0.25, percent);
   between('medium backpack, ended by a full pack', midMedium.leaving.pack, 0.20, 0.60, percent);
   atLeast('medium backpack, found guns left', midMedium.gunsLeft, 0.10, percent);
+  // A larger backpack must not be a trap.
+  atMost('medium backpack, survival lost against a small one', mid.survival - midMedium.survival, 0.05, percent);
+  atLeast('medium backpack, money a run against a small one', midMedium.value / mid.value - 1, 0, signed);
   for (const [name, { deaths }] of Object.entries({ kit, mid })) {
     const [cause] = Object.entries(deaths).sort((a, b) => b[1] - a[1])[0];
     target(`largest cause of death, ${name}`, 'shot', `${cause}, ${percent(deaths[cause])}`, cause === 'shot');
   }
   for (const [rate, slack] of Object.entries(SLACK)) {
     for (const band of pace.bands) {
+      if (rate === 'Rare or better finds' && band === pace.bands[0]) continue; // the first Rare find is what counts there
       between(`${rate} per hour of running, levels ${band.levels}`, change(band.levels, rate, band), -slack, slack, signed);
     }
   }

@@ -15,8 +15,16 @@ const { loot: LOOT, world: PLACE, fight: FIGHT, danger: DANGER, perk: PERK, body
 
 // --- Layout ---
 
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const clearance = (spot, taken) => Math.min(Infinity, ...taken.map((other) => distance(spot, other)));
+/** How far a spot is from the nearest one taken, or 0 once it is no more than `least`, which nobody asks about. */
+function clearance({ x, y }, taken, least) {
+  let room = Infinity;
+  for (const other of taken) {
+    const away = Math.hypot(x - other.x, y - other.y);
+    if (away <= least) return 0;
+    if (away < room) room = away;
+  }
+  return room;
+}
 
 /** A random spot in the area that keeps its distance from the others, or the best one tried. */
 function findSpot(src, [left, top, width, height], taken, { edge, gap, tries }) {
@@ -25,7 +33,7 @@ function findSpot(src, [left, top, width, height], taken, { edge, gap, tries }) 
   let bestRoom = -1;
   for (let n = 0; n < tries && bestRoom < gap; n++) {
     const spot = { x: along(left, width), y: along(top, height) };
-    const room = clearance(spot, taken);
+    const room = clearance(spot, taken, bestRoom);
     if (room > bestRoom) [best, bestRoom] = [spot, room];
   }
   return best;

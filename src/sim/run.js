@@ -200,7 +200,7 @@ function meetGuards(state, events) {
   if (run.phase === 'fight' || isAtExit(run)) return false;
   const [x, y] = run.pos;
   const group = run.groups.find((other) => (
-    !other.done && !run.skipped[other.area] && Math.hypot(other.x - x, other.y - y) <= RULES.notice
+    !other.done && !run.skipped[other.area] && (other.x - x) ** 2 + (other.y - y) ** 2 <= RULES.notice ** 2
   ));
   if (group) {
     stopPatrol(run, group);

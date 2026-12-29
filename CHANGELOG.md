@@ -11,7 +11,9 @@ After playing step 1 you said looting was too slow. Containers now open as grids
 - **Backpacks** are 4×4, 5×5 and 6×6, and **rigs** 4×3, 4×4 and 4×5. Without one it is 4×2.
 - **The backpack is full** when no 1×2 is left. One thing that doesn't fit no longer sends the runner home.
 - **The loadout** at home shows the same grids and says what won't fit. Storage and Shop show sizes, such as 2×2.
-- **Shorter runs on a smaller map:** 2 to 3 minutes on average instead of 5 to 8. A run pays less, and an hour about the same.
+- **Shorter runs on a smaller map:** 2 to 3 minutes on average instead of 5 to 8, and a bit less with the free kit. A run pays less, and an hour about the same.
+- **Walking is 40% faster,** which takes it from 29 to 46% of a run down to 23 to 38%.
+- **The first Rare comes early:** in your third run at the median. ValuMart and the gallery hold more of them. About 1 in 10 careers reaches level 4 without one, where it was half.
 
 ### The run screen
 
@@ -35,26 +37,33 @@ After playing step 1 you said looting was too slow. Containers now open as grids
 
 ### Balance targets that are missed
 
-There are 115 targets, and 12 of them are not met. They are listed as still to do in the balance tests, which fail if one of them moves. They are taken up with the next step, skills and locks, which changes the balance again.
+There are 118 targets, and 19 of them are not met. They are listed as still to do in the balance tests, which fail if one of them moves. They are taken up with the next step, skills and locks, which changes the balance again.
 
 | Target | Wanted | Measured |
 |---|---|---|
-| Level 4 runner with shop gear gets out alive | 75 to 85% | 86.5% |
-| Their runs ended by low ammo | 5 to 20% | 3.1% |
-| Run length, free kit | 2.5 to 4 min | 1.98 min |
-| Run length, level 4 runner with shop gear | 2.5 to 4 min | 2.13 min |
-| Level 4 reached | 20 to 40 min | 18.4 min |
-| Level 12 reached | 4 to 6 h | 6.12 h |
-| Runs that open something in the Depot, levels 7-10 | at least 25% | 17.3% |
-| Runs ended by a full medium backpack | 20 to 60% | 9.5% |
-| Found guns left behind, medium backpack | at least 10% | 3.5% |
-| Money per hour the game is open, levels 4-6 | within 15% of before | 15.3% lower |
-| XP per hour the game is open, levels 4-6 | within 15% of before | 18.0% lower |
+| Level 4 runner with shop gear gets out alive | 75 to 85% | 85.4% |
+| How much less often they do without meds | at least 15 points | 14.4 points |
+| Their runs ended by low ammo | 5 to 20% | 3.9% |
+| Run length, free kit | 2.5 to 4 min | 1.69 min |
+| Run length, level 4 runner with shop gear | 2.5 to 4 min | 1.95 min |
+| Run length, the same with a medium backpack | 2.5 to 4 min | 2.37 min |
+| Run length, levels 1-3 | 2.5 to 4 min | 2.32 min |
+| Run length, levels 4-6 | 2.5 to 4 min | 2.34 min |
+| Level 4 reached | 20 to 40 min | 18.3 min |
+| Level 12 reached | 4 to 6 h | 6.21 h |
+| Runs that open something in the Depot, levels 7-10 | at least 25% | 13.3% |
+| Runs ended by a full medium backpack | 20 to 60% | 8.9% |
+| Found guns left behind, medium backpack | at least 10% | 3.2% |
+| Survival lost with a medium backpack against a small one | at most 5 points | 20.9 points |
+| Money a run with a medium backpack against a small one | at least as much | 7.0% less |
+| Rare and better finds per hour of running, levels 4-6 | within 25% of before | 36.4% more |
+| Money per open hour, levels 13-16 | within 15% of before | 15.5% lower |
+| XP per open hour, levels 4-6 | within 15% of before | 19.2% lower |
 | Guns that are the best choice somewhere | all 16 | 14, not the SMG and the machine pistol |
 
-**Too close to call:** money per open hour at levels 1-3 is 14.9% higher than before, against a limit of 15%. On other seeds it was 15.5 to 16.7%.
+**Too close to call:** money per open hour at levels 4-6 is 14.4% lower than before, against a limit of 15%, and guns found per hour at levels 7-10 are 24.6% fewer, against 25%. On other seeds they were over.
 
-**Met, but only just:** walking at levels 1-3 (46.0% of a run, limit 46%), guns found per hour at levels 7-10 (24.4% fewer, limit 25%) and money per hour of running at levels 11-12 (14.4% more, limit 15%). Other seeds can put these over.
+**The medium backpack.** The medium backpack is a trap for now: with it the runner stays for 4.4 fights instead of 3.5, and by the fifth the medkits are used up. They judge an area's danger only when choosing it, never again inside. A rule that sends them home once worn down closes most of the gap, but makes the small backpack too safe, so it waits for your decision.
 
 ### How it was checked
 
@@ -63,11 +72,11 @@ These are the lines of section 10, "Done when", of [the design](docs/superpowers
 | Done when | Proof |
 |---|---|
 | A typical container takes 5 to 10 seconds | 5.5 to 5.9 s, the median for each set runner and level band |
-| Never longer than 3 seconds without a reveal for a healthy runner while searching | At most 2.5 s, which is one Legendary being identified. The container opening counts as a reveal, as its shapes appear. Hurt arms or a heavy helmet can make it longer: up to 3.9 s in 5,250 other runs |
-| Searching is at most 45% of a typical run, and walking 46% | Searching 25.4 to 31.8%, walking 29.1 to 46.0% |
-| Nothing overlaps, sticks out, or is lost or doubled when moved, in thousands of runs | 5,250 runs with five kinds of loadout, checked at each of 8.5 million steps by separate code: no fault. In the tests, `run.test.js`: `100 whole runs: bags are valid at every step and rounds, items and equipment are conserved` |
-| No find is left behind if it could fit after rearranging | `grid.test.js`: `random packing: always valid, and never refuses what an exhaustive search can fit`. In the same 5,250 runs, none of the 1,314 finds that a backpack left behind could have fitted, by a separate exhaustive search |
-| Nothing as rare as the find, or rarer, is dropped for it | `pack.test.js`: `nothing as rare as the find is ever dropped, and protected stacks never are` and `every swap is the best there is, checked against all of them`. No exception in 1,356 swaps in those runs. **This holds for the backpack.** The rig goes by use, as section 5 says: a useful find can replace rounds for a gun the runner doesn't carry, whatever their rarity. That happened 148 times, 83 of them with something as rare or rarer |
+| Never longer than 3 seconds without a reveal for a healthy runner while searching | At most 2.5 s, which is one Legendary being identified. The container opening counts as a reveal, as its shapes appear. Hurt arms or a heavy helmet can make it longer: up to 3.8 s in 5,250 other runs |
+| Searching is at most 45% of a typical run, and walking 46% | Searching 27.8 to 36.5%, walking 22.8 to 37.9% |
+| Nothing overlaps, sticks out, or is lost or doubled when moved, in thousands of runs | 5,250 runs with five kinds of loadout, checked at each of 7.5 million steps by separate code: no fault. In the tests, `run.test.js`: `100 whole runs: bags are valid at every step and rounds, items and equipment are conserved` |
+| No find is left behind if it could fit after rearranging | `grid.test.js`: `random packing: always valid, and never refuses what an exhaustive search can fit`. In the same 5,250 runs, none of the 1,427 finds that a backpack left behind could have fitted, by a separate exhaustive search |
+| Nothing as rare as the find, or rarer, is dropped for it | `pack.test.js`: `nothing as rare as the find is ever dropped, and protected stacks never are` and `every swap is the best there is, checked against all of them`. No exception in 1,495 swaps in those runs. **This holds for the backpack.** The rig goes by use, as section 5 says: a useful find can replace rounds for a gun the runner doesn't carry, whatever their rarity. That happened 135 times, 80 of them with something as rare or rarer |
 | Closing and reopening mid-search gives the same result | `search.test.js`: `saving and reloading at every step of a search gives the same result`. `clock.test.js`: `closing and reopening mid-run gives the same result as never closing` |
 | Squares are readable and nothing jumps at 360, 375 and 1280 px | `grid.test.js` (browser): `squares are at least 26 px and nothing overlaps at 360, 375, 812x375 and 1280`, `nothing on the run screen moves while searching`, `the grids stay where they are when the longest fight begins`. `window.test.js`: `the window stays put, closes soon after the last item, and nothing else moves` |
 
@@ -75,7 +84,7 @@ These are the lines of section 10, "Done when", of [the design](docs/superpowers
 
 - [ ] You say looting is no longer too slow. **Open.**
 
-**The whole suites:** `npm test` 515 pass. `npm run test:balance` 103 pass and 13 are still to do: the 12 misses and the one too close to call. `npm run e2e` 465 of 466 pass. The one that failed, `no tap is lost while a run updates` at 375 pixels, is a weakness of the test: it plays at 40 times the speed on a busy machine, and the run was over before it had counted the containers. On its own it passed 6 times out of 6.
+**The whole suites:** `npm test` 515 pass. `npm run test:balance` 98 pass and 21 are still to do: the 19 misses and the two too close to call. `npm run e2e` 466 pass.
 
 ## 2.0.0, step 1: the run (2026-12-28)
 

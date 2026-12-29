@@ -101,7 +101,7 @@ export default {
     guardMag: 0.1, // chance a guard with pistol, light or heavy ammo also drops a magazine
     minLoad: 0.25, // least share of its size in a found gun, magazine or cell
     meds: { bandage: 5, splint: 2, painkiller: 2, tourniquet: 2, medkit: 1.5, surgery: 0.3 },
-    gearChance: 0.0055, // times the container's `gear`
+    gearChance: 0.0049, // times the container's `gear`
     equipmentRarity: [62, 26, 9, 3],
     areaRarity: 0.25, // Rare and Epic weight grows by this per area
     levelReach: 4, // guns and gear may be this many levels above the area
@@ -118,7 +118,7 @@ export default {
   },
   // Times are in seconds, distances in map units.
   run: {
-    walk: 3.2, // units per second
+    walk: 4.5, // units per second
     notice: 9, // how close a guard group notices the runner
     refill: 2, // per magazine
     eat: 1, // per item
@@ -136,7 +136,7 @@ export default {
       limit: 90, // seconds
       meeting: 1000, // units of walking that meeting guards of no danger is worth avoiding
     },
-    straightBack: 4, // turning back within this much walking is straight back: nothing can be reached sooner
+    straightBack: 2.8, // turning back within this much walking is straight back: nothing can be reached sooner
   },
   // Guards walk about near their post. The walk is always shorter than `every`, and a pause makes up the rest.
   patrol: {
@@ -156,11 +156,11 @@ export default {
   },
   xp: {
     level: { base: 100, power: 1.4 }, // level N costs base x N^power
-    container: 4,
+    container: 3,
     richContainer: { safe: 10, cache: 10 },
     item: [1, 5, 12, 30, 80], // by rarity
-    firstFind: 2, // times the item's XP, on top of it
-    extract: 23,
+    firstFind: 1, // times the item's XP, on top of it
+    extract: 17,
     streak: 0.1, // added share of the extraction XP per run in a row
     streakMax: 2, // most the streak can multiply it by
     read: 3, // times a book's XP for reading it at home

@@ -10,6 +10,8 @@ const LONG = 20000; // ms, for what takes a whole run at high speed
 // A free kit run that gets out, low on ammo, after a first container that takes a while, and one that does not.
 const GOOD_SEED = seedOf(({ out, leaving }, events) => out && leaving === 'ammo' && events.find(({ type }) => type === 'opened').stacks > 3);
 const BAD_SEED = seedOf(({ death, seconds }) => seconds > 60 && death?.cause === 'shot' && death.part === 'chest' && death.by === 'contractor');
+// One that opens many more containers than a test waits for.
+const LONG_SEED = seedOf(({ out, seconds }, events) => out && seconds > 200 && events.filter(({ type }) => type === 'opened').length > 12);
 
 const reveal = (page) => page.getByRole('group', { name: 'Latest find' });
 const nowLine = (page) => page.getByTestId('now').textContent();
@@ -182,8 +184,8 @@ for (const [width, height] of [[320, 640], [360, 740], [375, 812], [812, 375], [
 }
 
 atBothSizes('no tap is lost while a run updates', () => ({
-  state: running(({ run }) => run.phase === 'open', (state) => { state.cash = 500; }, GOOD_SEED),
-  query: '?speed=40',
+  state: running(({ run }) => run.phase === 'open', (state) => { state.cash = 500; }, LONG_SEED),
+  query: '?speed=20',
   init: exposeGame,
 }), async (page) => {
   /** Presses a button and holds it until the runner has opened another container. */

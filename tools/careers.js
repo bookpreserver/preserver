@@ -5,6 +5,7 @@ import { GEAR } from '../src/data/gear.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { nextTreatment, shouldLeave, total } from '../src/sim/body.js';
+import { gridInside } from '../src/sim/equipment.js';
 import {
   buy, equip, fitsLoadout, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, treatAtHome, tryAgain, unequip,
 } from '../src/sim/home.js';
@@ -17,6 +18,8 @@ const MAX_MINUTES = 60 * 60; // a career this long has stalled
 const LAST_LEVEL = 16;
 // Levels grouped for the report. Careers end on reaching the last level, so no run starts at it.
 const BANDS = [[1, 3], [4, 6], [7, 10], [11, 12], [13, 16]];
+
+const RARE = B.rarity.names.indexOf('Rare');
 
 const SLOTS = ['primary', 'armor', 'helmet', 'sidearm', 'rig', 'backpack', 'boots', 'tool']; // in order of use
 const MEDS = { bandage: 3, tourniquet: 2, medkit: 2, splint: 1 }; // the first to pack come first
@@ -40,8 +43,17 @@ const bill = (state, stock) => Object.entries(stock)
 const essentials = (stock) => Object.fromEntries(Object.entries(stock)
   .filter(([id]) => ITEMS[id].type !== 'med' || id === 'bandage'));
 
+const packed = new Map(); // what `packing` gave, by all that it depends on. Careers ask for the same few over and over
+
 /** What to pack with these guns: two spare magazines or cells for each, then loose rounds, meds and a meal. */
 function packing(equipped) {
+  const guns = [equipped.primary, equipped.sidearm].map((gun) => (gun && !gun.kit ? gun.id : null));
+  const key = `${guns}|${equipped.rig && gridInside(equipped.rig)}`;
+  if (!packed.has(key)) packed.set(key, newPacking(equipped));
+  return packed.get(key);
+}
+
+function newPacking(equipped) {
   const rig = {};
   for (const gun of [equipped.primary, equipped.sidearm]) {
     if (!gun || gun.kit) continue;
@@ -256,10 +268,25 @@ function bandOf(runs, [from, to]) {
 
 const playAll = (count, seed, target) => Array.from({ length: count }, (_, n) => playCareer(seedOf(seed, n), target));
 
-/** What the runs of the first levels were like, over careers played only that far: far quicker than whole ones. */
+/** The first run in which a career found something Rare or better, or Infinity if none did. */
+function firstRareRun({ log }) {
+  const run = log.findIndex(({ notes }) => notes.finds.slice(RARE).some(Boolean));
+  return run < 0 ? Infinity : run + 1;
+}
+
+/**
+ * What the first levels were like, over careers played only that far: far quicker than whole ones. `band` is
+ * their runs, `firstRare` the median run of the first Rare find, and `noRare` the share of careers without one.
+ */
 export function firstLevels(count, seed) {
   const [first] = BANDS;
-  return bandOf(playAll(count, seed, first[1] + 1).flatMap(({ log }) => log), first);
+  const all = playAll(count, seed, first[1] + 1);
+  const rare = all.map(firstRareRun);
+  return {
+    band: bandOf(all.flatMap(({ log }) => log), first),
+    firstRare: median(rare),
+    noRare: mean(rare.map((run) => Number(run === Infinity))),
+  };
 }
 
 /** Medians over many careers played to level 16. A career that stalls counts as never reaching a level. */

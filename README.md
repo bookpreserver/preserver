@@ -24,8 +24,8 @@ They need Node 22 and no packages, except that `npm run e2e` needs Playwright wi
 |---|---|---|
 | `npm test` | Tests the rules, saving and passing time | 1 to 2 minutes |
 | `npm run e2e` | Plays the real page in a browser, at phone and desktop size | 15 minutes |
-| `npm run test:balance` | Checks the balance targets with thousands of simulated runs. Known misses are listed there and count as still to do | 16 minutes |
-| `npm run simulate` | Prints every target with its measured value. `npm run simulate 7 1000` uses seed 7 and 1,000 runs per case | 16 minutes, or up to 40 on a busy machine |
+| `npm run test:balance` | Checks the balance targets with thousands of simulated runs. Known misses are listed there and count as still to do | 15 minutes |
+| `npm run simulate` | Prints every target with its measured value. `npm run simulate 7 1000` uses seed 7 and 1,000 runs per case | 14 minutes, or up to 40 on a busy machine |
 
 ## Where things are
 

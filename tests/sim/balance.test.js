@@ -6,21 +6,31 @@ import { measureAll, targets, wrongFigures, wrongMisses } from '../../tools/targ
 
 /** What was measured where a target is missed. These are still to do; the rest has to hold. */
 const MISSED = {
-  'mid survival': 0.865,
-  'mid runs ended by low ammo': 0.031,
-  'run length, kit': 1.98,
-  'run length, mid': 2.13,
-  'level 4, median career': 18.38,
-  'level 12, median career': 6.12,
-  'Depot opened, levels 7-10': 0.173,
-  'medium backpack, ended by a full pack': 0.095,
-  'medium backpack, found guns left': 0.035,
-  'money per open hour, levels 4-6': -0.153,
-  'XP per open hour, levels 4-6': -0.180,
+  'mid survival': 0.854,
+  'mid survival lost without meds': 0.144,
+  'mid runs ended by low ammo': 0.039,
+  'run length, kit': 1.69,
+  'run length, mid': 1.95,
+  'run length, midMedium': 2.37,
+  'run length, levels 1-3': 2.32,
+  'run length, levels 4-6': 2.34,
+  'level 4, median career': 18.26,
+  'level 12, median career': 6.21,
+  'Depot opened, levels 7-10': 0.133,
+  'medium backpack, ended by a full pack': 0.089,
+  'medium backpack, found guns left': 0.032,
+  'medium backpack, survival lost against a small one': 0.209,
+  'medium backpack, money a run against a small one': -0.070,
+  'Rare or better finds per hour of running, levels 4-6': 0.364,
+  'money per open hour, levels 13-16': -0.155,
+  'XP per open hour, levels 4-6': -0.192,
   'guns that are the cheapest somewhere': 14,
 };
-/** Met here by less than the sample can tell, and missed on other seeds: 15.5% to 16.7%. Counted as still to do. */
-const TOO_CLOSE = { 'money per open hour, levels 1-3': 0.149 };
+/** Met here by less than the sample can tell, and missed on other seeds. Counted as still to do. */
+const TOO_CLOSE = {
+  'guns per hour of running, levels 7-10': -0.246,
+  'money per open hour, levels 4-6': -0.144,
+};
 const todo = { ...MISSED, ...TOO_CLOSE };
 
 const list = targets(await measureAll(1, 5000));

@@ -15,6 +15,7 @@ import { nearest } from './mapWindow.js';
 import { colour, drawContainer, drawDowned, drawExit, drawGuard, drawRunner } from './mapSprites.js';
 
 const MAX_RATIO = 2; // more pixels than this cost time and cannot be seen
+const STEPS = 370; // ms for a step of each foot, which makes a stride about as long as the way walked meanwhile
 const DOWN_FOR = 500; // ms a downed guard takes to fade
 
 /** Keeps the canvas as sharp as the screen, whatever its size. A new size empties it, so `redraw` is called at once. */
@@ -196,7 +197,7 @@ function drawTheRunner(x, fx, state, now) {
   larger(x, px, py, size, () => {
     x.rotate(fx.facing);
     x.scale(1.12, 1.12);
-    drawRunner(x, fx.moving ? now / 520 : 0, pack.used / pack.total, hurt);
+    drawRunner(x, fx.moving ? now / STEPS : 0, pack.used / pack.total, hurt);
   });
 
   const done = progress(state);
