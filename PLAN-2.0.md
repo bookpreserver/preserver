@@ -1,6 +1,6 @@
 # Preserver 2.0 — plan
 
-Status: **step 1, the run, is built** on this branch. What it is and how it was checked: [CHANGELOG.md](CHANGELOG.md).
+Status: **step 1, the run, is built** on this branch, with [grid looting](docs/superpowers/specs/2026-12-28-grid-looting-design.md) on top. What it is and how it was checked: [CHANGELOG.md](CHANGELOG.md).
 
 | Step | Design | Status |
 |---|---|---|

@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status:** built 2026-12-29. Twelve balance targets are missed, listed in section 7 of the spec. Whether looting is quick enough is for the user to say. What was added on the way is in `CHANGELOG.md`.
+
 **Goal:** Containers open as grids of unknown items that the runner identifies one by one, and the backpack and rig become grids where size matters.
 
 **Architecture:** A new pure module, `src/sim/grid.js`, owns shapes and packing. The backpack, rig, container and home packing all use it. Searching becomes a phase that opens a container, then identifies its stored contents one item at a time. The screens draw one shared grid component.
