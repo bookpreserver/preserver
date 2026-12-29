@@ -142,6 +142,15 @@ export const hasSoundStacks = (run) => (
 export const isPacked = (run) => [run.pack, run.rig, ...searchesOf(run)].every(isValid)
   && (run.phase !== 'identify' || isUnderWay(run.search));
 
+const isWithin = ([x, y], [left, top, width, height]) => x >= left && x <= left + width && y >= top && y <= top + height;
+
+/** Whether the runner is on the map, and every container and guard group in its area. A map can change between versions. */
+export function isOnMap({ map, pos, containers, groups }) {
+  const { w, h, areas } = MAPS[map];
+  return isWithin(pos, [0, 0, w, h])
+    && [...containers, ...groups].every(({ x, y, area }) => areas[area] && isWithin([x, y], areas[area].rect));
+}
+
 /** Whether the run can go on with the guns and rounds that are left: the gun in hand, or something to refill. */
 export function canGoOn(state) {
   const { run, equipped } = state;

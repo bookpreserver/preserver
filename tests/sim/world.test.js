@@ -43,7 +43,7 @@ test('same seed, same world; different seed, different world', () => {
   assert.notDeepEqual(buildWorld({ rng: 7 }, 'blocks'), buildWorld({ rng: 8 }, 'blocks'));
 });
 
-test('containers and guards sit inside their area and never overlap', () => {
+test('containers and guard groups sit inside their area, each kind at a distance from its own', () => {
   const inside = ({ x, y, area }, edge) => {
     const [left, top, width, height] = AREAS[area].rect;
     return x >= left + edge && x <= left + width - edge && y >= top + edge && y <= top + height - edge;

@@ -231,7 +231,7 @@ export function playCareer(seed, target, watch = () => {}) {
     const result = playRun(state);
     const { out, seconds: length, areas, kills, death } = result;
     empty = out && !kills && !areas.some(Boolean);
-    log.push({ ...result, level, empty, cause: death?.cause });
+    log.push({ ...result, waited, level, empty, cause: death?.cause });
     seconds += waited + length;
     for (const now = levelOf(state.xp).level; level < now;) reached[++level] = { run: log.length, minutes: seconds / 60 };
   }

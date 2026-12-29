@@ -21,4 +21,4 @@ add('enforcer', 'Enforcer', 'directorate', 135, 0.15, 12, 1.3, 0.55, 0.05, [0.10
 add('riot', 'Riot trooper', 'directorate', 145, 0.45, 13, 1.5, 0.55, 0.05, [0.10, 0.025], 0.10, 30, drop('badge', 0.5), ammo('shell'), TOUGH);
 add('marksman', 'Marksman', 'directorate', 80, 0.05, 26, 3.2, 0.85, 0.35, [0.35, 0.25], 0.15, 30, drop('scope', 0.25), ammo('heavy'), TOUGH);
 // `heal` mends the most hurt ally by `hp` every `every` seconds.
-add('medic', 'Field medic', 'directorate', 90, 0.10, 5, 1.5, 0.50, 0, [0.10, 0.025], 0.04, 25, drop('gel', 0.3), ammo('light'), { heal: { hp: 14, every: 3 } });
+add('medic', 'Field medic', 'directorate', 90, 0.10, 6, 1.5, 0.50, 0, [0.10, 0.025], 0.04, 25, drop('gel', 0.3), ammo('light'), { heal: { hp: 14, every: 3 } });

@@ -216,6 +216,20 @@ test('every guard has a full set of stats, and only the field medic heals', () =
   assert.ok(GUARDS.medic.heal.hp > 0 && GUARDS.medic.heal.every > 0);
 });
 
+test('every guard has health and damage within 15% of what they were before containers held several things', () => {
+  // [health, damage] at commit 18fac4e. How hard an area is follows from how many guards it has and where.
+  const before = {
+    drone: [75, 8], contractor: [150, 14], hound: [130, 9], shieldc: [165, 10],
+    enforcer: [150, 14], riot: [160, 15], marksman: [90, 30], medic: [100, 6],
+  };
+  assert.deepEqual(Object.keys(before).sort(), Object.keys(GUARDS).sort());
+  for (const [id, [hp, dmg]] of Object.entries(before)) {
+    for (const [now, then] of [[GUARDS[id].hp, hp], [GUARDS[id].dmg, dmg]]) {
+      assert.ok(Math.abs(now - then) <= 0.15 * then + 1e-9, `${id}: ${now}, was ${then}`);
+    }
+  }
+});
+
 test('only the tougher guards carry ghost coins', () => {
   const carriers = Object.values(GUARDS).filter((g) => g.coins > 0).map((g) => g.id).sort();
   assert.deepEqual(carriers, words('hound shieldc riot marksman'));

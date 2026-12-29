@@ -107,7 +107,9 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    scale: 2, // at 1, about 1 or 2 fights in 100 are lost; an area is several in a row
+    // At 1, about 2 fights in 100 are lost over all guns, but gear matters: the free kit, without armor, loses
+    // about 5 when healthy and 15 when hurt, and level 1 gear under 1 and about 3. An area is several in a row.
+    scale: 2,
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
     min: 0.001,

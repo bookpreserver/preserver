@@ -371,49 +371,66 @@ atBothSizes('the reveal names every item dropped and what was left of a stack', 
   assert.match(text, /Cloth scraps, Common, left behind, no room/);
 });
 
-atBothSizes('after a long batch the reveal names the container its find came from', () => ({}), async (page) => {
-  const { wrong, count } = await page.evaluate(async () => {
+atBothSizes('after a long batch the reveal names the latest find and its container, or a good one for a while', () => ({}), async (page) => {
+  const { wrong, count, held } = await page.evaluate(async () => {
     const { runView } = await import('/src/ui/runView.js');
     const { showLoot } = await import('/src/ui/lootbox.js');
+    const { isGood } = await import('/src/ui/gridView.js');
     const { CONTAINERS } = await import('/src/data/maps.js');
     const { newState } = await import('/src/state/state.js');
     const { go } = await import('/src/sim/home.js');
     const { stepRun } = await import('/src/sim/run.js');
-    const found = { wrong: [], count: 0 };
+    const STAYS = 2000; // ms a good find stays
+    let clock = 0;
+    performance.now = () => clock;
+    const line = document.createElement('div');
+    const result = { wrong: [], count: 0, held: 0 };
     for (let seed = 1; seed <= 20; seed++) {
       const state = newState(seed, 0);
       go(state, 'blocks');
       const view = runView({ state, time: () => 0, speed: 1 });
-      const line = document.createElement('div');
-      const right = new Set(); // every find so far, as the line says it. A good one stays for a while.
       let source = null; // of the container or drops at hand
-      let hasFound = false;
+      let shown = null; // the find in view, and `since` when
+      let meanwhile = []; // what was found while a good one stayed
+      let latest = null;
       while (state.run) {
         const events = [];
+        const finds = [];
         for (let n = 0; n < 200 && state.run; n++) {
           for (const event of stepRun(state)) {
-            const { type, kind } = event;
+            events.push(event);
+            const { type, kind, cash, coins, stacks, rarity, dropped } = event;
             if (type === 'opened') source = CONTAINERS[kind].name;
             if (type === 'looted') source = 'Dropped by guards';
-            if (['opened', 'looted', 'identified'].includes(type)) {
-              showLoot(line, event, source);
-              right.add(line.textContent);
-            }
-            events.push(event);
+            if (type !== 'identified' && !cash && !coins && stacks !== 0) continue;
+            showLoot(line, event, source);
+            finds.push({ text: line.textContent, stays: isGood(rarity) || dropped?.length > 0 });
           }
         }
         if (!state.run) break;
+        clock += 700;
         view.play(events);
-        const { textContent } = view.querySelector('.loot');
-        hasFound ||= events.some(({ type }) => type === 'identified');
-        if (!hasFound) continue; // a hint is there until the first find
-        found.count += 1;
-        if (!right.has(textContent)) found.wrong.push(textContent);
+        latest = finds.at(-1) ?? latest;
+        if (!latest) continue; // a hint is there until the first find
+        const { textContent: text } = view.querySelector('.loot');
+        const stayed = shown?.stays && clock - shown.since < STAYS;
+        // When its time is up, one of what was found meanwhile takes its place.
+        const allowed = [latest, ...finds.filter(({ stays }) => stays), ...(shown?.stays ? meanwhile : []), ...(stayed ? [shown] : [])];
+        const named = allowed.find((find) => find.text === text);
+        result.count += 1;
+        if (!named) result.wrong.push(`${text} and not ${latest.text}`);
+        else if (named !== latest) result.held += 1;
+        if (text !== shown?.text) {
+          shown = { ...named, text, since: clock };
+          meanwhile = [];
+        }
+        meanwhile.push(...finds);
       }
     }
-    return found;
+    return result;
   });
   assert.ok(count > 50, `${count} batches`);
+  assert.ok(held > 0, 'no good find stayed');
   assert.deepEqual(wrong, []);
 });
 

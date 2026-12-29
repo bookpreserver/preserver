@@ -1,7 +1,7 @@
 // Loading and saving. `store` is the browser's storage, or anything with its getItem and setItem.
 
 import B from '../data/balance.js';
-import { canGoOn, dropUnknown, hasSoundStacks, isPacked, isState } from './checks.js';
+import { canGoOn, dropUnknown, hasSoundStacks, isOnMap, isPacked, isState } from './checks.js';
 import { comeHome } from './comeHome.js';
 import { newState } from './state.js';
 import { fromVersion1 } from './version1.js';
@@ -38,8 +38,8 @@ function read(raw, now, migrations) {
     dropUnknown(state);
     if (!state.run) return state;
     if (!hasSoundStacks(state.run) || !canGoOn(state)) return null;
-    // Sizes can change between versions. That must not cost anyone what they have.
-    if (!isPacked(state.run)) comeHome(state, now);
+    // Sizes and maps can change between versions. That must not cost anyone what they have.
+    if (!isPacked(state.run) || !isOnMap(state.run)) comeHome(state, now);
     return state;
   } catch {
     return null;
