@@ -315,6 +315,6 @@ export function restNeeded(body) {
   });
   return {
     heal: Math.max(...times),
-    mend: unmended(body).length ? RULES.home.mend - body.mend : 0,
+    mend: unmended(body).length ? Math.max(0, RULES.home.mend - body.mend) : 0, // an old save can hold more
   };
 }

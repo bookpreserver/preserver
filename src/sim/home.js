@@ -245,10 +245,13 @@ function chargeInGun(loaded, seconds) {
   if (loaded.rounds === loaded.size) delete loaded.charge;
 }
 
-/** Raises low meters before a run, but not with what is on the keep list or what the saved loadout packs. */
+/** What raises a low meter before a run, or null: not what is on the keep list or what the saved loadout packs. */
+const mealBeforeRun = (state) => nextMeal(state.body, notKept(state, spare(state)));
+
+/** Raises low meters before a run. */
 function eatFromStorage(state) {
   for (;;) {
-    const id = nextMeal(state.body, notKept(state, spare(state)));
+    const id = mealBeforeRun(state);
     if (!id) return;
     useUp(state, id);
     consume(state.body, ITEMS[id]);
@@ -263,7 +266,7 @@ const isUnfit = ({ body, orders }) => total(body) < B.againHealth - EPSILON || s
  */
 function isStarved(state) {
   const low = ['food', 'water'].filter((meter) => state.body[meter] < B.run.eatBelow);
-  if (!low.length) return false;
+  if (!low.length || mealBeforeRun(state)) return false; // run again has them eat first
   const { turnsBack, supplies, missing } = checkGo(state, state.last.map);
   if (!supplies || missing.length) return false; // switches run again off
   const isPacked = (meter) => supplies.pack.some(({ id }) => ITEMS[id][meter]);
