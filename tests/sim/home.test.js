@@ -9,7 +9,7 @@ import { shouldLeave, total } from '../../src/sim/body.js';
 import { makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipment.js';
 import { isValid } from '../../src/sim/grid.js';
 import {
-  buy, checkGo, confirmsSale, defaultLoadout, eatAndDrink, equip, fitsLoadout, go, healedText, itemSellPrice, KEEP_TYPES, healAll, kitOffered, learnXp, recoverHome,
+  buy, checkGo, confirmsSale, defaultLoadout, eatAndDrink, eatRefusal, equip, fitsLoadout, go, healedText, itemSellPrice, KEEP_TYPES, healAll, healRefusal, kitOffered, learnXp, recoverHome,
   packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, treatAtHome, tryAgain,
   unequip, use, waitingFor,
 } from '../../src/sim/home.js';
@@ -975,7 +975,8 @@ test('heal all treats everything, also scratches and with meds of the saved load
   Object.assign(state.body.parts.armL, { broken: true, bleed: 1 });
   state.body.parts.head.hp -= 1;
   assert.ok(saveLoadout(state, [{ id: 'medkit', n: 3 }], []).ok);
-  assert.deepEqual(healAll(state), { ok: true });
+  assert.equal(healRefusal(state), null);
+  assert.deepEqual(healAll(state), { ok: true, note: 'Used for healing: surgery kit, splint and medkit.' });
   assert.equal(total(state.body), 1);
   assert.ok(Object.values(state.body.parts).every(({ zero, broken, bleed }) => !zero && !broken && !bleed));
   assert.deepEqual(state.items, { medkit: 3, splint: 1, bandage: 1, tourniquet: 1, painkiller: 2 });
@@ -995,11 +996,16 @@ test('heal all takes painkillers only for pain it cannot treat, and refuses with
   assert.deepEqual(healAll(state), { ok: false, why: 'No meds in storage that help.' });
   assert.deepEqual(state, before);
 
+  // The note is about this time only.
+  state.items.surgery = 1;
+  assert.equal(healAll(state).note, 'Used for healing: surgery kit.');
+
   const away = headHurt(0.2, 35, { medkit: 1, water: 1 });
   assert.ok(go(away, 'blocks').ok);
   const same = structuredClone(away);
   assert.equal(healAll(away).ok, false);
   assert.equal(eatAndDrink(away).ok, false);
+  assert.deepEqual([healRefusal(away), eatRefusal(away)], [healAll(away).why, eatAndDrink(away).why]);
   assert.deepEqual(away, same);
 });
 
@@ -1007,7 +1013,8 @@ test('eat and drink fills up without waste, plainest first, and leaves what is k
   const state = returned({ beans: 1, rice: 1, honey: 5, orange: 1, juice: 1, water: 2, coffee: 9, poetry: 2 });
   Object.assign(state.body, { food: 10, water: 0 });
   assert.ok(setKeep(state, 'id', 'honey', true).ok);
-  assert.deepEqual(eatAndDrink(state), { ok: true });
+  assert.equal(eatRefusal(state), null);
+  assert.deepEqual(eatAndDrink(state), { ok: true, note: 'Eaten or drunk: water bottle, canned beans and rice sack.' });
   // Water 45 + 45, then neither juice nor coffee fits. Beans 20 and rice 30; the oranges' 50 would be too much.
   assert.deepEqual([state.body.water, state.body.food], [90, 60]);
   assert.deepEqual(state.items, { honey: 5, orange: 1, juice: 1, coffee: 9, poetry: 2 });
@@ -1479,4 +1486,18 @@ test('a cell in a gun says how long it still charges', () => {
   near(cellTimeLeft(loaded), B.cellCharge / 2);
   recoverHome(state, 100);
   near(cellTimeLeft(loaded), B.cellCharge / 2 - 100);
+});
+
+test('the refusals of heal all and of eat and drink are known beforehand, and asking changes nothing', () => {
+  const well = returned({});
+  const hurt = returned({ beans: 1 });
+  hurt.body.parts.legL.broken = true;
+  Object.assign(hurt.body, { food: 95, water: 100 });
+  for (const state of [well, hurt]) {
+    const before = structuredClone(state);
+    const refusals = [healRefusal(state), eatRefusal(state)];
+    assert.deepEqual(state, before);
+    assert.deepEqual(refusals, [healAll(state).why, eatAndDrink(state).why]);
+    assert.ok(refusals.every(Boolean));
+  }
 });

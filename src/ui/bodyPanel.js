@@ -4,7 +4,7 @@
 import B, { PARTS } from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
 import { regenOf, restNeeded, total } from '../sim/body.js';
-import { buy, healedText, itemPrice, remedies, use } from '../sim/home.js';
+import { buy, eatAndDrink, eatRefusal, healAll, healedText, healRefusal, itemPrice, remedies, use } from '../sim/home.js';
 import { lower } from '../sim/nowText.js';
 import { el, keyed, setAttr, setText, show, svg } from './dom.js';
 import { money, timeLeft } from './format.js';
@@ -132,13 +132,30 @@ export function remedyList(ctx) {
   return node;
 }
 
+/** A button that does all of one kind at once, with why it would do nothing under it. */
+function careButton(ctx, id, name, action, refusal) {
+  const why = el('p', { class: 'care-why', id });
+  // Never disabled, so that it keeps the focus and can say why.
+  const act = button(name, () => ctx.act(action));
+  const node = el('div', {}, act, why);
+  node.update = () => {
+    const reason = refusal(ctx.state);
+    setAttr(act, 'aria-disabled', reason && 'true');
+    setAttr(act, 'aria-describedby', reason && id);
+    setText(why, reason ?? '');
+  };
+  return node;
+}
+
 export function bodyPanel(ctx) {
   const rates = Object.fromEntries(PARTS.map((name) => [name, healRate()]));
   const readouts = Object.fromEntries(PARTS.map((name) => [name, readout(name, rates[name])]));
   const drawing = figure();
   const overall = el('b');
   const rest = el('span');
-  const healed = el('p', { class: 'dim' });
+  const healed = el('p', { class: 'healed' });
+  const heal = careButton(ctx, 'heal-why', 'Heal all', healAll, healRefusal);
+  const eat = careButton(ctx, 'eat-why', 'Eat and drink', eatAndDrink, eatRefusal);
   const food = meter('Food', METER_ICONS.food);
   const water = meter('Water', METER_ICONS.water);
 
@@ -149,6 +166,7 @@ export function bodyPanel(ctx) {
       drawing,
       el('ul', {}, RIGHT.map((name) => readouts[name]))),
     el('div', { class: 'meters' }, food, water),
+    el('div', { class: 'care' }, heal, eat),
     healed);
 
   node.update = () => {
@@ -159,11 +177,11 @@ export function bodyPanel(ctx) {
       rates[name].update(regenOf(body, name));
     }
     setText(overall, `${Math.floor(total(body) * 100)}%`);
-    const { heal, mend } = restNeeded(body);
-    const longest = Math.max(heal, mend);
+    const longest = Math.max(...Object.values(restNeeded(body)));
     if (show(rest, longest)) setText(rest, `Healed by rest in ${timeLeft(longest)}`);
-    const text = healedText(ctx.state);
-    if (show(healed, text)) setText(healed, text);
+    setText(healed, healedText(ctx.state) ?? '');
+    heal.update();
+    eat.update();
     food.update(body.food);
     water.update(body.water);
   };

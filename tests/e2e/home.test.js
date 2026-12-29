@@ -822,6 +822,78 @@ for (const width of [320, 360, 375, 390, 1000, 1280]) {
   });
 }
 
+/** Small wounds, which the runner leaves alone, and thirst, with something in storage for each. */
+function scratched(state) {
+  state.body.parts.chest.hp -= 20;
+  Object.assign(state.body, { food: 60, water: 60 });
+  Object.assign(state.items, { medkit: 1, beans: 1, water: 1 });
+}
+
+/** The heal all and the eat and drink button. */
+const cares = (page) => [button(page, 'Heal all'), button(page, 'Eat and drink')];
+const describedAs = (node) => node.evaluate((el) => document.getElementById(el.getAttribute('aria-describedby'))?.textContent ?? null);
+
+atBothSizes('heal all and eat and drink do so, say what was used, and then why they are dimmed', () => ({ state: game(scratched) }), async (page) => {
+  const [heal, eat] = cares(page);
+  await seen(heal);
+  for (const node of [heal, eat]) assert.deepEqual([await node.getAttribute('aria-disabled'), await describedAs(node)], [null, null]);
+  const places = () => page.locator('.care button, .go, .stage').evaluateAll((nodes) => nodes.map((node) => JSON.stringify(node.getBoundingClientRect())));
+  const before = await places();
+
+  await heal.focus();
+  await page.keyboard.press('Enter');
+  await seen(page.getByRole('status').getByText('Used for healing: medkit.'));
+  await seen(page.locator('.stage').getByText('Used for healing: medkit.'));
+  await seen(page.getByText('Nothing to heal.', { exact: true }));
+  assert.deepEqual([await heal.getAttribute('aria-disabled'), await describedAs(heal)], ['true', 'Nothing to heal.']);
+  assert.ok(await heal.evaluate((node) => node === document.activeElement), 'the focus stays');
+
+  await eat.click();
+  await seen(page.getByRole('status').getByText(/^Eaten or drunk: .*canned beans/));
+  assert.equal(await eat.getAttribute('aria-disabled'), 'true');
+  assert.deepEqual(await places(), before);
+  const { items, body } = await snapshot(page);
+  assert.equal(items.medkit ?? 0, 0);
+  assert.equal(body.parts.chest.hp, body.parts.chest.max);
+
+  // Dimmed, it can still be pressed to hear why.
+  await heal.click({ force: true });
+  await seen(page.getByRole('status').getByText('Nothing to heal.'));
+});
+
+atBothSizes('hurt with nothing in storage, the two buttons say what is lacking', () => ({
+  state: game(({ body }) => {
+    body.parts.legL.broken = true;
+    Object.assign(body, { food: 60, water: 60 });
+  }),
+}), async (page) => {
+  const [heal, eat] = cares(page);
+  await seen(page.locator('.care').getByText('No meds in storage that help.'));
+  await seen(page.locator('.care').getByText('Nothing in storage to eat or drink without waste.'));
+  for (const node of [heal, eat]) assert.equal(await node.getAttribute('aria-disabled'), 'true');
+  await seen(button(page, /^Buy splint/)); // the single remedies stay
+});
+
+for (const [width, height] of [[320, 640], [360, 640], [375, 812], [1000, 700], [1280, 800]]) {
+  test(`the two buttons are on the first screen, and their reasons fit (${width}×${height})`, async () => {
+    const { page, close, problems } = await open({ width, height, state: game((state) => { battered(state); Object.assign(state.body, { food: 60, water: 60 }); }) });
+    try {
+      await page.evaluate(() => document.fonts.ready);
+      const dock = await page.locator('.dock').boundingBox();
+      for (const node of cares(page)) {
+        await seen(node);
+        const box = await node.boundingBox();
+        assert.ok(box.height >= 44 && box.y >= 0 && box.y + box.height <= (width < 1000 ? dock.y : height) + 0.5, `at ${box.y}, Go at ${dock.y}`);
+      }
+      const reasons = await page.locator('.care-why').evaluateAll((nodes) => nodes.map((node) => [node.scrollHeight - node.clientHeight, node.scrollWidth - node.clientWidth, node.clientHeight]));
+      for (const [tall, wide, room] of reasons) assert.ok(tall <= 0 && wide <= 0 && room === reasons[0][2] && room <= 34, String([tall, wide, room]));
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
+
 /** What is worn, as { slot: [id, rarity] }. */
 const wearing = (worn) => (state) => {
   for (const slot of Object.keys(state.equipped)) {

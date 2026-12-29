@@ -182,40 +182,62 @@ function useUp(state, id) {
   state.healedWith = [...new Set([...state.healedWith ?? [], id])];
 }
 
+/** The next treatment for heal all: the most urgent, or else any that helps, or undefined. */
+const nextHeal = (body, meds) => nextTreatment(body, meds) ?? treatments(body).find(({ med }) => meds[med]);
+
+/** Why healAll would do nothing now, or null. */
+export function healRefusal(state) {
+  if (state.run) return LOCKED;
+  const body = structuredClone(state.body);
+  atHome(body);
+  if (!treatments(body).length) return 'Nothing to heal.';
+  return nextHeal(body, state.items) ? null : 'No meds in storage that help.';
+}
+
+/** What an action used, as its result. */
+const usedUp = (ids) => ({ ok: true, note: healedText({ healedWith: [...new Set(ids)] }) });
+
 /**
  * Treats all that is wrong, most urgent first, with every med in storage that helps: also small wounds, and
  * also with meds that the saved loadout packs.
  */
 export function healAll(state) {
-  if (state.run) return refuse(LOCKED);
-  const next = (body) => nextTreatment(body, state.items) ?? treatments(body).find(({ med }) => state.items[med]);
-  const body = structuredClone(state.body);
-  atHome(body);
-  if (!treatments(body).length) return refuse('Nothing to heal.');
-  if (!next(body)) return refuse('No meds in storage that help.');
+  const why = healRefusal(state);
+  if (why) return refuse(why);
+  const used = [];
   for (;;) {
     atHome(state.body);
-    const treatment = next(state.body);
-    if (!treatment) return { ok: true };
+    const treatment = nextHeal(state.body, state.items);
+    if (!treatment) return usedUp(used);
     apply(state, treatment);
+    used.push(treatment.med);
   }
 }
 
-/** Eats and drinks until nothing more fits, the plainest first. Leaves what the keep list names. */
+/** The next to eat or drink to fill up without waste, or null. Leaves what the keep list names. */
+function nextFill({ body, items, orders: { keep } }) {
+  const free = Object.keys(items).filter((id) => !keep.ids.includes(id) && !keep.types.includes(ITEMS[id].type));
+  return nextMeal(body, free, true);
+}
+
+/** Why eatAndDrink would do nothing now, or null. */
+export function eatRefusal(state) {
+  if (state.run) return LOCKED;
+  if (['food', 'water'].every((meter) => state.body[meter] >= B.body.meter - EPSILON)) return 'Not hungry or thirsty.';
+  return nextFill(state) ? null : 'Nothing in storage to eat or drink without waste.';
+}
+
+/** Eats and drinks until nothing more fits, the plainest first. */
 export function eatAndDrink(state) {
-  if (state.run) return refuse(LOCKED);
-  const { body, items, orders: { keep } } = state;
-  if (['food', 'water'].every((meter) => body[meter] >= B.body.meter - EPSILON)) return refuse('Not hungry or thirsty.');
-  const next = () => {
-    const free = Object.keys(items).filter((id) => !keep.ids.includes(id) && !keep.types.includes(ITEMS[id].type));
-    return nextMeal(body, free, true);
-  };
-  if (!next()) return refuse('Nothing in storage to eat or drink without waste.');
-  for (let id = next(); id; id = next()) {
-    consume(body, ITEMS[id]);
+  const why = eatRefusal(state);
+  if (why) return refuse(why);
+  const used = [];
+  for (let id = nextFill(state); id; id = nextFill(state)) {
+    consume(state.body, ITEMS[id]);
     useUp(state, id);
+    used.push(id);
   }
-  return { ok: true };
+  return usedUp(used);
 }
 
 const listNames = (ids) => {

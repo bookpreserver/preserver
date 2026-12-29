@@ -183,6 +183,35 @@
   background: var(--cyan);
 }
 
+/* Heal all, and eat and drink. What is said under them has its space also when there is nothing to say. */
+.care {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  margin-top: 10px;
+}
+
+.care .button {
+  width: 100%;
+}
+
+.care-why,
+.healed {
+  color: var(--dim);
+  font-size: 12.5px;
+  font-stretch: 80%;
+  line-height: 16px;
+}
+
+.care-why {
+  height: 32px;
+  margin-top: 3px;
+}
+
+.healed {
+  min-height: 16px;
+}
+
 .wound-list {
   display: grid;
   gap: 6px;
