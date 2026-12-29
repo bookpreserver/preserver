@@ -254,9 +254,17 @@ function bandOf(runs, [from, to]) {
   };
 }
 
+const playAll = (count, seed, target) => Array.from({ length: count }, (_, n) => playCareer(seedOf(seed, n), target));
+
+/** What the runs of the first levels were like, over careers played only that far: far quicker than whole ones. */
+export function firstLevels(count, seed) {
+  const [first] = BANDS;
+  return bandOf(playAll(count, seed, first[1] + 1).flatMap(({ log }) => log), first);
+}
+
 /** Medians over many careers played to level 16. A career that stalls counts as never reaching a level. */
 export function careers(count, seed) {
-  const all = Array.from({ length: count }, (_, n) => playCareer(seedOf(seed, n), LAST_LEVEL));
+  const all = playAll(count, seed, LAST_LEVEL);
   const at = (level, key) => median(all.map(({ reached }) => reached[level]?.[key] ?? Infinity));
   const runs = all.flatMap(({ log }) => log);
   return {

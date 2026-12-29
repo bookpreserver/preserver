@@ -5,7 +5,7 @@ import { GUNS } from '../src/data/guns.js';
 import { BASELINE, change, PACE_BEFORE, rateOf } from './baseline.js';
 import { AREAS, contents } from './simulate.js';
 import {
-  CAREERS, dollars, everyone, FIGHTS, hours, measureAll, minutes, percent, seconds, signed, targets,
+  CAREERS, dollars, everyone, FIGHTS, FIRST_CAREERS, hours, measureAll, minutes, percent, seconds, signed, targets,
 } from './targets.js';
 
 const CONTENTS = 5000; // of each container type in each area
@@ -26,7 +26,7 @@ const measured = await measureAll(seed, runs);
 const { pace, results, wins } = measured;
 const all = everyone(measured);
 
-console.log(`${runs} runs of each scenario, ${CAREERS} careers from each of seeds ${seed}, ${seed + 1} and ${seed + 2}, ${FIGHTS} fights per gun and situation\n`);
+console.log(`${runs} runs of each scenario, ${CAREERS} careers from each of seeds ${seed}, ${seed + 1} and ${seed + 2} and ${FIRST_CAREERS} more of levels 1-3 from each, ${FIGHTS} fights per gun and situation\n`);
 table([
   ['Target', 'Wanted', 'Measured', ''],
   ...targets(measured).map(({ name, wanted, measured: value, met }) => [name, wanted, value, met ? 'pass' : 'MISS']),

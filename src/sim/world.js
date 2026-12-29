@@ -258,6 +258,18 @@ export function pathPoint([ax, ay], [bx, by], dist) {
   return [bx, ay + Math.sign(by - ay) * (gone - across)];
 }
 
+/**
+ * The points a runner at `from` still walks by, straight from one to the next, ending where they are going. On the
+ * way out those lead round guards, otherwise along the path. Empty if they are not going anywhere.
+ */
+export function wayPoints({ map, containers, target, leaving, way }, from) {
+  if (leaving && way?.to === target && way.points.length) return way.points;
+  const box = containers.find(({ id }) => id === target);
+  if (!box && target !== 'exit') return [];
+  const [x, y] = box ? [box.x, box.y] : MAPS[map].exit;
+  return [[x, from[1]], [x, y]];
+}
+
 /** The point's nearest spot on the path: how far `along` it that is, and how far `off` it the point is. */
 export function pathOffset([x, y], [ax, ay], [bx, by]) {
   const across = Math.abs(bx - ax);

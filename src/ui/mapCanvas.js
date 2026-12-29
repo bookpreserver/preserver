@@ -6,6 +6,7 @@ import { GUARDS } from '../data/guards.js';
 import { MAPS } from '../data/maps.js';
 import { total } from '../sim/body.js';
 import { areaStatus, progress, squares } from '../sim/watch.js';
+import { wayPoints } from '../sim/world.js';
 import { drawEffects, drawWords } from './mapEffects.js';
 import { largerAt, moveCamera, projection } from './mapCamera.js';
 import { drawHud, drawLabel } from './mapLabels.js';
@@ -121,23 +122,22 @@ const larger = (x, px, py, size, draw) => at(x, px, py, () => {
   draw();
 });
 
-/** The way to go, as a dotted line that turns where the runner will. */
-function drawWay(x, run, map, [px, py], now, size) {
+/** The way to go, as a dashed line that turns where the runner will. */
+function drawWay(x, run, from, now, size) {
   if (run.phase !== 'walk') return;
-  const target = run.containers.find(({ id }) => id === run.target);
-  const [gx, gy] = target ? [target.x, target.y] : map.exit;
+  const points = wayPoints(run, from);
+  if (!points.length) return;
   x.strokeStyle = colour('lime');
   x.globalAlpha = 0.6;
   x.lineWidth = 0.28 * size;
   x.setLineDash([0.9 * size, 1.1 * size]);
   x.beginPath();
-  x.moveTo(px, py);
-  x.lineTo(gx, py);
-  x.lineTo(gx, gy);
+  x.moveTo(...from);
+  for (const point of points) x.lineTo(...point);
   x.stroke();
   x.setLineDash([]);
   x.globalAlpha = 0.45 + 0.25 * Math.sin(now / 200);
-  if (target) ring(x, gx, gy, 2.6 * size, 1, colour('lime'), 0.28 * size);
+  if (run.target !== 'exit') ring(x, ...points.at(-1), 2.6 * size, 1, colour('lime'), 0.28 * size);
   x.globalAlpha = 1;
 }
 
@@ -281,7 +281,7 @@ export function drawMap(canvas, state, fx) {
   inUnits();
   drawContainers(x, run, areas, fx.larger);
   larger(x, ...map.exit, fx.larger, () => drawExit(x, still, Boolean(run.leaving)));
-  drawWay(x, run, map, fx.runner, still, fx.larger);
+  drawWay(x, run, fx.runner, still, fx.larger);
   for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
   drawTheRunner(x, fx, state, now);
   drawEffects(x, fx, now);

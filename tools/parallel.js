@@ -1,11 +1,11 @@
 // Runs the slow measurements side by side, each in its own thread. The numbers are the same as without.
 
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { careers } from './careers.js';
+import { careers, firstLevels } from './careers.js';
 import { compareGuns } from './guns.js';
 import { simulate } from './simulate.js';
 
-const JOBS = { simulate, careers, compareGuns };
+const JOBS = { simulate, careers, firstLevels, compareGuns };
 const AT_ONCE = 4;
 
 const waiting = [];

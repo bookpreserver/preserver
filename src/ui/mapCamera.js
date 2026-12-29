@@ -3,6 +3,7 @@
 // so that it never lies over anything.
 
 import { MAPS } from '../data/maps.js';
+import { wayPoints } from '../sim/world.js';
 
 const LEAST_WHOLE = 4.5; // pixels per map unit under which the whole map is too small to read
 const LEAST_GLANCE = 2.2; // the same for the first look at it, from the exit
@@ -27,19 +28,6 @@ export function roomAt({ map }, [px, py]) {
   return key === -1 ? null : { key, rect: areas[key].rect };
 }
 
-/** Where the runner is going, or null while they stand still for something else. */
-function goalOf({ target, containers, map }) {
-  const box = containers.find(({ id }) => id === target);
-  if (box) return [box.x, box.y];
-  return target === 'exit' ? MAPS[map].exit : null;
-}
-
-/** The points the runner walks by from here: on the way out they go round guards, otherwise across and then up or down. */
-function wayOf({ leaving, way, target }, from, goal) {
-  if (leaving && way?.to === target && way.points.length) return [from, ...way.points];
-  return [from, [goal[0], from[1]], goal];
-}
-
 /** Which stretch of a straight line is within a rectangle, as [from, to] in map units, or null. */
 function within([ax, ay], [bx, by], [left, top, width, height]) {
   let [from, to] = [0, 1];
@@ -56,12 +44,12 @@ function within([ax, ay], [bx, by], [left, top, width, height]) {
 }
 
 /**
- * What is ahead on a way: `room`, the number of the next room the runner spends time in, or null if there is none
- * before the exit, and `passed`, those they only cut a corner of before that.
+ * What is ahead on the way over these points: `room`, the number of the next room the runner spends time in, or
+ * null if there is none before the exit, and `passed`, those they only cut a corner of before that.
  */
-function roomsAhead(run, points, goal) {
+function roomsAhead(run, points) {
   const { areas } = MAPS[run.map];
-  const last = roomAt(run, goal)?.key ?? null;
+  const last = roomAt(run, points.at(-1))?.key ?? null;
   const gone = new Map(); // how far they go in each, by number
   for (let i = 1; i < points.length; i++) {
     const met = areas.flatMap(({ rect: [x, y, w, h] }, key) => {
@@ -123,21 +111,22 @@ const holds = ([x, y, w, h], [ax, ay, aw, ah]) => ax >= x && ay >= y && ax + aw 
 function viewFor(fx, run, map, [left, top, right, bottom]) {
   const { view, place } = fx;
   const inside = roomAt(run, place);
-  const goal = goalOf(run);
-  const points = goal && wayOf(run, place, goal);
+  const ahead = wayPoints(run, place);
+  const goal = ahead.at(-1); // undefined while they stand still for something else
   if (inside) {
     const isPassing = view?.passed?.includes(inside.key) && holds(view.rect, inside.rect)
-      && points && !holds(inside.rect, [...goal, 0, 0]);
+      && goal && !holds(inside.rect, [...goal, 0, 0]);
     return isPassing ? view : { key: `in ${inside.key}`, room: inside.key, rect: inside.rect };
   }
   if (!goal && view) return view;
-  const { room, passed } = goal ? roomsAhead(run, points, goal) : { room: null, passed: [] };
+  const { room, passed } = goal ? roomsAhead(run, [place, ...ahead]) : { room: null, passed: [] };
   const key = `to ${room ?? 'exit'}`;
   const isSame = view?.key === key;
   const isAtExit = Math.hypot(place[0] - map.exit[0], place[1] - map.exit[1]) < EXIT;
   const glance = Math.min((right - left) / map.w, (bottom - top) / map.h);
   if (!isSame && room !== null && isAtExit && glance >= LEAST_GLANCE) return { key, room, rect: [0, 0, map.w, map.h], passed };
-  const needed = [...passed.map((each) => map.areas[each].rect), ...(points ?? []).slice(0, -1).map((point) => around(point, 1))];
+  const turns = goal ? [place, ...ahead.slice(0, -1)] : [];
+  const needed = [...passed.map((each) => map.areas[each].rect), ...turns.map((point) => around(point, 1))];
   if (isSame && needed.every((rect) => holds(view.rect, rect))) return view;
   const start = isSame ? view.rect : both(around(place, 2), room === null ? around(map.exit, 4) : map.areas[room].rect);
   return { key, room, rect: needed.reduce(both, start), passed: [...new Set([...isSame ? view.passed : [], ...passed])] };

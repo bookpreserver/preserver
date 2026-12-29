@@ -296,14 +296,15 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 
 | Source | XP |
 |---|---|
-| Container | 3; safes and caches 10 |
-| Loot item, Common to Legendary | 2 / 5 / 12 / 30 / 80 |
-| First time finding an item | 10 times its item XP |
-| Kills | Drone 10, contractor or enforcer 15, hound or field medic 25, riot trooper, shield contractor or marksman 30 |
-| Extracting | 20, plus 10% per streak step, up to double |
+| Container | 4; safes and caches 10 |
+| Loot item, Common to Legendary | 1 / 5 / 12 / 30 / 80 |
+| First time finding an item | 2 times its item XP, on top of it |
+| Kills | Drone 10, contractor 15, enforcer 19, hound, field medic or riot trooper 25, shield contractor or marksman 30 |
+| Extracting | 23, plus 10% per streak step, up to double |
 | Reading a book at home | 3 times its item XP, uses up the book |
 | Studying an artifact at home | 4.5 times its item XP, uses it up |
 
+- Containers, Common items, first finds, enforcers, riot troopers and extracting were changed on 2026-12-29, when containers came to hold more and guards to move (were 3, 2, 10 times, 15, 30 and 20).
 - XP counts immediately and is never lost.
 - Level N to N+1 costs about `100 × N^1.4`. No level cap.
 - Pace target: level 2 within two runs, level 4 in about 30 minutes, level 12 in about 5 hours.

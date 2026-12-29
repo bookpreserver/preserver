@@ -487,6 +487,48 @@ atBothSizes('names of areas are drawn under guards, containers and the runner, s
   assert.ok(Math.max(...order.names) < Math.min(...order.containers, ...order.guards, order.runner), JSON.stringify(order));
 });
 
+/** Where the dashed line on the map leads, and the way of the run it belongs to. */
+const drawnWay = (page) => page.evaluate(async () => {
+  const { drawMap } = await import('/src/ui/mapCanvas.js');
+  const { createFx, trackRunner } = await import('/src/ui/mapFx.js');
+  const { MAPS } = await import('/src/data/maps.js');
+  const state = JSON.parse(localStorage.getItem('preserver.v2'));
+  const { run } = state;
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 700, ratio: 1 });
+  const x = canvas.getContext('2d');
+  const lines = [];
+  let line = null;
+  let isDashed = false;
+  const { setLineDash, beginPath, moveTo, lineTo, stroke } = x;
+  x.setLineDash = (dashes) => { isDashed = dashes.length > 0; setLineDash.call(x, dashes); };
+  x.beginPath = () => { line = []; beginPath.call(x); };
+  x.moveTo = (...at) => { line.push(at); moveTo.apply(x, at); };
+  x.lineTo = (...at) => { line.push(at); lineTo.apply(x, at); };
+  x.stroke = (...args) => { if (isDashed && line.length) lines.push(line); stroke.apply(x, args); };
+  const fx = createFx({ reduced: true, clock: () => state.at });
+  trackRunner(fx, state.at, run.pos);
+  drawMap(canvas, state, fx);
+  const target = run.containers.find(({ id }) => id === run.target);
+  const isWay = ([from]) => from.join() === run.pos.join(); // roads are dashed too
+  return { lines: lines.filter(isWay), pos: run.pos, goal: target ? [target.x, target.y] : MAPS[run.map].exit, way: run.way?.points };
+});
+
+atBothSizes('the dashed line goes across and then up or down to the next container', () => ({
+  state: running(({ run }) => run.phase === 'walk' && run.target !== null && !run.leaving),
+}), async (page) => {
+  const { lines, pos, goal } = await drawnWay(page);
+  assert.deepEqual(lines, [[pos, [goal[0], pos[1]], goal]]);
+});
+
+atBothSizes('the dashed line goes round guards where the runner will', () => ({
+  state: anyRunning(({ run }) => run.phase === 'walk' && run.leaving && run.way?.points.length > 2),
+}), async (page) => {
+  const { lines, pos, goal, way } = await drawnWay(page);
+  assert.deepEqual(lines, [[pos, ...way]]);
+  assert.deepEqual(way.at(-1), goal);
+  assert.notDeepEqual(way.at(-2), [goal[0], pos[1]], 'not the usual way');
+});
+
 atBothSizes('names of areas never overlap, wherever the runner is', () => ({ state: anyRunning(({ run }) => run.phase === 'walk') }), async (page) => {
   const { most, clashes } = await page.evaluate(async () => {
     const { drawMap } = await import('/src/ui/mapCanvas.js');

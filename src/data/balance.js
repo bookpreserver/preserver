@@ -107,8 +107,9 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    // At 1, a runner with level 1 gear loses about 2 fights in 100 when healthy and 6 when hurt. The free kit,
-    // without armor, loses about 18 and 25. An area is several fights in a row.
+    // At 0.9 to 1.1, a healthy runner with the free kit, which has no armor, loses about 1 fight in 3, and one with
+    // an assault rifle and level 1 gear about 1 in 40. Measured by fighting every group within that range that
+    // `buildWorld` placed on 6,000 maps, without meds. An area is several fights in a row.
     scale: 1.6,
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through

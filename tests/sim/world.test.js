@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWorld, danger, pathLength, pathPoint, rollContainer, rollDrops } from '../../src/sim/world.js';
+import { buildWorld, danger, pathLength, pathPoint, rollContainer, rollDrops, wayPoints } from '../../src/sim/world.js';
 import { newBody } from '../../src/sim/body.js';
 import B from '../../src/data/balance.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
@@ -381,4 +381,19 @@ test('paths go across first, then down, and stop at the ends', () => {
   assert.deepEqual(pathPoint(from, to, -1), from);
   assert.equal(pathLength(from, from), 0);
   assert.deepEqual(pathPoint(from, from, 3), from);
+});
+
+test('the way ahead turns once, or follows the way round guards while heading out', () => {
+  const run = { map: 'blocks', containers: [{ id: 3, x: 4, y: 28 }], target: 3, leaving: null };
+  const { exit } = MAPS.blocks;
+  const from = [10, 20];
+  assert.deepEqual(wayPoints(run, from), [[4, 20], [4, 28]]);
+  assert.deepEqual(wayPoints(run, from)[0], pathPoint(from, [4, 28], 6), 'where the path turns');
+  assert.deepEqual(wayPoints({ ...run, target: 'exit' }, from), [[exit[0], 20], exit]);
+  assert.deepEqual(wayPoints({ ...run, target: null }, from), [], 'going nowhere');
+  const round = [[12, 24], [4, 28]];
+  const out = { ...run, leaving: 'pack', way: { to: 3, points: round } };
+  assert.deepEqual(wayPoints(out, from), round);
+  assert.deepEqual(wayPoints({ ...out, target: 'exit' }, from), [[exit[0], 20], exit], 'a way to somewhere else');
+  assert.deepEqual(wayPoints({ ...out, way: undefined }, from), [[4, 20], [4, 28]], 'in saves without a way');
 });
