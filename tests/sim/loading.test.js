@@ -453,7 +453,7 @@ test('bleeding with nothing for it, or badly hurt, the runner only loads until a
   for (const hurt of [bleeds, badlyHurt]) {
     assert.equal(loadsBeforeWalking(wounded('pistol', 0, hurt)), 1);
     assert.equal(loadsBeforeWalking(wounded('pistol', 5, hurt)), 0);
-    assert.equal(loadsBeforeWalking(wounded('pump', 0, hurt)), 2); // as many shells as they want before they shoot
+    assert.equal(loadsBeforeWalking(wounded('pump', 0, hurt)), 1);
     assert.equal(loadsBeforeWalking(wounded('pump', 3, hurt)), 0);
   }
   assert.equal(loadsBeforeWalking(wounded('pistol', 5, () => {})), 13 + 18);

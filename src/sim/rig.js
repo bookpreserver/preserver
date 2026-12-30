@@ -208,11 +208,10 @@ export function lowAmmo(rig, guns) {
   return guns.every((gun) => countRounds(rig, [gun])[ammoOf(gun)] < reloadSize(gun));
 }
 
-/** Whether a gun can be used in a fight without more loading: what is in it or in a spare fires, or enough shells to begin with. */
-export function canFight(rig, gun) {
-  const { tube, use } = GUNS[gun.id];
-  const loaded = gun.loaded?.rounds ?? 0;
-  return tube ? loaded >= B.fight.minShells : loaded >= use || canReload(rig, gun);
+/** Whether this share of a full load is in the gun, or in a spare magazine for it, and enough for a shot. */
+export function hasShare(rig, gun, share) {
+  const most = Math.max(gun.loaded?.rounds ?? 0, fullestSpare(rig, ammoOf(gun))?.rounds ?? 0);
+  return most >= Math.max(GUNS[gun.id].use, share * reloadSize(gun));
 }
 
 /** Whether home storage, { items, filled }, can arm the gun, or it can already fire. */

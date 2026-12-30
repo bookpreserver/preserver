@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addToRig, canReload, swapMag, loadRound, loadShell, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
+import { addToRig, canReload, hasShare, swapMag, loadRound, loadShell, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
 import { isValid, place } from '../../src/sim/grid.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
 import { GUNS } from '../../src/data/guns.js';
@@ -224,6 +224,16 @@ test('cells are never refilled from loose rounds', () => {
   assert.equal(fillOne(rig, gun), 0);
   assert.equal(gun.loaded.rounds, 2);
   assert.deepEqual(inside(rig), [mags('cell', 0, 9), loose('r_light', 60)]);
+});
+
+test('hasShare looks at the gun and its fullest spare magazine, and asks for at least one shot', () => {
+  const rig = rigOf(mags('m_light', 4, 15), mags('m_pistol', 18), loose('r_light', 60), loose('r_shell', 20));
+  assert.equal(hasShare(rig, gunOf('arifle', 0, 30), 0.5), true);
+  assert.equal(hasShare(rig, gunOf('arifle', 14, 30), 0.6), false);
+  assert.equal(hasShare(rig, gunOf('arifle', 18, 30), 0.6), true);
+  assert.deepEqual([2, 3].map((n) => hasShare(rig, gunOf('pump', n, 6), 0.5)), [false, true]);
+  assert.deepEqual([0, 1].map((n) => hasShare(rig, gunOf('pump', n, 6), 0)), [false, true]);
+  assert.deepEqual([1, 2].map((n) => hasShare(rig, gunOf('rail', n, 20), 0)), [false, true]); // it uses 2 per shot
 });
 
 test('loadRound fills a tube shell by shell, and the first gun before the second', () => {

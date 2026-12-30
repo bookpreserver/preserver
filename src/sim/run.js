@@ -15,7 +15,7 @@ import { roundTime } from './loading.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
-import { addToRig, canFight, loadRound, lowAmmo, nextRefill, rigStacks, RIG_TYPES, useMed } from './rig.js';
+import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { boost, train } from './skills.js';
@@ -423,7 +423,7 @@ export function refillTime(state) {
   return mag ? roundTime(state, mag.ammo) : null;
 }
 
-/** Whether wounds leave no time to load more than it takes to fight. Only asked once all that can be treated is. */
+/** Whether wounds leave no time to load everything. Only asked once all that can be treated is. */
 const isPressed = ({ run, body, orders }) => (
   run.leaving === 'hurt' || shouldLeave(body, orders.leaveAt) || Object.values(body.parts).some(({ bleed }) => bleed));
 
@@ -431,7 +431,7 @@ const isPressed = ({ run, body, orders }) => (
 function startRefill(state) {
   const { run } = state;
   const time = refillTime(state);
-  if (time === null || (isPressed(state) && carriedGuns(state).some((gun) => canFight(run.rig, gun)))) return false;
+  if (time === null || (isPressed(state) && carriedGuns(state).some((gun) => hasShare(run.rig, gun, RULES.woundedLoad)))) return false;
   // What the last round took less than its whole ticks goes to this one, or a little more speed would do nothing.
   const over = run.phase === 'refill' ? Math.min(0, run.timer) : 0;
   startPhase(run, 'refill', text.REFILLING, time + over);

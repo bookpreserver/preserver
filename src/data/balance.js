@@ -123,6 +123,9 @@ export default {
     walk: 4.5, // units per second
     notice: 9, // how close a guard group notices the runner
     eat: 1, // per item
+    // With wounds they cannot treat, a runner stops loading once a gun or a spare magazine for it holds this share of
+    // a full load, and at least one shot. Up to a whole load, survival was the same, so it is the lowest: one shot.
+    woundedLoad: 0,
     exfil: 5,
     look: 1, // how often a walking runner checks for wounds, hunger and reasons to leave
     detour: 12, // how far from the way out a container may be
