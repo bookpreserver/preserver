@@ -10,6 +10,7 @@ import { handlingOf, newSkills } from '../../src/sim/skills.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GUARDS } from '../../src/data/guards.js';
 import B from '../../src/data/balance.js';
+import { CURVE, MASTERIES } from '../../src/data/skills.js';
 
 const DT = 0.1;
 const UNTOUCHABLE = { ...runnerStats({}), block: Object.fromEntries(Object.keys(newBody().parts).map((part) => [part, 9])) };
@@ -29,12 +30,13 @@ function rigWith(stacks) {
   return rig;
 }
 
-/** How well someone handles guns who has these masteries at level 20, and nothing else. */
-function masterOf(...types) {
+/** How well someone handles guns who has these masteries at a level, and nothing else. */
+function trainedTo(level, ...types) {
   const trained = newSkills();
-  for (const type of types) trained.masteries[type] = 1e9;
+  for (const type of types) trained.masteries[type] = MASTERIES[type].first * level ** CURVE + 1e-6;
   return handlingOf(trained);
 }
+const masterOf = (...types) => trainedTo(20, ...types);
 
 /** A fight with an unhurt and untrained runner nobody can hurt, unless told otherwise. */
 function setUp({ guards, primary = null, sidearm = null, stacks = [], seed = 1, body = newBody(), stats = UNTOUCHABLE, handling = masterOf() }) {
@@ -161,18 +163,29 @@ test('the pistol is drawn if, with the draw, it should finish the guards sooner 
   assert.deepEqual([0.99, 1.01].map((share) => first({ hp: most(reload * 2.5) * share, stats: slow })), ['switch', 'reload']);
   assert.deepEqual([2, 1].map((rounds) => first({ hp: 2 * PISTOL_PULL * 0.99, rounds })), ['switch', 'reload']);
   assert.equal(first({ hp: TANK, spares: [] }), 'switch', 'nothing to reload the rifle with');
+  // One round never finishes two guards, however weak they are. Those already down do not count.
+  const weak = (rounds, ...more) => {
+    const ctx = dryRifle({ hp: 5, rounds });
+    ctx.group.guards.push(...more);
+    ctx.fight.timers.push(...more.map(() => ({ shot: 999, heal: null })));
+    return runnerActions(play(ctx, (seen) => runnerActions(seen).length, 0.01))[0];
+  };
+  assert.deepEqual([weak(1), weak(1, guard('drone', 5)), weak(2, guard('drone', 5)), weak(1, guard('drone', 0))], ['switch', 'reload', 'switch', 'switch']);
+  assert.equal(weak(9, guard('drone', 5), guard('drone', 5)), 'reload', 'three shots take longer than the reload');
   assert.deepEqual([1, 2].map((seed) => first({ hp: 30, seed })), ['switch', 'switch'], 'no dice');
 });
 
-test('a pump shotgun counts the shells it needs before it fires again', () => {
-  const first = (hp) => {
-    const { ctx, group } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('pump', 1), sidearm: gunOf('pistol', 9), stacks: [shells(9)] });
+test('a pump shotgun counts the shells it needs before it fires again, or those that are left', () => {
+  const first = (hp, left = 9) => {
+    const { ctx, group } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('pump', 1), sidearm: gunOf('pistol', 9), stacks: [shells(left)] });
     play(ctx, (seen) => byRunner(seen).length, 0.01);
     group.guards[0].hp = hp;
     return runnerActions(play(ctx, (seen) => runnerActions(seen).length, 0.01))[0];
   };
-  const most = ((GUNS.pump.reload * B.fight.minShells - B.fight.switch) / GUNS.pistol.rate) * PISTOL_PULL;
-  assert.deepEqual([first(most * 0.99), first(most * 1.01)], ['switch', 'reload']);
+  const most = (shellsNeeded) => ((GUNS.pump.reload * shellsNeeded - B.fight.switch) / GUNS.pistol.rate) * PISTOL_PULL;
+  const { minShells } = B.fight;
+  assert.deepEqual([first(most(minShells) * 0.99), first(most(minShells) * 1.01)], ['switch', 'reload']);
+  assert.equal(first(most(minShells) * 0.99, 1), 'reload', 'the only shell is in sooner');
 });
 
 test('the runner never draws one gun only to put it away again', () => {
@@ -537,7 +550,7 @@ test('running dry makes the reload 25% longer, but not for a tube', () => {
   near(reloadTime(plain, UNTOUCHABLE, newBody(), none, false), GUNS.arifle.reload);
 });
 
-test('mastery helps its own type only: reloads, aim and recoil', () => {
+test('mastery helps its own type only: reloads and aim', () => {
   const rifles = masterOf('rifle');
   const time = (id) => {
     const gun = gunStats(gunOf(id, 9));
@@ -547,24 +560,42 @@ test('mastery helps its own type only: reloads, aim and recoil', () => {
   near(time('burst'), GUNS.burst.reload * 0.8);
   near(time('smg'), GUNS.smg.reload);
 
-  /** The aim lost after one shot, and the share of single shots that hit. */
+  /** The share of single shots that hit. */
   const shooting = (id, handling) => {
     let hits = 0;
-    let kick = 0;
     for (let seed = 1; seed <= 4000; seed++) {
       const { ctx } = setUp({ guards: [guard('drone', TANK)], [GUNS[id].slot]: gunOf(id, 1), seed, handling });
       const [shot] = byRunner(stepFight(ctx, B.fight.firstShot));
       hits += shot.hit;
-      kick = ctx.fight.runner.kick;
     }
-    return { kick, hits: hits / 4000 };
+    return hits / 4000;
   };
-  const [rifle, trained] = [shooting('arifle', masterOf()), shooting('arifle', rifles)];
-  near(rifle.kick, GUNS.arifle.recoil);
-  near(trained.kick, GUNS.arifle.recoil / 2);
-  near(rifle.hits, GUNS.arifle.acc, 0.015);
-  near(trained.hits, GUNS.arifle.acc + 0.05, 0.015);
-  assert.deepEqual(shooting('smg', rifles), shooting('smg', masterOf()));
+  near(shooting('arifle', masterOf()), GUNS.arifle.acc, 0.015);
+  near(shooting('arifle', rifles), GUNS.arifle.acc + 0.05, 0.015);
+  assert.equal(shooting('smg', rifles), shooting('smg', masterOf()));
+});
+
+test('over a whole magazine, mastery takes off a quarter of the aim lost at level 10 and half at level 20', () => {
+  const FIGHTS = 2500;
+  /** The aim lost on average, by how many shots miss that would hit without recoil. */
+  const lost = (id, level) => {
+    let [hits, shots] = [0, 0];
+    for (let seed = 1; seed <= FIGHTS; seed++) {
+      const { ctx } = setUp({
+        guards: [guard('drone', TANK)], primary: gunOf(id, 60, [], 60), seed: seed * 7919, handling: trainedTo(level, GUNS[id].type),
+      });
+      const fired = byRunner(play(ctx, () => ctx.guns.primary.loaded.rounds === 0));
+      hits += fired.filter(({ hit }) => hit).length;
+      shots += fired.length;
+    }
+    return GUNS[id].acc + (0.05 * level) / 20 - hits / shots;
+  };
+  for (const id of ['lmg', 'arifle']) {
+    const untrained = lost(id, 0);
+    assert.ok(untrained > 0.05, `${id} loses ${untrained}`);
+    near(lost(id, 10) / untrained, 0.75, 0.06, `${id} at level 10`);
+    near(lost(id, 20) / untrained, 0.5, 0.06, `${id} at level 20`);
+  }
 });
 
 test('a burst loses aim and a pause gives it back', () => {

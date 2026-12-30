@@ -23,6 +23,15 @@ function unpack(stacks) {
   return { ...home, used };
 }
 
+/** What is loaded in a gun, as a stack. */
+function loadStack({ id }, { size, rounds }) {
+  const { ammo, tube } = GUNS[id];
+  return tube ? { id: 'r_shell', n: rounds } : { id: magId(ammo, size), n: 1, rounds: [rounds] };
+}
+
+/** What is loaded in the worn guns, as stacks. */
+export const gunLoads = (equipped) => carriedGuns({ equipped }).filter(({ loaded }) => loaded).map((gun) => loadStack(gun, gun.loaded));
+
 const carried = ({ pack, rig }) => unpack([...packItems(pack), ...rigStacks(rig)]);
 
 /** Item counts with the rounds in magazines counted as loose ones. */
@@ -32,11 +41,32 @@ function countAll({ items, filled }) {
   return all;
 }
 
-/** What the runner carries beyond what they set out with. */
-function gained(run) {
-  const { brought } = run;
-  const before = countAll(unpack([...brought.pack, ...brought.rig]));
-  const after = Object.entries(countAll(carried(run)));
+/**
+ * What the guns may have held at the start of a run that was saved without it. Where that is not known, it is what
+ * leaves the least to be found: shells never leave a gun but by firing, and of the magazines that fit, one full one of
+ * the size there are more of now, or else of the size in the gun.
+ */
+function guessLoads({ run, equipped }) {
+  const { brought: { pack, rig }, kitLoad } = run;
+  const now = unpack([...packItems(run.pack), ...rigStacks(run.rig), ...gunLoads(equipped)]).items;
+  const before = unpack([...pack, ...rig]).items;
+  return carriedGuns({ equipped }).filter(({ loaded }) => loaded).map((gun) => {
+    if (gun.kit) return loadStack(gun, kitLoad);
+    const own = loadStack(gun, gun.loaded);
+    if (!own.rounds) return own;
+    const { ammo } = GUNS[gun.id];
+    const extra = (id) => (now[id] ?? 0) - (before[id] ?? 0);
+    const id = [own.id, ...MAG_IDS.filter((mag) => ITEMS[mag].ammo === ammo)].reduce((a, b) => (extra(b) > extra(a) ? b : a));
+    add(before, id, 1);
+    return { id, n: 1, rounds: [ITEMS[id].rounds] };
+  });
+}
+
+/** What the runner has beyond what they set out with, also in their guns, since magazines go in and out of those. */
+function gained({ run, equipped }) {
+  const { brought, inGuns = guessLoads({ run, equipped }) } = run;
+  const before = countAll(unpack([...brought.pack, ...brought.rig, ...inGuns]));
+  const after = Object.entries(countAll(unpack([...packItems(run.pack), ...rigStacks(run.rig), ...gunLoads(equipped)])));
   return Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
 }
 
@@ -174,7 +204,7 @@ export function finishRun(state, how) {
   const { run } = state;
   if (!run) return null;
   const out = how === 'out';
-  const items = gained(run);
+  const items = gained(state);
   const { cash, coins } = run.found;
   const equipment = structuredClone(foundEquipment(run.pack));
   const value = Object.entries(items).reduce((sum, [id, n]) => sum + ITEMS[id].value * n, 0)

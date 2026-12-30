@@ -99,7 +99,7 @@ test('a save with a malformed run or body is bad', () => {
   assert.ok(reloaded({ ...state, run: { ...run, search: SEARCH } }), 'this one is fine');
   const badRuns = [
     {}, { map: 'nowhere' }, { rng: null }, { t: '3' }, { phase: undefined }, { pos: [1] }, { pos: null }, { target: undefined },
-    { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { pack: { ...run.pack, w: 0 } }, { pack: { ...run.pack, h: 1e9 } }, { rig: {} }, { rig: { ...run.rig, held: undefined } }, { found: {} }, { brought: null }, { kitLoad: null },
+    { skipped: null }, { leaving: 3 }, { pack: { slots: 6 } }, { pack: { ...run.pack, w: 0 } }, { pack: { ...run.pack, h: 1e9 } }, { rig: {} }, { rig: { ...run.rig, held: undefined } }, { found: {} }, { brought: null }, { kitLoad: null }, { inGuns: 3 },
     { stats: null }, { fight: 1 }, { fight: undefined }, { doing: 1 }, { tally: {} }, { containers: {} }, { groups: null },
     { phase: 'dance' }, { phase: 'toString' }, { target: 9999 }, { phase: 'walk', target: -1 }, { phase: 'open', target: null },
     { phase: 'open', target: 'exit' }, { phase: 'fight', fight: null }, { phase: 'fight', fight: { group: 9999 } },
@@ -206,6 +206,7 @@ test('unknown items on a run are dropped too, and the run goes on to its end', (
   dirty.run.rig.held.push({ id: UNKNOWN, n: 1, rounds: [3] });
   dirty.run.brought.pack.push({ id: UNKNOWN, n: 1 });
   dirty.run.brought.rig.push({ id: UNKNOWN, n: 1 });
+  dirty.run.inGuns.push({ id: UNKNOWN, n: 1 });
   dirty.run.brought.kit = { [UNKNOWN]: 1 };
   clean.run.brought.kit = {};
   const back = reloaded(dirty);

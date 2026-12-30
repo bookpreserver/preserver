@@ -10,7 +10,7 @@ import { HEAVY_PACK } from '../data/skills.js';
 import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody, total } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
-import { countKitRounds, finishRun } from './finish.js';
+import { countKitRounds, finishRun, gunLoads } from './finish.js';
 import { reloadTimeNow } from './firepower.js';
 import { areaOf, bagWith, freeSquares, isFull } from './grid.js';
 import { roundTime } from './loading.js';
@@ -68,6 +68,7 @@ function setOut(state, mapId, supplies, build) {
     rig: { ...bagWith(stats.rigGrid, rig), held: [] },
     found: { cash: 0, coins: 0 },
     brought,
+    inGuns: gunLoads(state.equipped),
     startXp: state.xp,
     // What the kit gun set off with. The rounds it has `fired` are added after each fight.
     kitLoad: { ...carriedGuns(state).find(({ kit }) => kit)?.loaded },

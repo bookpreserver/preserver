@@ -6,6 +6,7 @@ import { GUNS, GUN_PERKS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/maps.js';
 import { cancelsSlowdown, gearStats, gunStats, runnerStats } from './equipment.js';
+import { averageKick } from './firepower.js';
 import { learnXp } from './home.js';
 import { lower } from './nowText.js';
 import { reloadSize } from './rig.js';
@@ -37,9 +38,10 @@ function holdsText(ammo, size, use) {
 
 function gunLines(inst) {
   const stats = gunStats(inst);
-  const { dmg, rate, ap, crit, reload, recoil, pellets, burst, use, tube, ammo } = stats;
+  const { dmg, rate, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
   const acc = Math.min(stats.acc, B.fight.acc.max); // no more counts in a fight
   const size = reloadSize(inst);
+  const kick = averageKick(stats, size);
   return [
     line('dmg', 'Damage', damageText(stats), dmg * pellets * burst),
     line('rate', 'Fire rate', `${count(1 / rate, burst > 1 ? 'burst' : 'shot')} a second`, 1 / rate),
@@ -48,7 +50,7 @@ function gunLines(inst) {
     line('ap', 'Armor ignored', percent(ap), ap),
     line('crit', 'Critical hits', percent(crit), crit),
     line('reload', 'Reload', `${count(reload, 'second')}${tube ? ' a shell' : ''}`, -reload * (tube ?? 1)),
-    line('recoil', 'Recoil', recoil ? `−${round(recoil * 100)}% accuracy a ${burst > 1 ? 'burst' : 'shot'}` : 'None', -recoil),
+    line('recoil', 'Recoil', kick ? `−${percent(kick)} accuracy in long bursts` : 'None', -kick),
     line('holds', 'Holds', holdsText(ammo, size, use), size / use),
   ];
 }

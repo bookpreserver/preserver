@@ -11,7 +11,7 @@ import { GUARDS } from '../../src/data/guards.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GEAR } from '../../src/data/gear.js';
 import { ITEMS } from '../../src/data/items.js';
-import { MASTERIES } from '../../src/data/skills.js';
+import { CURVE, MASTERIES } from '../../src/data/skills.js';
 
 const AREAS = MAPS.blocks.areas;
 const [VALU, GALLERY, DEPOT, CULTURE] = AREAS;
@@ -304,6 +304,7 @@ const freeRig = () => ({ stacks: [{ id: 'bandage', n: 1 }, { id: 'r_pistol', n: 
 const untrained = handlingOf(newSkills());
 /** How a runner handles guns who has every mastery at level 20. */
 const master = handlingOf({ masteries: Object.fromEntries(Object.keys(MASTERIES).map((id) => [id, 1e9])) });
+const halfway = handlingOf({ masteries: Object.fromEntries(Object.entries(MASTERIES).map(([id, { first }]) => [id, first * 10 ** CURVE + 1e-6])) });
 const squad = (...kinds) => ({ guards: kinds.map((kind) => ({ kind, hp: GUARDS[kind].hp })) });
 
 test('danger falls with better gear and rises with injuries and bigger groups', () => {
@@ -384,34 +385,47 @@ test('danger falls with mastery of the gun that is carried, and not of another',
   assert.equal(danger({}, newBody(), freeRig(), group, master), danger({}, newBody(), freeRig(), group, untrained), 'bare hands');
 });
 
-test('danger expects of each gun what it does in a long fight: with recoil, empty reloads and mastery', () => {
-  const TANK = 1e9;
-  const FIGHTS = 12;
+/** Has a gun with full magazines fight guards like these many times, and gives the average seconds and damage. */
+function fought(id, guards, handling, fights, dt) {
+  const mag = GUNS[id].ammo === 'cell' ? 'cell' : `m_${GUNS[id].ammo}`;
+  const { rounds } = ITEMS[mag];
   const stats = { ...runnerStats({}), block: Object.fromEntries(Object.keys(newBody().parts).map((part) => [part, 9])) };
-  /** Damage a second over many full magazines. */
-  const dealt = (id, handling) => {
-    const mag = GUNS[id].ammo === 'cell' ? 'cell' : `m_${GUNS[id].ammo}`;
-    const { rounds } = ITEMS[mag];
-    let damage = 0;
-    for (let seed = 1; seed <= FIGHTS; seed++) {
-      const group = { id: 1, guards: [{ kind: 'drone', hp: TANK }] };
-      const rig = { w: 1, h: 1, stacks: [{ id: mag, n: 99, rounds: Array(99).fill(rounds) }], held: [] };
-      const guns = { primary: null, sidearm: null, [GUNS[id].slot]: gun(id, rounds) };
-      const ctx = { rng: { rng: seed * 7919 }, fight: startFight(group), group, body: newBody(), guns, rig, stats, handling };
-      while (!ctx.fight.over) stepFight(ctx, B.tick);
-      damage += TANK - group.guards[0].hp;
-    }
-    return damage / FIGHTS / B.fight.limit;
-  };
-  const expected = (id, handling) => danger({ [GUNS[id].slot]: gun(id, 9) }, newBody(), freeRig(), squad('drone'), handling);
-  // Not the sniper's first shot and the beam's climb, which danger leaves out, nor shotguns, which fire part-loaded.
-  const ids = ['pistol', 'mpistol', 'smg', 'hsmg', 'arifle', 'burst', 'lmg', 'hcannon', 'brifle', 'lpistol', 'lrifle'];
-  const same = expected('pistol', untrained) * dealt('pistol', untrained);
+  const health = (list) => list.reduce((sum, { hp }) => sum + hp, 0);
+  const sum = { seconds: 0, damage: 0 };
+  for (let seed = 1; seed <= fights; seed++) {
+    const group = { id: 1, guards: structuredClone(guards) };
+    const rig = { w: 1, h: 1, stacks: [{ id: mag, n: 99, rounds: Array(99).fill(rounds) }], held: [] };
+    const guns = { primary: null, sidearm: null, [GUNS[id].slot]: gun(id, rounds) };
+    const ctx = { rng: { rng: seed * 7919 }, fight: startFight(group), group, body: newBody(), guns, rig, stats, handling };
+    while (!ctx.fight.over) stepFight(ctx, dt);
+    sum.seconds += ctx.fight.t - B.fight.firstShot;
+    sum.damage += health(guards) - health(group.guards);
+  }
+  return { seconds: sum.seconds / fights, damage: sum.damage / fights };
+}
+
+const expectedDanger = (id, guards, handling) => danger({ [GUNS[id].slot]: gun(id, 9) }, newBody(), freeRig(), { guards }, handling);
+
+test('danger expects of each gun what it does in a long fight: with recoil, the climb of a beam, empty reloads and mastery', () => {
+  const tank = [{ kind: 'drone', hp: 20000 }]; // more than any gun does before the fight ends
+  // Not the sniper's first shot, which danger leaves out, nor shotguns, which fire part-loaded.
+  const ids = ['pistol', 'mpistol', 'smg', 'hsmg', 'arifle', 'burst', 'lmg', 'hcannon', 'brifle', 'lpistol', 'lrifle', 'beam'];
+  const both = (id, handling) => expectedDanger(id, tank, handling) * fought(id, tank, handling, 12, B.tick).damage;
+  const same = both('pistol', untrained);
   for (const id of ids) {
-    for (const [name, handling] of Object.entries({ untrained, master })) {
-      const share = (expected(id, handling) * dealt(id, handling)) / same;
+    for (const [name, handling] of Object.entries({ untrained, halfway, master })) {
+      const share = both(id, handling) / same;
       assert.ok(Math.abs(share - 1) < 0.04, `${id}, ${name}: ${share}`);
     }
+  }
+});
+
+test('danger expects no longer fights of a beam than of a laser rifle, for how long they really are', () => {
+  for (const kinds of [['enforcer'], ['contractor', 'contractor'], ['riot', 'riot', 'riot'], ['enforcer', 'enforcer', 'riot']]) {
+    const { guards } = squad(...kinds);
+    const ratio = (id) => expectedDanger(id, guards, untrained) / fought(id, guards, untrained, 300, 0.01).seconds;
+    const share = ratio('beam') / ratio('lrifle');
+    assert.ok(share > 0.8 && share < 1.25, `${kinds}: ${share}`);
   }
 });
 

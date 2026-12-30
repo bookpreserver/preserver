@@ -9,7 +9,7 @@ import { GUARDS } from '../data/guards.js';
 import { chance, next } from './rng.js';
 import { gunStats } from './equipment.js';
 import { aimOf, canFire, finishTime, FISTS, reloadTimeNow } from './firepower.js';
-import { canReload, loadShell, swapMag } from './rig.js';
+import { canReload, countRounds, loadShell, swapMag } from './rig.js';
 import { deathCause, hit } from './body.js';
 
 const { fight: RULES, perk: PERK } = B;
@@ -94,9 +94,9 @@ function nextAction({ runner, timers }, { guards }) {
  * either takes time too, so what is in hand stays there unless the other is clearly quicker.
  */
 function isSidearmQuicker(ctx) {
-  const { guns, group, fight: { runner: { active } } } = ctx;
+  const { guns, rig, group, fight: { runner: { active } } } = ctx;
   const draw = (slot) => (active && active !== slot ? RULES.switch : 0);
-  const shells = GUNS[guns.primary.id].tube ? RULES.minShells : 1;
+  const shells = GUNS[guns.primary.id].tube ? Math.min(RULES.minShells, countRounds(rig, []).shell) : 1;
   return draw('sidearm') + finishTime(guns.sidearm, group.guards, ctx) < draw('primary') + shells * reloadTimeNow(guns.primary, ctx);
 }
 
@@ -209,7 +209,7 @@ function shoot(ctx, events) {
     for (const i of gun.pierce ? living : [target]) isHit = shootGuard(ctx, gun, i, acc, mult, events) || isHit;
   }
 
-  runner.kick = Math.min(RULES.recoil.max, runner.kick + gun.recoil * (1 - handling.recoil));
+  runner.kick = Math.min(RULES.recoil.max, runner.kick + gun.recoil);
   runner.next += gun.rate;
   // By the seconds of every gun of its kind, so that a bonus or perk changes nothing.
   if (inst && isHit) events.push({ type: 'practice', id: gun.type, points: GUNS[inst.id].rate });

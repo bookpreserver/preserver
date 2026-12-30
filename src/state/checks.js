@@ -71,6 +71,7 @@ function isRun(run) {
     && Array.isArray(rig.held)
     && isObject(found) && areCounts(found, ['cash', 'coins'])
     && isObject(brought) && Array.isArray(brought.pack) && Array.isArray(brought.rig)
+    && (run.inGuns === undefined || Array.isArray(run.inGuns)) // not in older saves
     && isObject(tally) && areNumbers(tally, ['kills', 'xp']);
 }
 
@@ -135,7 +136,9 @@ export function dropUnknown({ items, filled, seen, equipped, equipment, loadout,
   dropKeys(filled, (id) => MAG_IDS.includes(id));
   dropKeys(skills, (id) => Object.hasOwn(SKILLS, id));
   dropKeys(masteries, (id) => Object.hasOwn(MASTERIES, id));
-  const stacks = [loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig];
+  const stacks = [
+    loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig, run?.inGuns,
+  ];
   for (const list of stacks) dropFrom(list, isStack);
   for (const list of [equipment, last?.equipment, last?.lost]) dropFrom(list, isInst);
   for (const search of searchesOf(run)) {

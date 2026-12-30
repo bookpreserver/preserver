@@ -265,17 +265,19 @@ test('a fight trains the mastery of the gun in hand, tells of a new level, and s
 });
 
 test('the mastery counts in the fights of a run', () => {
-  const kickAt = (level) => {
+  /** When the first reload of a fight is done. */
+  const reloadAt = (level) => {
     const state = withLevel('smg', level);
     state.equipped.primary = makeGun(state, state, 'smg', 0);
-    beginRun(state, 'blocks', kitSupplies());
+    state.equipped.primary.loaded.rounds = 1;
+    beginRun(state, 'blocks', { rig: [{ id: 'm_pistol', n: 1, rounds: [18] }], pack: [] });
     const { pos: [x, y] } = state.run;
     state.run.pos = [x, y - 20];
     state.run.groups = [{ id: 99, area: 0, x, y: y - 20, done: false, guards: [{ kind: 'riot', hp: 1e9 }] }];
-    while (!state.run.fight?.runner.kick) stepRun(state);
-    return state.run.fight.runner.kick;
+    while (!state.run.fight?.runner.reloading) stepRun(state);
+    return state.run.fight.runner.next;
   };
-  near(kickAt(20), kickAt(0) / 2);
+  near(reloadAt(0) - reloadAt(20), GUNS.smg.reload * B.fight.emptyReload * 0.2);
 });
 
 test('mastery makes the runner take on more danger', () => {

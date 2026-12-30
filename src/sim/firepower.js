@@ -27,30 +27,36 @@ export function reloadTimeNow(inst, { stats, body, handling: handlingFor }) {
   return reloadTime(gun, stats, body, handlingFor(gun), !canFire(inst));
 }
 
-/** The chance that a shot hits, with `kick` lost to recoil. */
+/**
+ * The chance that a shot hits, with `kick` built up by recoil. A mastery lowers what that costs, not how it builds up:
+ * less would wear off between two pulls, and a small boost would do away with all of it.
+ */
 export function aimOf(gun, stats, body, handling, kick) {
-  const acc = gun.acc + stats.acc + handling.acc + penalties(body, gun.perks.has('steady')).acc - kick;
+  const acc = gun.acc + stats.acc + handling.acc + penalties(body, gun.perks.has('steady')).acc - kick * (1 - handling.recoil);
   return Math.min(RULES.acc.max, Math.max(RULES.acc.min, acc));
-}
-
-/** The aim lost to recoil on average over this many pulls in a row, as it climbs evenly to its limit. */
-function averageKick({ recoil, rate }, handling, pulls) {
-  const { max, recover } = RULES.recoil;
-  const climb = recoil * (1 - handling.recoil) - recover * rate; // from one pull to the next
-  const most = max - recover * rate;
-  if (climb <= 0 || pulls <= 1) return 0;
-  const last = climb * (pulls - 1);
-  return last <= most ? last / 2 : most * (1 - most / last / 2);
 }
 
 /** How many pulls of the trigger this many rounds are good for, on average. */
 const pullsFrom = (gun, rounds) => rounds / (gun.use * gun.burst * (gun.perks.has('saver') ? 1 - PERK.saver : 1));
 
-/** Average damage of a pull before guard armor, over this many in a row. */
-function damageOf(gun, stats, body, handling, pulls) {
-  const acc = aimOf(gun, stats, body, handling, averageKick(gun, handling, pulls));
+/** The aim lost to recoil without a mastery, on average over this many rounds in a row, as it climbs evenly to its limit. */
+export function averageKick(gun, rounds) {
+  const { max, recover } = RULES.recoil;
+  const climb = gun.recoil - recover * gun.rate; // from one pull to the next
+  const most = max - recover * gun.rate;
+  const last = climb * (pullsFrom(gun, rounds) - 1);
+  if (last <= 0) return 0;
+  return last <= most ? last / 2 : most * (1 - most / last / 2);
+}
+
+/** Average damage of a pull before guard armor and the climb of a beam, over this many rounds in a row. */
+function damageOf(gun, stats, body, handling, rounds) {
+  const acc = aimOf(gun, stats, body, handling, averageKick(gun, rounds));
   return gun.dmg * gun.pellets * gun.burst * acc * (1 + gun.crit * (RULES.crit - 1));
 }
+
+/** What killTime needs to know of a gun that does this much damage a second. */
+const poweredBy = ({ ap, pierce, ramp }, dps) => ({ dps, ap, pierce: Boolean(pierce), ramp });
 
 /** Average damage per second before guard armor, over a full magazine and the reload once it is empty. */
 export function firepower(inst, body, stats, handlingFor) {
@@ -59,24 +65,37 @@ export function firepower(inst, body, stats, handlingFor) {
   const size = inst ? reloadSize(inst) : 1;
   const pulls = inst ? pullsFrom(gun, size) : 1;
   const reload = inst ? reloadTime(gun, stats, body, handling, true) * (gun.tube ? size : 1) : 0;
-  const dps = damageOf(gun, stats, body, handling, pulls) / (gun.rate + reload / pulls);
-  return { dps, ap: gun.ap, pierce: Boolean(gun.pierce) };
+  return poweredBy(gun, damageOf(gun, stats, body, handling, size) / (gun.rate + reload / pulls));
 }
 
 /** The share of damage that gets through armor. */
 export const through = (arm, ap) => 1 - Math.max(0, arm - ap);
 
-/** Seconds to bring the guards down. A piercing gun works on all of them at once. */
-export function killTime({ dps, ap, pierce }, guards) {
-  const times = guards.map(({ kind, hp }) => hp / (dps * through(GUARDS[kind].arm, ap)));
+/** Seconds on one guard until a beam that climbs has done what would take `time` seconds without the climb. */
+function climbing(time, { to, over }) {
+  const slope = (to - 1) / over;
+  const done = over * (1 + to) / 2;
+  if (time > done) return over + (time - done) / to;
+  return (Math.sqrt(1 + 2 * slope * time) - 1) / slope;
+}
+
+/** Seconds to bring the guards down, with at least `least` for each. A piercing gun works on all of them at once. */
+export function killTime({ dps, ap, pierce, ramp }, guards, least = 0) {
+  const times = guards.filter(({ hp }) => hp > 0).map(({ kind, hp }) => {
+    const time = hp / (dps * through(GUARDS[kind].arm, ap));
+    return Math.max(least, ramp ? climbing(time, ramp) : time);
+  });
   return pierce ? Math.max(0, ...times) : times.reduce((sum, time) => sum + time, 0);
 }
 
-/** Seconds to bring the guards down on average with what is loaded, or Infinity if that is not enough. */
+/**
+ * Seconds to bring the guards down on average with what is loaded, or Infinity if that is not enough. Each takes a
+ * pull of the trigger at least.
+ */
 export function finishTime(inst, guards, { stats, body, handling: handlingFor }) {
   const gun = gunStats(inst);
-  const pulls = pullsFrom(gun, inst.loaded.rounds);
-  const dps = damageOf(gun, stats, body, handlingFor(gun), pulls) / gun.rate;
-  const time = killTime({ dps, ap: gun.ap, pierce: Boolean(gun.pierce) }, guards);
-  return time <= pulls * gun.rate ? time : Infinity;
+  const { rounds } = inst.loaded;
+  const dps = damageOf(gun, stats, body, handlingFor(gun), rounds) / gun.rate;
+  const time = killTime(poweredBy(gun, dps), guards, gun.rate);
+  return time <= pullsFrom(gun, rounds) * gun.rate + 1e-9 ? time : Infinity;
 }

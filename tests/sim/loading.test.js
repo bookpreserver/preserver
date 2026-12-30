@@ -12,7 +12,7 @@ import {
 } from '../../src/sim/home.js';
 import { loadAll, loadAtHome, loadingLeft, nextToLoad } from '../../src/sim/loading.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
-import { rigStacks } from '../../src/sim/rig.js';
+import { addToRig, rigStacks, swapMag } from '../../src/sim/rig.js';
 import { beginRun, finishRun, stepRun, turnsBack, willFindDanger } from '../../src/sim/run.js';
 import { skillLevel } from '../../src/sim/skills.js';
 import { storeMag, takeMags } from '../../src/sim/storage.js';
@@ -683,4 +683,72 @@ test('trying out a run swaps and trains nothing at home', () => {
   const set = structuredClone(out);
   willFindDanger(out);
   assert.deepEqual(out, set);
+});
+
+/** Ends the run after some steps, as if the runner had got out, and gives what the summary lists as found. */
+function foundAfter(state, change = () => {}) {
+  for (let i = 0; i < 60; i++) stepRun(state);
+  change(state);
+  finishRun(state, 'out');
+  return state.last.items;
+}
+
+test('a magazine or cell swapped out of a gun is not found, and what is found counts wherever it is', () => {
+  // The gun's own magazine is an extended one, and a standard one comes along.
+  const start = () => {
+    const state = outWith(['arifle'], { arifle: 5 }, [{ id: 'm_light', n: 1, rounds: [30] }]);
+    state.run = null;
+    state.equipped.primary.loaded.size = ITEMS.m_light_x.rounds;
+    beginRun(state, 'blocks', { rig: [{ id: 'm_light', n: 1, rounds: [30] }], pack: [] });
+    state.run.groups = [];
+    return state;
+  };
+  const swapped = start();
+  assert.deepEqual(foundAfter(swapped), {});
+  assert.equal(swapped.last.value, 0);
+  assert.deepEqual(swapped.items, { r_pistol: 1, r_light: 1, r_shell: 1, m_light_x: 1 }, 'it is in storage all the same');
+
+  // Found before the swap, and in the gun by the end.
+  const find = (id, rounds) => (state) => {
+    addToRig(state.run.rig, id, 1, [state.equipped.primary], [rounds]);
+    swapMag(state.run.rig, state.equipped.primary);
+  };
+  assert.deepEqual(foundAfter(start(), find('m_light', 30)), { m_light: 1, r_light: 30 });
+  assert.deepEqual(foundAfter(start(), find('m_light_x', 60)), { m_light_x: 1, r_light: 60 });
+  assert.deepEqual(foundAfter(outWith(['lrifle'], { lrifle: 3 }, [{ id: 'cell', n: 1, rounds: [20] }])), {});
+  assert.deepEqual(foundAfter(outWith(['pump'], { pump: 0 }, [{ id: 'r_shell', n: 2 }]), ({ equipped }) => { equipped.primary.loaded.rounds += 3; }), { r_shell: 3 });
+
+  const dead = start();
+  for (let i = 0; i < 60; i++) stepRun(dead);
+  finishRun(dead, 'dead');
+  assert.deepEqual(dead.last.items, {});
+});
+
+test('a run saved before it was noted what the guns held lists nothing that was not found', () => {
+  const start = () => {
+    const state = outWith(['arifle'], { arifle: 5 }, [{ id: 'm_light', n: 2, rounds: [30, 0] }]);
+    state.equipped.primary.loaded.size = ITEMS.m_light_x.rounds;
+    delete state.run.inGuns;
+    return state;
+  };
+  const add = (id, rounds) => ({ run, equipped }) => addToRig(run.rig, id, 1, [equipped.primary], [rounds]);
+  assert.deepEqual(foundAfter(start()), {});
+  assert.deepEqual(foundAfter(start(), add('m_light_x', 0)), { m_light_x: 1 });
+  assert.deepEqual(foundAfter(start(), add('m_pistol', 9)), { m_pistol: 1, r_pistol: 9 });
+
+  // Two guns that share magazines: the one that was in the SMG is in the rig, and the pistol still has its own.
+  const two = outWith(['smg', 'pistol'], { smg: 5, pistol: 18 }, [{ id: 'm_pistol', n: 1, rounds: [18] }]);
+  two.equipped.primary.loaded.size = ITEMS.m_pistol_x.rounds;
+  delete two.run.inGuns;
+  assert.deepEqual(foundAfter(two), {});
+
+  // What the kit gun held is known, so whatever else it has now was found.
+  const kit = outWith(['pistol'], { pistol: 18 }, []);
+  kit.equipped.sidearm.kit = true;
+  kit.run.kitLoad = { size: 18, rounds: 18 };
+  delete kit.run.inGuns;
+  assert.deepEqual(foundAfter(kit, ({ run, equipped: { sidearm } }) => {
+    addToRig(run.rig, 'm_pistol_x', 1, [sidearm], [36]);
+    swapMag(run.rig, sidearm);
+  }), { m_pistol_x: 1, r_pistol: 36 });
 });

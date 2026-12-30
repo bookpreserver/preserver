@@ -20,13 +20,16 @@ test('gun stats read as plain words', () => {
     'Armor ignored': '25%',
     'Critical hits': '6%',
     Reload: '1.5 seconds',
-    Recoil: '−1.1% accuracy a shot',
+    Recoil: '−4% accuracy in long bursts',
     Holds: '30 rounds',
   });
   const pump = texts(item('pump'));
   assert.deepEqual([pump.Damage, pump['Fire rate'], pump.Reload, pump.Holds], ['7 × 8 pellets', '1 shot a second', '0.7 seconds a shell', '6 shells']);
   const burst = texts(item('burst'));
   assert.deepEqual([burst.Damage, burst['Fire rate']], ['15 × 3 shots', '1.5 bursts a second']);
+  // What is lost on average over a full magazine, so one that kicks hard but slowly loses less than one that never pauses.
+  const recoil = (id) => texts(item(id)).Recoil;
+  assert.deepEqual(['burst', 'lmg', 'brifle', 'pistol'].map(recoil), ['−3% accuracy in long bursts', '−6% accuracy in long bursts', '−1% accuracy in long bursts', 'None']);
   assert.equal(texts(item('rail')).Holds, '20 charges, 2 a shot');
 });
 
