@@ -10,9 +10,10 @@ import {
   setLeaveAt, shopStock, takeKit, tryAgain, unequip, use,
 } from '../../src/sim/home.js';
 import { isValid } from '../../src/sim/grid.js';
-import { stepRun } from '../../src/sim/run.js';
+import { finishRun, stepRun } from '../../src/sim/run.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
 import { newState } from '../../src/state/state.js';
+import { addLoaded, census, change } from './census.js';
 
 const ACTIONS_PER_CAREER = 400;
 const CAREERS = 10;
@@ -22,40 +23,18 @@ const MEALS = Object.keys(ITEMS).filter((id) => ['food', 'drink'].includes(ITEMS
 const pickAny = (src, list) => (list.length ? pick(src, list) : undefined);
 const wornGuns = ({ equipped }) => [equipped.primary, equipped.sidearm].filter(Boolean);
 
-/** Every magazine, cell and round there is. Cells count whatever their charge. Kit guns count only if asked. */
-function census(state, { kitGuns = false } = {}) {
-  const count = {};
-  const add = (id, n) => { if (n) count[id] = (count[id] ?? 0) + n; };
-  for (const [id, n] of Object.entries(state.items)) if (['ammo', 'mag'].includes(ITEMS[id].type)) add(id, n);
-  add('cell', state.cells.length);
-  for (const gun of [...wornGuns(state), ...state.equipment].filter(({ id, kit }) => GUNS[id] && (kitGuns || !kit))) addLoaded(gun, add);
-  for (const { id, n, rounds } of [...state.run?.rig.stacks ?? [], ...state.run?.rig.held ?? []]) {
-    if (!['ammo', 'mag'].includes(ITEMS[id].type)) continue;
-    add(id, n);
-    if (rounds && id !== 'cell') add(`r_${ITEMS[id].ammo}`, rounds.reduce((sum, r) => sum + r, 0));
-  }
-  for (const { id, inst } of state.run?.pack.stacks ?? []) if (GUNS[id]) addLoaded(inst, add);
-  return count;
-}
-
-function addLoaded({ id, loaded }, add) {
-  const { ammo } = GUNS[id];
-  if (!loaded) return;
-  if (ammo === 'cell') return add('cell', 1);
-  if (ammo !== 'shell') add(loaded.size === ITEMS[`m_${ammo}`].rounds ? `m_${ammo}` : `m_${ammo}_x`, 1);
-  add(`r_${ammo}`, loaded.rounds);
-}
-
-/** What an action added to the census, without zeros. */
-function change(before, after) {
-  const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
-  return Object.fromEntries([...ids].map((id) => [id, (after[id] ?? 0) - (before[id] ?? 0)]).filter(([, n]) => n));
-}
-
 function assertSound(value, path = 'state') {
   if (typeof value === 'number') assert.ok(Number.isFinite(value) && value >= 0, `${path} is ${value}`);
   else if (value && typeof value === 'object') {
     for (const [key, inner] of Object.entries(value)) assertSound(inner, `${path}.${key}`);
+  }
+}
+
+/** Rounds are only in magazines there are, no more than fit, and the fullest come first. */
+function assertFilled({ items, filled }) {
+  for (const [id, list] of Object.entries(filled)) {
+    assert.ok(list.length > 0 && list.length <= (items[id] ?? 0), `${list.length} of ${items[id]} ${id} hold rounds`);
+    assert.ok(list.every((rounds, i) => rounds > 0 && rounds <= (i ? list[i - 1] : ITEMS[id].rounds)), `${id}: ${list}`);
   }
 }
 
@@ -104,16 +83,16 @@ function playRun(state, src) {
     }
     assert.ok(isValid(state.run.pack) && isValid(state.run.rig));
     const found = events.some(({ type }) => type === 'identified');
+    if (events.some(({ type }) => type === 'loaded') && !found) assert.deepEqual(delta, {});
     if (!found) for (const [id, n] of Object.entries(delta)) assert.ok(n < 0, `${id} appeared: ${n}`);
     // Meddling mid-run
     if (chance(src, 0.001)) act(state, src);
   }
 }
 
-/** Does one random action and checks what it did to magazines and rounds. */
-function act(state, src) {
+/** Does one action, a random one if it is not named, and checks what it did to magazines and rounds. */
+function act(state, src, name = pick(src, Object.keys(ACTIONS))) {
   const before = structuredClone(state);
-  const name = pick(src, Object.keys(ACTIONS));
   const [result, expected = {}] = ACTIONS[name](state, src);
   if (!result.ok) {
     assert.equal(typeof result.why, 'string');
@@ -121,6 +100,7 @@ function act(state, src) {
     return;
   }
   assert.deepEqual(change(census(before), census(state)), change({}, expected), name);
+  assertFilled(state);
   if (name === 'refill') assertRefilled(before, state, result);
 }
 
@@ -149,11 +129,11 @@ function tryRefillAfterDeath(original, src) {
   if (!original.loadout) return;
   const state = structuredClone(original);
   const lost = Object.values(state.equipped).filter((inst) => inst && !inst.kit);
-  const { items } = state;
-  Object.assign(state, { items: {}, equipment: [] });
+  const { items, filled } = state;
+  Object.assign(state, { items: {}, filled: {}, equipment: [] });
   for (const slot of Object.keys(state.equipped)) state.equipped[slot] = null;
   assert.ok(takeKit(state).ok);
-  if (chance(src, 0.5)) state.items = items;
+  if (chance(src, 0.5)) Object.assign(state, { items, filled });
   for (const inst of lost.filter(() => chance(src, 0.7))) {
     if (inst.loaded && chance(src, 0.5)) inst.loaded.rounds = 0;
     state.equipment.push(inst);
@@ -180,6 +160,14 @@ function assertCanStart(original) {
   assert.ok(canGo, 'a dead end');
 }
 
+/** Time at home moves rounds, but makes and loses none. */
+function rest(state, seconds) {
+  const before = census(state);
+  recoverHome(state, seconds);
+  assert.deepEqual(change(before, census(state)), {});
+  assertFilled(state);
+}
+
 /** Sets off, and checks that supplies only moved from storage to the runner. */
 function setOff(state, start) {
   const before = census(state);
@@ -199,11 +187,11 @@ test('random careers never create or lose magazines or rounds, go negative, or r
     if (seed % 2) Object.assign(state, { xp: 20000, cash: 20000 });
     for (let i = 0; i < ACTIONS_PER_CAREER; i++) {
       act(state, src);
-      if (chance(src, 0.1)) recoverHome(state, int(src, 0, 2000));
+      if (chance(src, 0.1)) rest(state, int(src, 0, 2000));
       if (chance(src, 0.05)) {
         assertCanStart(state);
         // The same with every worn gun empty and nothing in storage.
-        const dry = Object.assign(structuredClone(state), { items: {}, equipment: [] });
+        const dry = Object.assign(structuredClone(state), { items: {}, filled: {}, equipment: [] });
         for (const gun of wornGuns(dry)) if (gun.loaded) gun.loaded.rounds = 0;
         assertCanStart(dry);
         tryRefillAfterDeath(state, src);
@@ -235,6 +223,42 @@ test('random careers never create or lose magazines or rounds, go negative, or r
   assert.ok(deaths > 5, `only ${deaths} deaths`);
 });
 
+test('in short random lives, rounds only change by what is bought, sold, found, fired or lost', () => {
+  const started = { played: 0, out: 0, dead: 0 };
+  for (let seed = 1; seed <= 2000; seed++) {
+    const state = Object.assign(newState(seed, 0), { xp: 20000, cash: 3000 });
+    const src = { rng: seed * 77 };
+    for (const id of ['r_light', 'r_pistol', 'm_light', 'm_pistol_x']) buy(state, id, int(src, 1, 90) % 40 + 1);
+    if (chance(src, 0.7)) buy(state, 'arifle', 1);
+    for (let i = 0; i < 14; i++) {
+      const what = pick(src, ['buy', 'sellItem', 'sellEquipment', 'equip', 'saveLoadout', 'refill', 'rest', 'go']);
+      if (what === 'rest') rest(state, int(src, 0, 600) / 10);
+      else if (what !== 'go') act(state, src, what);
+      else if (setOff(state, () => go(state, 'blocks').ok)) {
+        const home = census({ ...state, run: null, equipped: {} });
+        for (let n = int(src, 0, 60); n > 0 && state.run; n--) {
+          const before = census(state);
+          const events = stepRun(state);
+          if (state.run && !events.some(({ type }) => type === 'identified' || type === 'shot')) assert.deepEqual(change(before, census(state)), {});
+        }
+        const isPlayed = seed % 40 === 0;
+        if (isPlayed) playRun(state, src);
+        else if (state.run) {
+          const { kit } = state.run.brought;
+          const before = census(state);
+          finishRun(state, chance(src, 0.8) ? 'out' : 'dead');
+          if (state.last.out && !kit) assert.deepEqual(change(before, census(state)), {});
+        }
+        if (!state.last.out && !isPlayed) assert.deepEqual(census(state), home);
+        started[isPlayed ? 'played' : state.last.out ? 'out' : 'dead'] += 1;
+      }
+      assertFilled(state);
+      assertSound(state);
+    }
+  }
+  assert.ok(started.played > 30 && started.out > 500 && started.dead > 100, JSON.stringify(started));
+});
+
 /** A runner with a stocked storage, out on a run. */
 function outAndStocked(seed) {
   const state = newState(seed, 0);
@@ -250,9 +274,10 @@ function outAndStocked(seed) {
 const withoutUids = (value) => JSON.parse(JSON.stringify(value, (key, inner) => (key === 'uid' ? undefined : inner)));
 
 /** How much there is of everything at home: cash, items, and guns, gear and cells by what they are like. */
-function stock({ cash, items, cells, equipment }) {
+function stock({ cash, items, filled, cells, equipment }) {
   const count = { cash, ...items };
   const add = (key) => { count[key] = (count[key] ?? 0) + 1; };
+  for (const [id, list] of Object.entries(filled)) for (const rounds of list) add(`${id} with ${rounds}`);
   for (const cell of cells) add(`cell ${JSON.stringify(cell)}`);
   for (const inst of equipment) add(JSON.stringify(withoutUids(inst)));
   return count;

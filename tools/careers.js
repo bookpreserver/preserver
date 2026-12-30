@@ -7,8 +7,9 @@ import { ITEMS } from '../src/data/items.js';
 import { nextTreatment, shouldLeave, total } from '../src/sim/body.js';
 import { gridInside } from '../src/sim/equipment.js';
 import {
-  buy, equip, fitsLoadout, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, treatAtHome, tryAgain, unequip,
+  buy, equip, fitsLoadout, go, kitOffered, loadingLeft, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, shopStock, takeKit, treatAtHome, tryAgain, unequip,
 } from '../src/sim/home.js';
+import { roundsStored } from '../src/sim/storage.js';
 import { levelOf } from '../src/sim/xp.js';
 import { newState } from '../src/state/state.js';
 import { AREAS, MAP, mean, measure, median, playRun, seedOf, shares, stockFor } from './simulate.js';
@@ -36,8 +37,10 @@ const squaresOf = ({ id }) => {
 /** Whether to wear one piece rather than another: a backpack or rig for its room first, the rest for its price. */
 const isBetter = (one, other) => !other || (squaresOf(one) - squaresOf(other) || worth(one) - worth(other)) > 0;
 const priceOf = (id) => ITEMS[id].value;
+/** How many there are in storage, with the rounds in magazines. */
+const owned = (state, id) => (ITEMS[id].type === 'ammo' ? roundsStored(state, ITEMS[id].ammo) : state.items[id] ?? 0);
 const bill = (state, stock) => Object.entries(stock)
-  .reduce((sum, [id, n]) => sum + Math.max(0, n - (state.items[id] ?? 0)) * priceOf(id), 0);
+  .reduce((sum, [id, n]) => sum + Math.max(0, n - owned(state, id)) * priceOf(id), 0);
 
 /** What a trip cannot do without: everything but the dearer meds. */
 const essentials = (stock) => Object.fromEntries(Object.entries(stock)
@@ -102,7 +105,7 @@ function wearBest(state) {
 function sellSurplus(state) {
   const needed = isArmed(state) ? tripStock(state.equipped) : {};
   for (const [id, n] of Object.entries(state.items)) {
-    const spare = n - (needed[id] ?? 0);
+    const spare = Math.min(n, owned(state, id) - (needed[id] ?? 0));
     if (spare > 0) sellItem(state, id, spare); // refused when it is worth nothing
   }
   for (const { uid } of [...state.equipment]) sellEquipment(state, uid);
@@ -136,7 +139,7 @@ function buyUpgrades(state) {
 function restock(state) {
   if (!isArmed(state)) return;
   const { rig, pack } = packing(state.equipped);
-  const wanted = Object.entries(tripStock(state.equipped)).map(([id, n]) => [id, n - (state.items[id] ?? 0)]);
+  const wanted = Object.entries(tripStock(state.equipped)).map(([id, n]) => [id, n - owned(state, id)]);
   // Ammo first: a trip with too few meds beats one with too few rounds.
   const order = ['ammo', 'mag', 'med', 'drink', 'food'];
   wanted.sort(([a], [b]) => order.indexOf(ITEMS[a].type) - order.indexOf(ITEMS[b].type));
@@ -144,9 +147,9 @@ function restock(state) {
     const count = Math.min(n, Math.floor(state.cash / priceOf(id)));
     if (count > 0) buy(state, id, count);
   }
-  const owned = (list) => Object.entries(list)
+  const inStock = (list) => Object.entries(list)
     .map(([id, n]) => ({ id, n: Math.min(n, state.items[id] ?? 0) })).filter(({ n }) => n > 0);
-  saveLoadout(state, owned(rig), owned(pack));
+  saveLoadout(state, inStock(rig), inStock(pack));
   refill(state);
 }
 
@@ -203,7 +206,7 @@ function rethink(state) {
   }
 }
 
-/** Rests until the runner sets off, fully healed after an empty run. Returns the seconds waited. */
+/** Rests until the runner sets off, with everything loaded, and fully healed after an empty run. Returns the seconds waited. */
 function setOff(state, wasEmpty) {
   let waited = 0;
   const rest = (seconds) => {
@@ -220,6 +223,7 @@ function setOff(state, wasEmpty) {
     }
     restock(state); // resting used up some of the meds
   }
+  while (loadingLeft(state)) rest(B.clock.againEvery);
   const result = go(state, MAP);
   if (!result.ok) throw new Error(`Stuck: ${result.why}`);
   return waited;

@@ -7,55 +7,22 @@ import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { kitEquipment, kitSupplies } from '../state/state.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
-import { canPlace, place } from './grid.js';
+import { loadAll, loadingLeft } from './loading.js';
 import { lower } from './nowText.js';
-import { canLoad, reloadSize, RIG_TYPES } from './rig.js';
+import { addToRig, canLoad, canReload, countRounds, reloadSize, RIG_TYPES } from './rig.js';
 import { beginRun, turnsBack, willFindDanger } from './run.js';
 import { itemPrice } from './shop.js';
-import { add, isCount, loadGun, LOCKED, refuse, stow, take } from './storage.js';
+import { add, armGuns, isCount, loadGun, loadGuns, LOCKED, ownGuns, refuse, roundsInMags, roundsStored, stow, take, takeMags } from './storage.js';
+import { asList, draftOf, inStacks, isKitRun, loadoutOf, packPlan } from './supplies.js';
 import { healedText, withPainkiller } from './treat.js';
 import { levelOf } from './xp.js';
+
+export { defaultLoadout, packPlan } from './supplies.js';
 
 /** The item types a loadout can pack in the backpack. */
 export const PACK_TYPES = ['food', 'drink'];
 
-const draftOf = ({ equipped, items, cells }) => structuredClone({ equipped, items, cells });
-const asList = (counts) => Object.entries(counts).map(([id, n]) => ({ id, n }));
-
-/** The kit gun is topped up and supplied for free, but only while no other worn gun can be loaded. */
-function isKitRun({ equipped, items }) {
-  const guns = carriedGuns({ equipped });
-  return guns.some(({ kit }) => kit) && !guns.some((gun) => !gun.kit && canLoad(gun, items));
-}
-
 // --- Saving ---
-
-/** Stacks as large as they can be. */
-function inStacks(id, n) {
-  const { stack: limit } = ITEMS[id];
-  return Array.from({ length: Math.ceil(n / limit) }, (_, i) => ({ id, n: Math.min(limit, n - i * limit) }));
-}
-
-const isMag = ({ id }) => ITEMS[id].type === 'mag';
-
-/**
- * Packs a list of { id, n } into a grid of [width, height]: `stacks` with their places, and in `noRoom` what
- * doesn't fit. Magazines go first, so that they are filled before rounds are packed loose, and the rest in
- * the order of the list. `supply` makes the stacks of what fits; it may give fewer than it is asked for.
- */
-export function packPlan(list, [w, h], supply = inStacks) {
-  const bag = { w, h, stacks: [] };
-  const noRoom = [];
-  for (const { id, n } of [...list].sort((a, b) => isMag(b) - isMag(a))) {
-    const { stack: limit } = ITEMS[id];
-    let fits = 0;
-    while (fits < n && canPlace(bag, Array(fits / limit + 1).fill(id))) fits += limit;
-    fits = Math.min(fits, n);
-    if (fits < n) noRoom.push({ id, n: n - fits });
-    for (const stack of supply(id, fits)) place(bag, stack);
-  }
-  return { stacks: bag.stacks, noRoom };
-}
 
 /** Whether lists of { id, n }, one entry per item, fit in the rig and backpack that are worn. */
 export function fitsLoadout({ equipped }, rig, pack) {
@@ -96,48 +63,35 @@ export function saveLoadout(state, rig, pack) {
 
 // --- Packing ---
 
-/**
- * Loads the equipped guns, primary first. Returns what they are short of, as item counts. A kit gun
- * is never loaded from storage, since what is in it disappears with it.
- */
-function loadGuns(home) {
-  const missing = {};
-  for (const gun of carriedGuns(home).filter(({ kit }) => !kit)) {
-    for (const [id, n] of Object.entries(loadGun(home, gun))) add(missing, id, n);
-  }
-  return missing;
-}
-
-/** The rounds put in each of n magazines or cells. Cells in storage are always charged. */
-function fillMags(items, id, n) {
+/** The rounds in each of n magazines or cells taken out of storage. Cells there are always charged. */
+function takeFilled(home, id, n) {
   const { ammo, rounds: size } = ITEMS[id];
-  return Array.from({ length: n }, () => (ammo === 'cell' ? size : take(items, `r_${ammo}`, size)));
+  if (ammo !== 'cell') return takeMags(home, id, n);
+  return Array(take(home.items, id, n)).fill(size);
 }
 
 /**
- * Takes a list of supplies out of storage and packs it. Adds to `missing` what storage lacks, and returns
- * the stacks and `noRoom`, as packPlan does, and in `short` what has room but is not there, with whether it
- * comes `after` the 'mags' or only the 'guns' have taken theirs.
+ * Takes a list of supplies out of storage and packs it, with magazines as full as they are. Adds to `missing` what
+ * storage lacks, and returns the stacks and `noRoom`, as packPlan does, and in `short` what has room but is not
+ * there, with whether it comes `after` the 'mags' or only the 'guns' have taken theirs.
  */
-function packList(items, list, grid, missing) {
+function packList(home, list, grid, missing) {
   const short = [];
-  const filled = new Set(); // the ammo that went into magazines
+  const inMags = new Set(); // the ammo in the magazines packed
   const plan = packPlan(list, grid, (id, n) => {
     const { type, ammo, rounds: size } = ITEMS[id];
-    const taken = take(items, id, n);
+    const rounds = type === 'mag' ? takeFilled(home, id, n) : null;
+    const taken = rounds ? rounds.length : take(home.items, id, n);
     if (taken < n) {
+      const isInMags = type === 'ammo' && (inMags.has(ammo) || roundsInMags(home, ammo));
       add(missing, id, n - taken);
-      short.push({ id, n: n - taken, after: type === 'ammo' && filled.has(ammo) ? 'mags' : 'guns' });
+      short.push({ id, n: n - taken, after: isInMags ? 'mags' : 'guns' });
     }
-    const stacks = inStacks(id, taken);
-    if (type !== 'mag') return stacks;
-    return stacks.map((stack) => {
-      const rounds = fillMags(items, id, stack.n);
-      if (rounds[0]) filled.add(ammo);
-      const unfilled = rounds.reduce((sum, count) => sum + size - count, 0);
-      if (unfilled) add(missing, `r_${ammo}`, unfilled);
-      return { ...stack, rounds };
-    });
+    if (!rounds) return inStacks(id, taken);
+    if (rounds[0]) inMags.add(ammo);
+    const unfilled = rounds.reduce((sum, count) => sum + size - count, 0);
+    if (unfilled) add(missing, `r_${ammo}`, unfilled);
+    return inStacks(id, taken).map((stack) => ({ ...stack, rounds: rounds.splice(0, stack.n) }));
   });
   return { ...plan, short };
 }
@@ -155,9 +109,9 @@ function needsRoom(list, { stacks, short }) {
 export const needsText = (needs) => (needs.length ? ` It needs room for ${listText(needs)}, which you are short of.` : '');
 
 /** Packs both lists, as { rig, pack }, each as from packList. */
-function packBoth({ items, equipped }, { rig, pack }, missing) {
-  const { rigGrid, packGrid } = runnerStats(equipped);
-  return { rig: packList(items, rig, rigGrid, missing), pack: packList(items, pack, packGrid, missing) };
+function packBoth(home, { rig, pack }, missing) {
+  const { rigGrid, packGrid } = runnerStats(home.equipped);
+  return { rig: packList(home, rig, rigGrid, missing), pack: packList(home, pack, packGrid, missing) };
 }
 
 /** The `supplies` packed from both lists, and `notes` on what has no room. */
@@ -169,61 +123,25 @@ function packSupplies(home, lists, missing) {
   return { supplies: { rig: rig.stacks, pack: pack.stacks }, notes };
 }
 
+/** Loads everything at `home` at once, the worn guns first. Returns what those are short of, as item counts. */
+function loadUp(home) {
+  const missing = loadGuns(home);
+  loadAll(home);
+  return missing;
+}
+
 /**
- * How lists of { id, n } would be packed now, with the guns loaded first, as { rig, pack }, each with its
+ * How lists of { id, n } would be packed once everything is loaded, the guns first, as { rig, pack }, each with its
  * `stacks`, `noRoom` and `short`, as from packList. A loadout is only saved if all of it fits, also what is
  * short, so `needs` lists what needs squares that look free. Changes nothing.
  */
 export function previewLoadout(state, rig, pack) {
-  const home = draftOf(state);
-  loadGuns(home);
+  const home = { ...draftOf(state), loadout: { rig, pack } };
+  loadUp(home);
   const packed = packBoth(home, { rig, pack }, {});
   packed.rig.needs = needsRoom(rig, packed.rig);
   packed.pack.needs = needsRoom(pack, packed.pack);
   return packed;
-}
-
-/** What to pack with no saved loadout, as { rig, pack } lists of { id, n }. Never more than there is. */
-export function defaultLoadout(state) {
-  const draft = draftOf(state);
-  loadGuns(draft);
-  return chooseSupplies(draft);
-}
-
-/** Picks from what is left after loading the guns. */
-function chooseSupplies({ equipped, items: stored }) {
-  const { spareMags, roundStacks, meds } = B.defaultLoadout;
-  const items = { ...stored };
-  const { rigGrid, packGrid } = runnerStats(equipped);
-  const kinds = carriedGuns({ equipped }).map(({ id }) => GUNS[id].ammo);
-  const rig = {};
-
-  for (const ammo of kinds) {
-    const mags = ammo === 'cell' ? ['cell'] : [`m_${ammo}_x`, `m_${ammo}`].filter((id) => ITEMS[id]);
-    for (let i = 0; i < spareMags; i++) {
-      const mag = mags.find((id) => items[id] && (id === 'cell' || items[`r_${ammo}`]));
-      if (!mag) break;
-      take(items, mag, 1);
-      fillMags(items, mag, 1);
-      add(rig, mag, 1);
-    }
-  }
-  for (const id of new Set(kinds.map((ammo) => `r_${ammo}`))) {
-    if (items[id]) rig[id] = Math.min(items[id], ITEMS[id].stack * roundStacks);
-  }
-  for (const id of meds) if (items[id]) rig[id] = 1;
-
-  const cheapest = (type) => Object.keys(items)
-    .filter((id) => ITEMS[id].type === type).sort((a, b) => ITEMS[a].value - ITEMS[b].value).slice(0, 1);
-  const pack = [...cheapest('drink'), ...cheapest('food')].map((id) => ({ id, n: 1 }));
-  return { rig: trim(asList(rig), rigGrid), pack: trim(pack, packGrid) };
-}
-
-/** The list cut to what fits in the grid. */
-function trim(list, grid) {
-  const counts = {};
-  for (const { id, n } of packPlan(list, grid).stacks) add(counts, id, n);
-  return asList(counts);
 }
 
 // --- What is short ---
@@ -251,9 +169,9 @@ function success(missing, notes) {
 }
 
 /** The stored item to put on for a piece of loadout gear: the same rarity, else the lowest. */
-function bestSpare({ equipment, items }, { id, rarity }) {
-  const loadable = (inst) => Boolean(GUNS[id]) && canLoad(inst, items);
-  const [best] = equipment.filter((inst) => inst.id === id).sort((a, b) => (
+function bestSpare(state, { id, rarity }) {
+  const loadable = (inst) => Boolean(GUNS[id]) && canLoad(inst, state);
+  const [best] = state.equipment.filter((inst) => inst.id === id).sort((a, b) => (
     (b.rarity === rarity) - (a.rarity === rarity) || a.rarity - b.rarity || loadable(b) - loadable(a)
   ));
   return best;
@@ -272,7 +190,7 @@ function putOnGear(state, missing) {
     const best = bestSpare(state, gear);
     if (!best) continue;
     const others = carriedGuns(state).filter(({ kit }) => !kit);
-    if (isKitGun(gear) && ![...others, best].some((gun) => canLoad(gun, state.items))) {
+    if (isKitGun(gear) && ![...others, best].some((gun) => canLoad(gun, state))) {
       notes.push(`Kept the free kit gun. ${whyEmpty(best, state.items)}`);
       for (const [id, n] of Object.entries(loadGun(draftOf(state), structuredClone(best)))) add(missing, id, n);
       continue;
@@ -285,16 +203,18 @@ function putOnGear(state, missing) {
   return notes;
 }
 
-/** Puts on lost loadout gear, loads the guns, and says what the loadout is short of. */
+/** Puts on lost loadout gear, and says what the loadout is short of once everything is loaded. */
 export function refill(state) {
   if (state.run) return refuse(LOCKED);
   if (!state.loadout) return refuse('Save a loadout first.');
   const unused = {}; // what a gun left in storage lacks
   const notes = putOnGear(state, unused);
   const notOwned = lackingGear(state, { kitToo: true }).filter((gear) => !bestSpare(state, gear));
-  const missing = loadGuns(state);
+  armGuns(state);
+  const loaded = draftOf(state);
+  const missing = loadUp(loaded);
   for (const [id, n] of Object.entries(unused)) add(missing, id, n);
-  const { notes: noRoom } = packSupplies(draftOf(state), state.loadout, missing);
+  const { notes: noRoom } = packSupplies(loaded, state.loadout, missing);
   return success([...notOwned, ...asList(missing)], [...notes, ...noRoom]);
 }
 
@@ -312,10 +232,14 @@ const ALL_DANGER = 'Every open area looks too dangerous right now.';
 
 const canFire = (gun) => gun.loaded?.rounds >= GUNS[gun.id].use;
 
-/** What a runner lacks who turns back for ammo, and the way out: buying more, or the kit if they cannot. */
+/** What a runner lacks who turns back for ammo, and the way out: waiting, buying more, or the kit if they cannot. */
 function tooFew(state) {
   const { ammo } = GUNS[carriedGuns(state).find(({ kit }) => !kit).id];
   const what = { shell: 'shells', cell: 'charged cells' }[ammo] ?? 'rounds';
+  const loaded = draftOf(state);
+  loadGuns(loaded);
+  const isLater = ownGuns(loaded).some((gun) => gun.loaded?.rounds >= reloadSize(gun));
+  if (isLater) return `Too few ${what} loaded: ${STRAIGHT_BACK} Wait for the rest.`;
   const fix = kitOffered(state) ? 'Take the free kit.' : ammo === 'cell' ? 'Buy one or wait.' : 'Buy more.';
   return `Too few ${what}: ${STRAIGHT_BACK} ${fix}`;
 }
@@ -341,23 +265,37 @@ function usedToHeal({ healedWith = {} }, short) {
   return texts.filter(Boolean).join(' ') || null;
 }
 
+/** Adds the rounds that are still to be loaded to the rig, loose, as far as there is room. `loaded` has them loaded. */
+function addUnloaded(home, rig, loaded) {
+  const { rigGrid: [w, h] } = runnerStats(home.equipped);
+  const bag = { w, h, stacks: rig, held: [] };
+  const now = countRounds(bag, carriedGuns(home));
+  const later = countRounds({ stacks: loaded.rig, held: [] }, carriedGuns(loaded.home));
+  for (const [ammo, n] of Object.entries(later)) {
+    const id = `r_${ammo}`;
+    if (n > now[ammo]) take(home.items, id, addToRig(bag, id, n - now[ammo], [])); // useful to no gun, so nothing makes room
+  }
+}
+
 /**
- * Loads and packs on a copy. Returns { ok, missing, note?, home, supplies }, or the same with why not, where
- * the note only says what has no room.
+ * Packs on a copy. Magazines go as full as they are, and what is still to be loaded goes loose. Returns
+ * { ok, missing, note?, home, supplies }, or the same with why not, where the note only says what has no room.
+ * What is `missing` is so once everything is loaded.
  * `complete` is for run again: it refuses to leave with anything missing, or to take an own gun that
  * cannot be loaded on a kit run.
  */
 function planRun(state, complete) {
   const home = draftOf(state);
   const guns = carriedGuns(home);
-  const supplyList = () => state.loadout ?? chooseSupplies(home);
   if (!guns.length) {
-    const { supplies, notes } = packSupplies(home, supplyList(), {});
+    const { supplies, notes } = packSupplies(home, loadoutOf(home), {});
     return { ...refuse('You have no gun equipped.'), ...withNote(notes), supplies };
   }
-  const own = guns.filter(({ kit }) => !kit);
+  const own = ownGuns(home);
   const kitRun = isKitRun(home);
-  const missing = loadGuns(home);
+  armGuns(home);
+  const loaded = draftOf(home);
+  const missing = loadUp(loaded);
 
   if (kitRun) {
     if (complete && own.length) return { ...refuse(whyEmpty(own[0], home.items)), missing: asList(missing), home };
@@ -367,9 +305,15 @@ function planRun(state, complete) {
     return { ...success([], notes), home, supplies: kitSupplies() };
   }
 
-  const empty = own.filter((gun) => !canFire(gun)).map((gun) => whyEmpty(gun, home.items));
+  const left = { ...loaded.items }; // before any of it is packed
+  const lists = loadoutOf(home);
   // The default is only what there is, so it cannot be short.
-  const { supplies, notes } = packSupplies(home, supplyList(), state.loadout ? missing : {});
+  const { supplies: { rig } } = packSupplies(loaded, lists, state.loadout ? missing : {});
+  const { supplies, notes } = packSupplies(home, lists, {});
+  addUnloaded(home, supplies.rig, { home: loaded, rig });
+
+  const isEmpty = (gun) => !canFire(gun) && !canReload({ stacks: rig, held: [] }, gun);
+  const empty = ownGuns(loaded).filter(isEmpty).map((gun) => whyEmpty(gun, left));
   const short = [...lackingGear(state), ...asList(missing)];
   if (empty.length === own.length) return { ...refuse(empty[0]), ...withNote(notes), missing: short, home, supplies };
   if (complete && short.length) {
@@ -404,16 +348,19 @@ function planFor(before, mapId, complete) {
 /**
  * What go would say now, and the `supplies` it would pack, as { rig, pack } stacks. Changes nothing.
  * `turnsBack` and `warning` are there if the runner would turn straight back; the note leaves that out.
+ * `loadingLeft` is there if they are still loading what goes along, in seconds.
  * It cannot tell whether every area will be too dangerous, since the guards are not placed yet.
  */
 export function checkGo(state, mapId) {
   const { ok, why, note, missing = [], supplies, turnsBack: reason, warning } = planFor(state, mapId, false);
+  const left = loadingLeft(state);
   return {
-    ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }), ...(reason && { turnsBack: reason, warning }),
+    ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }),
+    ...(reason && { turnsBack: reason, warning }), ...(left && { loadingLeft: left }),
   };
 }
 
-/** Loads the guns, packs and starts a run. Never puts on gear. For `complete`, see planRun. */
+/** Packs and starts a run, whether or not everything is loaded. Never puts on gear. For `complete`, see planRun. */
 export function go(state, mapId, { complete = false } = {}) {
   const { home, ready, supplies, ok, why, note, warning, missing } = planFor(state, mapId, complete);
   if (!ok) return refuse(why);
@@ -437,18 +384,21 @@ export function waitingForCells(state) {
   return home.cells.length + inGuns.length >= missing[0].n;
 }
 
+/** Whether run again only has to wait for magazines to be filled. With anything missing it would not start then either. */
+export const waitingForLoading = (state) => loadingLeft(state) > 0 && planRun(state, true).ok;
+
 // --- The free kit ---
 
 const isOwnGun = (inst) => Boolean(inst && GUNS[inst.id]) && !inst.kit;
 
-/** Whether the gun can get a full load out of everything in storage and what `cash` buys. Else it sends the runner back. */
-function canFill(gun, { items, cash }) {
-  const home = { items: { ...items }, cells: [] };
+/** Whether the gun can get a full load, with spares, out of everything in storage and what `cash` buys. Else it sends the runner back. */
+function canFill(gun, { items, filled, cash }) {
+  const home = { items: { ...items }, filled: { ...filled }, cells: [] };
   const trial = { ...gun, loaded: gun.loaded && { ...gun.loaded } };
   let left = cash;
   for (;;) {
     const missing = Object.entries(loadGun(home, trial));
-    if (!missing.length) return true;
+    if (!missing.length || trial.loaded?.rounds + roundsInMags(home, GUNS[gun.id].ammo) >= reloadSize(trial)) return true;
     for (const [id, n] of missing) {
       left -= n * itemPrice(id);
       add(home.items, id, n);
@@ -463,7 +413,7 @@ function hasFullKitGun(state) {
   const home = draftOf(state);
   loadGuns(home);
   const { id, loaded } = carriedGuns(home).find(({ kit }) => kit);
-  return loaded.rounds + (home.items[`r_${GUNS[id].ammo}`] ?? 0) >= loaded.size;
+  return loaded.rounds + roundsStored(home, GUNS[id].ammo) >= loaded.size;
 }
 
 /**
@@ -475,7 +425,7 @@ export function kitOffered(state) {
   if (state.run || isKitRun(state)) return false;
   if (hasFullKitGun(state)) return false;
   const own = [...carriedGuns(state), ...state.equipment].filter(isOwnGun);
-  return !own.some((gun) => canLoad(gun, state.items)) || !own.some((gun) => canFill(gun, state));
+  return !own.some((gun) => canLoad(gun, state)) || !own.some((gun) => canFill(gun, state));
 }
 
 /** Puts worn guns in storage as they are, and fills empty slots with the kit. */

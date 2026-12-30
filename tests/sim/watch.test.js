@@ -139,7 +139,8 @@ test('progress covers treating, refilling, eating and waiting at the exit', () =
   const { run } = state;
   Object.assign(run, { phase: 'treat', doing: { med: 'medkit', part: 'chest' }, timer: (B.body.treatTime.medkit * run.stats.treat) / 2 });
   assert.equal(progress(state), 0.5);
-  Object.assign(run, { phase: 'refill', timer: B.run.refill / 2 });
+  state.equipped.sidearm.loaded.rounds = 3;
+  Object.assign(run, { phase: 'refill', timer: B.loadRound.pistol / 2 });
   assert.equal(progress(state), 0.5);
   Object.assign(run, { phase: 'eat', timer: B.run.eat / 4 });
   assert.equal(progress(state), 0.75);

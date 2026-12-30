@@ -7,6 +7,7 @@ import { ITEMS } from '../src/data/items.js';
 import { CONTAINERS, MAPS } from '../src/data/maps.js';
 import { penalties } from '../src/sim/body.js';
 import { buy, equip, go, saveLoadout, unequip } from '../src/sim/home.js';
+import { loadAll } from '../src/sim/loading.js';
 import { addToPack, rarityOf, valueOf } from '../src/sim/pack.js';
 import { RIG_TYPES } from '../src/sim/rig.js';
 import { stepRun } from '../src/sim/run.js';
@@ -62,7 +63,7 @@ export function stockFor(supplies) {
   return stock;
 }
 
-/** A runner at home who has bought and packed what the scenario lists. */
+/** A runner at home who has bought, packed and loaded what the scenario lists. */
 export function prepare({ level, gear = [], rig = {}, pack = {} }) {
   const state = newState(1, 0);
   state.xp = xpAt(level);
@@ -75,6 +76,7 @@ export function prepare({ level, gear = [], rig = {}, pack = {} }) {
   }
   for (const { id, n } of asList(stockFor({ ...rig, ...pack }))) must(buy(state, id, n));
   must(saveLoadout(state, asList(rig), asList(pack)));
+  loadAll(state);
   state.cash = 0;
   return state;
 }

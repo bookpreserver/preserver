@@ -8,9 +8,9 @@ import { MAPS } from '../data/maps.js';
 import { MASTERIES, SKILLS } from '../data/skills.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
-import { gunToRefill, PHASES } from '../sim/run.js';
+import { canRefill, PHASES } from '../sim/run.js';
 import { isUnderWay } from '../sim/search.js';
-import { isCount } from '../sim/storage.js';
+import { isCount, MAG_IDS } from '../sim/storage.js';
 
 export const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const isObjectOrNull = (value) => value === null || isObject(value);
@@ -77,9 +77,13 @@ function isRun(run) {
 const isPart = (part) => isObject(part) && areNumbers(part, ['hp', 'max', 'bleed'])
   && typeof part.broken === 'boolean' && typeof part.zero === 'boolean';
 
-/** Whether there are points for every skill and mastery. */
+/** Whether there are points for every skill and mastery, and none below 0. */
 const hasSkills = ({ skills, masteries }) => [[skills, SKILLS], [masteries, MASTERIES]]
-  .every(([points, table]) => isObject(points) && areNumbers(points, Object.keys(table)));
+  .every(([points, table]) => isObject(points) && Object.keys(table).every((id) => typeof points[id] === 'number' && points[id] >= 0));
+
+/** Whether there is a list of rounds for magazines in storage. What is in it is checked by isFilledSoundly. */
+const hasFilled = ({ filled, loading }) => isObject(filled) && Object.values(filled).every(Array.isArray)
+  && typeof loading === 'number' && loading >= 0;
 
 /** Whether the fields the game cannot do without are there. Items inside them are not checked. */
 export function isState(state, isRunOk = isRun) {
@@ -89,7 +93,7 @@ export function isState(state, isRunOk = isRun) {
     && ['equipment', 'cells'].every((key) => Array.isArray(state[key]))
     && ['loadout', 'run', 'last'].every((key) => isObjectOrNull(state[key]))
     && (state.run === null || isRunOk(state.run))
-    && (state.version < 3 || hasSkills(state))
+    && (state.version < 3 || (hasSkills(state) && hasFilled(state)))
     && typeof state.again === 'boolean'
     && (state.againOff === null || typeof state.againOff === 'string')
     && isObject(body) && areNumbers(body, ['food', 'water', 'painkiller', 'mend'])
@@ -124,10 +128,11 @@ function firstUnknown({ stacks }) {
 }
 
 /** Takes out every item, gun, piece of gear and skill with an unknown id, which the screens cannot show. */
-export function dropUnknown({ items, seen, equipped, equipment, loadout, orders, last, run, skills, masteries }) {
+export function dropUnknown({ items, filled, seen, equipped, equipment, loadout, orders, last, run, skills, masteries }) {
   const isInst = ({ id }) => isEquipment(id);
   const isStack = ({ id, inst }) => (inst ? inst.id === id && isInst(inst) : isItem(id));
   for (const counts of [items, seen, last?.items, run?.brought.kit]) dropKeys(counts, isItem);
+  dropKeys(filled, (id) => MAG_IDS.includes(id));
   dropKeys(skills, (id) => Object.hasOwn(SKILLS, id));
   dropKeys(masteries, (id) => Object.hasOwn(MASTERIES, id));
   const stacks = [loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig];
@@ -166,6 +171,11 @@ function isSoundStack({ id, n, inst, rounds }) {
   return rounds.length === n && rounds.every((count) => isWhole(count) && count <= ITEMS[id].rounds);
 }
 
+/** Whether the rounds in stored magazines can be: none in more magazines than there are, nor more than fit, fullest first. */
+export const isFilledSoundly = ({ items, filled }) => Object.entries(filled).every(([id, list]) => (
+  list.length <= (items[id] ?? 0)
+  && list.every((rounds, i) => isCount(rounds) && rounds <= (i ? list[i - 1] : ITEMS[id].rounds))));
+
 /** Whether every stack of a run is one that can be counted, also those still lying in a container. */
 export const hasSoundStacks = (run) => (
   [...run.pack.stacks, ...rigStacks(run.rig), ...searchesOf(run).flatMap(({ stacks }) => stacks)].every(isSoundStack)
@@ -188,5 +198,5 @@ export function isOnMap({ map, pos, containers, groups }) {
 export function canGoOn(state) {
   const { run, equipped } = state;
   if (run?.phase === 'fight') return [null, 'fists'].includes(run.fight.runner.active) || Boolean(equipped[run.fight.runner.active]);
-  return run?.phase !== 'refill' || Boolean(gunToRefill(state));
+  return run?.phase !== 'refill' || canRefill(state);
 }

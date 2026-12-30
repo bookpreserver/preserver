@@ -2,7 +2,7 @@
 // A run is settled by its seed, so the same rules played here say beforehand what the page must show.
 
 import assert from 'node:assert/strict';
-import { itemSellPrice, go, setAgain } from '../../src/sim/home.js';
+import { checkGo, itemSellPrice, go, setAgain } from '../../src/sim/home.js';
 import { deathText } from '../../src/sim/nowText.js';
 import { stepRun } from '../../src/sim/run.js';
 import { advance } from '../../src/state/clock.js';
@@ -32,10 +32,11 @@ function findSeed(check) {
 
 const FOOD = 'beans'; // to sell
 
-// A new game whose first run opens, fights, reloads in a fight, gets out, and pays for an SMG.
+// A new game whose first run opens, fights, reloads in a fight, gets out fit for another, and pays for an SMG.
 const GOOD = firstRun(findSeed((seed) => {
   const { last, events, state } = firstRun(seed);
-  return last.out && ['opened', 'fight', 'reload'].every((type) => events.has(type)) && state.cash >= 80 && state.items[FOOD] > 1;
+  return last.out && ['opened', 'fight', 'reload'].every((type) => events.has(type)) && state.cash >= 80 && state.items[FOOD] > 1
+    && !checkGo(state, 'blocks').turnsBack;
 }));
 
 // And one whose first run ends in a death that something would have helped against.

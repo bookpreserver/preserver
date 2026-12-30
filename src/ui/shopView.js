@@ -7,6 +7,7 @@ import { shapeOf } from '../data/shapes.js';
 import { effectOf } from '../sim/describe.js';
 import { definition, gridInside, label, rarityName } from '../sim/equipment.js';
 import { buy, shopStock } from '../sim/home.js';
+import { roundsStored } from '../sim/storage.js';
 import { el, keyed, setText, show } from './dom.js';
 import { equipmentDetails } from './equipmentRow.js';
 import { money, number } from './format.js';
@@ -26,8 +27,9 @@ const GROUPS = [
 
 const keyOf = ({ id, rarity }) => `${id} ${rarity}`;
 
-/** How many you own: in storage, plus worn guns and gear. */
-function owned({ items, equipment, equipped }, { id, rarity }) {
+/** How many you own: in storage, with the rounds in magazines, plus worn guns and gear. */
+function owned({ items, filled, equipment, equipped }, { id, rarity }) {
+  if (ITEMS[id]?.type === 'ammo') return roundsStored({ items, filled }, ITEMS[id].ammo);
   if (ITEMS[id]) return items[id] ?? 0;
   const all = [...equipment, ...Object.values(equipped)];
   return all.filter((inst) => inst && !inst.kit && inst.id === id && inst.rarity === rarity).length;

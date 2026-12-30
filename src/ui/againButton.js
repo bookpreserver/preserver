@@ -7,6 +7,7 @@ const WAITING = {
   go: 'Starts with your next run.',
   health: 'Waiting until they have healed enough.',
   cells: 'Waiting for cells to charge.',
+  loading: 'Waiting until their magazines are loaded.',
   supplies: 'Resting until they are less hungry and thirsty.',
 };
 

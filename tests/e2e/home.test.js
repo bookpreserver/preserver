@@ -8,7 +8,9 @@ import { glance, outfitText } from '../../src/sim/describe.js';
 import { gridInside, makeGear, makeGun } from '../../src/sim/equipment.js';
 import { placedShape } from '../../src/sim/grid.js';
 import { checkGo } from '../../src/sim/home.js';
+import { loadAll } from '../../src/sim/loading.js';
 import { xpToNext } from '../../src/sim/xp.js';
+import { load } from '../../src/state/save.js';
 import { newState } from '../../src/state/state.js';
 import { running } from './games.js';
 import { atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab } from './helpers.js';
@@ -180,7 +182,10 @@ atBothSizes('the loadout shows the rig and backpack as grids and refuses what do
 });
 
 atBothSizes('magazines in the loadout show how full they will be, and a tapped item is named', () => ({
-  state: game(owner({ rig: 'rig2' }, { rig: [{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }] })),
+  state: game((state) => {
+    owner({ rig: 'rig2' }, { rig: [{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }] })(state);
+    loadAll(state);
+  }),
 }), async (page, { width }) => {
   // The rifle is full, so 45 rounds fill one magazine and half of the next.
   const shares = () => page.getByRole('group', { name: 'Rig', exact: true }).locator('.mag i').evaluateAll((nodes) => (
@@ -467,7 +472,9 @@ for (const wanted of ['walk, free kit', 'open, full pack']) {
     assert.equal(await page.getByText('The game was updated').filter({ visible: true }).count(), 1);
     assert.equal(await page.locator('.notice').getByText('Run again is off.').count(), old.again ? 1 : 0);
     const now = await snapshot(page);
-    assert.deepEqual([now.run, now.version, now.cash, now.items], [null, 3, old.cash + run.found.cash, home.items]);
+    // The magazines that came home are filled, by the same rules as in tests/sim/save.test.js.
+    const { state: { items, filled } } = load({ getItem: () => JSON.stringify({ ...old, run }), setItem() {} }, old.at);
+    assert.deepEqual([now.run, now.version, now.cash, now.items, now.filled], [null, 3, old.cash + run.found.cash, items, filled]);
     assert.deepEqual(now.equipment.map(({ uid }) => uid), home.equipment);
     await tab(page, 'Storage');
     for (const id of Object.keys(home.items).slice(0, 3)) await seen(page.locator('#storage').getByText(ITEMS[id].name, { exact: true }));

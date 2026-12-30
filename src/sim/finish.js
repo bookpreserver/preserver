@@ -8,28 +8,35 @@ import { carriedGuns, sellPrice } from './equipment.js';
 import { isTooDangerous } from './nowText.js';
 import { foundEquipment, packItems } from './pack.js';
 import { chargeTime, countRounds, magId, rigStacks } from './rig.js';
-import { add, take, unloadGun } from './storage.js';
+import { add, MAG_IDS, roundsInMags, sellMags, storeMag, take, takeMags, takeRounds, unloadGun } from './storage.js';
 import { gainXp, levelOf } from './xp.js';
 
-/** Item counts in these stacks, with magazines unloaded into loose rounds, and the rounds in each cell. */
+/** What is in these stacks as it would be in storage, but with all cells charged. Those that are not go in `used`, by their rounds. */
 function unpack(stacks) {
-  const items = {};
-  const cells = [];
+  const home = { items: {}, filled: {}, cells: [] };
+  const used = [];
   for (const { id, n, rounds } of stacks) {
-    add(items, id, n);
-    if (id === 'cell') cells.push(...rounds);
-    else for (const count of rounds ?? []) add(items, `r_${ITEMS[id].ammo}`, count);
+    if (rounds && id !== 'cell') for (const count of rounds) storeMag(home, id, count);
+    else add(home.items, id, n);
+    if (id === 'cell') used.push(...rounds.filter((count) => count < ITEMS.cell.rounds));
   }
-  return { items, cells };
+  return { ...home, used };
 }
 
 const carried = ({ pack, rig }) => unpack([...packItems(pack), ...rigStacks(rig)]);
 
+/** Item counts with the rounds in magazines counted as loose ones. */
+function countAll({ items, filled }) {
+  const all = { ...items };
+  for (const ammo of new Set(Object.keys(filled).map((id) => ITEMS[id].ammo))) add(all, `r_${ammo}`, roundsInMags({ filled }, ammo));
+  return all;
+}
+
 /** What the runner carries beyond what they set out with. */
 function gained(run) {
   const { brought } = run;
-  const before = unpack([...brought.pack, ...brought.rig]).items;
-  const after = Object.entries(carried(run).items);
+  const before = countAll(unpack([...brought.pack, ...brought.rig]));
+  const after = Object.entries(countAll(carried(run)));
   return Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
 }
 
@@ -46,19 +53,19 @@ function takeBack({ equipped }, id, n) {
 
 /**
  * Gives the kit gun back its own magazine, with the free rounds it set off with and has not fired.
- * Anything else in it is the player's and goes in `items`, since it would disappear with the gun. On a
+ * Anything else in it is the player's and goes in `bag`, since it would disappear with the gun. On a
  * run with the kit's own supplies those refilled it, so what it fired does not matter.
  */
-function restoreKitGun({ run, equipped, cells }, items) {
+function restoreKitGun({ run, equipped }, bag) {
   const gun = carriedGuns({ equipped }).find(({ kit }) => kit);
   if (!gun) return;
   const { size, rounds, fired = 0 } = run.kitLoad;
   const { ammo } = GUNS[gun.id];
   const free = run.brought.kit ? rounds : Math.max(0, rounds - fired);
   const kept = Math.min(free, gun.loaded.rounds);
-  unloadGun({ items, cells }, gun);
-  take(items, magId(ammo, size), 1);
-  take(items, `r_${ammo}`, kept);
+  unloadGun(bag, gun);
+  sellMags(bag, magId(ammo, size), 1);
+  takeRounds(bag, ammo, kept);
   gun.loaded = { size, rounds: kept };
 }
 
@@ -70,16 +77,19 @@ export function countKitRounds({ fight, kitLoad }) {
 /** Puts away everything the runner carries, and stops their bleeding. */
 export function bringHome(state) {
   const { pack, brought, found } = state.run;
-  const { items, cells } = carried(state.run);
-  restoreKitGun(state, items);
-  for (const [id, n] of Object.entries(brought.kit ?? {})) takeBack(state, id, n - take(items, id, n));
+  const bag = carried(state.run);
+  const { items, used } = bag;
+  restoreKitGun(state, bag);
+  for (const [id, n] of Object.entries(brought.kit ?? {})) {
+    const { type, ammo } = ITEMS[id];
+    takeBack(state, id, n - (type === 'ammo' ? takeRounds(bag, ammo, n) : take(items, id, n)));
+  }
 
-  const { rounds: size } = ITEMS.cell;
-  const used = cells.filter((rounds) => rounds < size);
-  state.cells.push(...used.map(chargeTime));
-  if (used.length) items.cell -= used.length;
+  state.cells.push(...bag.cells, ...used.map(chargeTime));
+  take(items, 'cell', used.length);
 
-  for (const [id, n] of Object.entries(items)) if (n) add(state.items, id, n);
+  for (const id of MAG_IDS) takeMags(bag, id, Infinity).forEach((rounds) => storeMag(state, id, rounds));
+  for (const [id, n] of Object.entries(items)) add(state.items, id, n);
   state.equipment.push(...foundEquipment(pack));
   state.cash += found.cash;
   state.coins += found.coins;

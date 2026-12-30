@@ -10,7 +10,7 @@ test('a new state has the shared shape, $50, full health and the free kit equipp
     version: 3, uid: 4, rng: 7, at: 1234, cash: 50, coins: 0, xp: 0, streak: 0, seen: {},
     skills: { loot: 0, mags: 0, strength: 0, endurance: 0 },
     masteries: { pistol: 0, smg: 0, rifle: 0, marksman: 0, shotgun: 0, lmg: 0, energy: 0 },
-    body: newBody(), items: {}, equipment: [], cells: [],
+    body: newBody(), items: {}, filled: {}, loading: 0, equipment: [], cells: [],
     loadout: null, orders: { keep: { ids: [], types: [] }, leaveAt: 35 },
     again: false, againOff: null, run: null, last: null,
   });

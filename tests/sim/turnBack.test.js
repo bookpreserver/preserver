@@ -372,7 +372,7 @@ test('the kit is offered exactly when the runner has no way to stay out with wha
     });
     const hasKit = Object.values(state.equipped).some((inst) => inst?.kit && GUNS[inst.id]);
     // With none that can be loaded it is offered whatever the cash, as ever.
-    if (isOffered && guns.some((gun) => canLoad(gun, state.items))) assert.ok(!works, `offered to a runner who can stay out: ${JSON.stringify(state)}`);
+    if (isOffered && guns.some((gun) => canLoad(gun, state))) assert.ok(!works, `offered to a runner who can stay out: ${JSON.stringify(state)}`);
     if (!isOffered && !works) assert.ok(hasKit, `not offered to a stuck runner: ${JSON.stringify(state)}`);
   }
   assert.ok(offered > 50, `${offered} offered`);

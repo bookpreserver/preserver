@@ -5,7 +5,7 @@ import { shapeOf } from '../data/shapes.js';
 import { effectOf } from '../sim/describe.js';
 import { definition, rarityName, sellPrice } from '../sim/equipment.js';
 import { confirmsSale, itemSellPrice, KEEP_TYPES, learnXp, sellItem, setKeep, use } from '../sim/home.js';
-import { LOCKED } from '../sim/storage.js';
+import { LOCKED, roundsInMags } from '../sim/storage.js';
 import { el, keyed, setAttr, setText, show } from './dom.js';
 import { equipmentRow } from './equipmentRow.js';
 import { money, number, timeLeft } from './format.js';
@@ -31,7 +31,7 @@ const SLOTS = Object.keys(SLOT_NAMES);
 const slotOrder = ({ id }) => SLOTS.indexOf(definition(id).slot);
 const byWorth = (a, b) => ITEMS[b].rarity - ITEMS[a].rarity || ITEMS[b].value - ITEMS[a].value;
 
-/** What is in a group now: a list of rows, and what they would sell for. */
+/** What is in a group now: a list of rows, and what they would sell for, with the rounds in magazines. */
 function contents(state, { types }) {
   if (!types) {
     const things = [...state.equipment].sort((a, b) => (
@@ -40,7 +40,9 @@ function contents(state, { types }) {
     return { things, value: things.reduce((sum, inst) => sum + sellPrice(inst), 0) };
   }
   const things = Object.keys(state.items).filter((id) => types.includes(ITEMS[id].type)).sort(byWorth);
-  return { things, value: things.reduce((sum, id) => sum + itemSellPrice(id, state.items[id]), 0) };
+  const rounds = Object.keys(ITEMS).filter((id) => ITEMS[id].type === 'ammo' && types.includes('ammo'));
+  const inMags = rounds.reduce((sum, id) => sum + itemSellPrice(id, roundsInMags(state, ITEMS[id].ammo)), 0);
+  return { things, value: things.reduce((sum, id) => sum + itemSellPrice(id, state.items[id]), inMags) };
 }
 
 /** A row for an item. `update(id, open)`. */
@@ -89,7 +91,8 @@ function itemRow(ctx, id, ontoggle) {
   const row = entry({ art: icon(art), title: name, rarity, tinted: 'sub', size: shapeOf(id), ontoggle, more });
   const { update } = row;
   row.update = (_, open) => {
-    update({ sub: rarityName(rarity), amount: `×${number(count())}`, value: money(itemSellPrice(id, count())) }, open);
+    const inside = (ctx.state.filled[id] ?? []).reduce((sum, n) => sum + n, 0);
+    update({ sub: `${rarityName(rarity)}${inside ? `, ${number(inside)} rounds inside` : ''}`, amount: `×${number(count())}`, value: money(itemSellPrice(id, count())) }, open);
   };
   return row;
 }

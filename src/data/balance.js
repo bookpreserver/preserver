@@ -116,11 +116,12 @@ export default {
     min: 0.001,
     max: 1000,
   },
+  // Seconds to load one round into a magazine or a shotgun's tube by hand, on runs and at home, before Mag loading.
+  loadRound: { pistol: 0.3, light: 0.35, heavy: 0.5, shell: 0.5 },
   // Times are in seconds, distances in map units.
   run: {
     walk: 4.5, // units per second
     notice: 9, // how close a guard group notices the runner
-    refill: 2, // per magazine
     eat: 1, // per item
     exfil: 5,
     look: 1, // how often a walking runner checks for wounds, hunger and reasons to leave
@@ -139,7 +140,9 @@ export default {
       limit: 90, // seconds
       meeting: 1000, // units of walking that meeting guards of no danger is worth avoiding
     },
-    straightBack: 2.8, // turning back within this much walking is straight back: nothing can be reached sooner
+    // Turning back within this much walking is straight back: nothing can be reached sooner. That is with 0.1 s to
+    // spare at the last level of Endurance, so a faster `walk` in SKILLS means less here.
+    straightBack: 2.8,
   },
   // Guards walk about near their post. The walk is always shorter than `every`, and a pause makes up the rest.
   patrol: {
@@ -150,7 +153,7 @@ export default {
     apart: 1.4, // guards from the middle of their group
     lag: 0.4, // seconds each guard is behind the one before
   },
-  // Searching: seconds before tools, gear and arm injuries.
+  // Searching: seconds before tools, gear, arm injuries and the Loot speed skill.
   search: {
     open: 1.5,
     identify: [0.8, 0.8, 1.2, 1.8, 2.5], // by rarity

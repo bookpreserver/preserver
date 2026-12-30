@@ -37,6 +37,7 @@ export function fromVersion1(old, now) {
   if (!isState(old, isRun)) throw new Error('Not a version 1 save');
   const { equipped, equipment, last, run } = old;
   for (const inst of [...Object.values(equipped), ...equipment, ...last?.equipment ?? [], ...run?.found.equipment ?? []]) renameBonus(inst);
+  old.filled = {}; // not in version 2 either, but for the magazines that come home here
   if (run) {
     run.rig.held = [];
     run.pack.stacks.push(...run.found.equipment.map((inst) => ({ id: inst.id, n: 1, inst })));

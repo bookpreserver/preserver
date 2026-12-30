@@ -43,7 +43,9 @@ export function newState(seed, now) {
     ...newSkills(), // skills and masteries: the points in each
     body: newBody(),
     equipped: noEquipment(),
-    items: {},
+    items: {}, // how many of each, with all magazines but only loose rounds
+    filled: {}, // magazine id: the rounds in those that hold any, fullest first
+    loading: 0, // seconds already spent on the next round to load
     equipment: [],
     cells: [], // seconds until charged, one per cell
     loadout: null,

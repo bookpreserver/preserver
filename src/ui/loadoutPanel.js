@@ -6,6 +6,7 @@ import { isFull } from '../sim/grid.js';
 import { defaultLoadout, fitsLoadout, needsText, previewLoadout, refill, saveLoadout } from '../sim/home.js';
 import { PACK_TYPES } from '../sim/loadout.js';
 import { RIG_TYPES } from '../sim/rig.js';
+import { roundsStored } from '../sim/storage.js';
 import { squares } from '../sim/watch.js';
 import { el, keyed, setAttr, setText, show } from './dom.js';
 import { gridView, pickedLine, stacksIn } from './gridView.js';
@@ -99,7 +100,8 @@ function aboutAmount({ n, have, noRoom, short, needsRoom }) {
 
 /** How many of an item to pack, with a button on either side. For update see `aboutAmount`, and `fits`. */
 function amountRow(ctx, id, onchange, onrefuse) {
-  const { name, type } = ITEMS[id];
+  const { name, type, ammo } = ITEMS[id];
+  const have = () => (type === 'ammo' ? roundsStored(ctx.state, ammo) : ctx.state.items[id] ?? 0);
   const step = type === 'ammo' ? ROUNDS_STEP : 1;
   let canAdd = true;
   const stepper = (sign, does, onclick) => (
@@ -111,7 +113,7 @@ function amountRow(ctx, id, onchange, onrefuse) {
   const about = el('span', { class: 'have' });
   const row = el('li', {}, less, el('span', { class: 'amount' }, el('span', { class: 'amount-name' }, name), ' ', amount, ' ', about), more);
   row.update = ({ n, fits, ...packed }) => {
-    const { text, isShort } = aboutAmount({ n, have: ctx.state.items[id] ?? 0, ...packed });
+    const { text, isShort } = aboutAmount({ n, have: have(), ...packed });
     setText(amount, n);
     setText(about, text);
     about.classList.toggle('short', isShort);

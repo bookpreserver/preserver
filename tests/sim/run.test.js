@@ -488,8 +488,9 @@ test('between fights: treat, refill magazines, then eat or drink', () => {
   assert.equal(phases[3].now, 'Walking to a crate in ValuMart');
   assert.equal(phases[4].now, 'Searching a crate in ValuMart');
   const gaps = [1, 2, 3].map((i) => Math.round((phases[i].t - phases[i - 1].t) * 10) / 10);
-  assert.deepEqual(gaps, [2, 2, 1]);
-  assert.deepEqual(events, [{ type: 'treated', med: 'bandage', part: 'armL' }, { type: 'ate', id: 'water' }]);
+  assert.deepEqual(gaps, [2, 8 * B.loadRound.pistol, 1]);
+  const rounds = [11, 12, 13, 14, 15, 16, 17, 18].map((n) => ({ type: 'loaded', ammo: 'pistol', rounds: n, size: 18 }));
+  assert.deepEqual(events, [{ type: 'treated', med: 'bandage', part: 'armL' }, ...rounds, { type: 'ate', id: 'water' }]);
   assert.equal(state.body.parts.armL.bleed, 0);
   assert.equal(state.equipped.sidearm.loaded.rounds, 18);
   assert.deepEqual(withoutPlaces(state.run.rig.stacks), [{ id: 'r_pistol', n: 28 }]);
@@ -909,7 +910,7 @@ test('a runner who bleeds out has lost even if the last guard just fell', () => 
 
 // --- Getting out ---
 
-test('getting out banks everything; magazines are unloaded into loose rounds; part-used cells start charging', () => {
+test('getting out banks everything; magazines keep their rounds; part-used cells start charging', () => {
   const state = loaded();
   const { inst: found } = state.run.pack.stacks.find(({ inst }) => inst);
   state.run.pack.stacks = [{ id: 'beans', n: 4 }, { id: 'smg', n: 1, inst: found }, { id: 'oil', n: 1 }];
@@ -923,7 +924,8 @@ test('getting out banks everything; magazines are unloaded into loose rounds; pa
   const xp = state.xp;
   const summary = finishRun(state, 'out');
 
-  assert.deepEqual(state.items, { beans: 6, r_light: 5 + 30 + 11 + 7, oil: 1, m_light: 2, m_light_x: 1, cell: 1, medkit: 1 });
+  assert.deepEqual(state.items, { beans: 6, r_light: 5 + 7, oil: 1, m_light: 2, m_light_x: 1, cell: 1, medkit: 1 });
+  assert.deepEqual(state.filled, { m_light: [30, 11] });
   assert.deepEqual(state.cells, [30, 450, 600]);
   assert.deepEqual([state.cash, state.coins, state.streak], [110, 5, 4]);
   assert.equal(state.equipment.length, 2);
@@ -1002,7 +1004,7 @@ test('unused kit supplies are not banked, but anything beyond them is', () => {
   lucky.run.rig.stacks = [{ id: 'r_pistol', n: 30 }, { id: 'm_pistol', n: 1, rounds: [10] }, { id: 'bandage', n: 3 }];
   lucky.run.pack.stacks = [{ id: 'water', n: 2 }];
   finishRun(lucky, 'out');
-  assert.deepEqual(lucky.items, { bandage: 7, r_pistol: 4, m_pistol: 1, water: 1 });
+  assert.deepEqual([lucky.items, lucky.filled], [{ bandage: 7, m_pistol: 1, water: 1 }, { m_pistol: [4] }]);
 });
 
 test('every container type has a name for the Now line', () => {

@@ -6,7 +6,8 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { applyTreatment, consume, isWellDown, nextMeal, nextTreatment, recover, restNeeded, shouldLeave, total, treatable, treatments } from './body.js';
 import { carriedGuns, definition } from './equipment.js';
-import { checkGo, go, waitingForCells } from './loadout.js';
+import { loadAtHome } from './loading.js';
+import { checkGo, go, waitingForCells, waitingForLoading } from './loadout.js';
 import { RIG_TYPES } from './rig.js';
 import { add, LOCKED, refuse, stow, take } from './storage.js';
 import { apply, atHome, healedText, spare, treatAtHome, useUp } from './treat.js';
@@ -14,6 +15,7 @@ import { gainXp } from './xp.js';
 
 export { buy, confirmsSale, itemPrice, itemSellPrice, sellEquipment, sellItem, shopStock } from './shop.js';
 export { checkGo, defaultLoadout, fitsLoadout, go, kitOffered, needsText, packPlan, previewLoadout, refill, saveLoadout, takeKit } from './loadout.js';
+export { loadingLeft } from './loading.js';
 export { healedText, treatAtHome, usedBeforeText } from './treat.js';
 
 // Rounding slack, so that many small steps add up the same as one big one.
@@ -208,8 +210,8 @@ export function eatAndDrink(state) {
 // --- Passing time ---
 
 /**
- * Rests at home: heals the body and charges cells, all at the same time. Meds that help are used first, so any
- * that were bought, stored or freed from the loadout just before are too, and again once fractures and zeroed
+ * Rests at home: heals the body, charges cells and loads magazines, all at the same time. Meds that help are used
+ * first, so any that were bought, stored or freed from the loadout just before are too, and again once fractures and zeroed
  * parts have mended, which a medkit may help further. That is at a whole tick, as when the game is open.
  * Nothing else that rest does makes a med of use. Does nothing during a run.
  */
@@ -232,6 +234,7 @@ export function recoverHome(state, seconds) {
   for (const gun of [...carriedGuns(state), ...state.equipment]) {
     if (GUNS[gun.id]?.ammo === 'cell' && gun.loaded) chargeInGun(gun.loaded, seconds);
   }
+  loadAtHome(state, seconds);
 }
 
 /** Charges a cell where it is, one round at a time. `charge` is the seconds towards the next round. */
@@ -273,20 +276,21 @@ function isStarved(state) {
   return low.some((meter) => !isPacked(meter)) || ['food', 'water', 'supplies'].includes(turnsBack);
 }
 
-/** What run again needs before the next run: 'go' (a first run by hand), 'health', 'cells', 'supplies' or null. */
+/** What run again needs before the next run: 'go' (a first run by hand), 'health', 'cells', 'loading', 'supplies' or null. */
 export function waitingFor(state) {
   if (!state.last?.out) return 'go';
   if (isUnfit(state)) return 'health';
   if (waitingForCells(state)) return 'cells';
+  if (waitingForLoading(state)) return 'loading';
   return isStarved(state) ? 'supplies' : null;
 }
 
 /**
  * Run again: gets ready and goes back to the last map. Returns whether a run started. Waits for health,
- * overall and enough that the runner would not turn straight back, for charging cells, and for hunger and
- * thirst to pass if there is nothing they may have. Switches itself
- * off, with the reason in state.againOff, if the loadout is short of anything but cells that are
- * charging. Dying, or a run that achieved nothing, does the same in finishRun.
+ * overall and enough that the runner would not turn straight back, for charging cells, for the loadout's
+ * magazines to be loaded, and for hunger and thirst to pass if there is nothing they may have. Switches itself
+ * off, with the reason in state.againOff, if the loadout is short of anything but cells that are charging. Dying,
+ * or a run that achieved nothing, does the same in finishRun.
  */
 export function tryAgain(state) {
   if (!state.again || state.run || !state.last?.out) return false;

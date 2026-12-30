@@ -13,6 +13,7 @@ import {
   packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, treatAtHome, tryAgain, usedBeforeText,
   unequip, use, waitingFor,
 } from '../../src/sim/home.js';
+import { loadAll } from '../../src/sim/loading.js';
 import { cellTimeLeft } from '../../src/sim/rig.js';
 import { finishRun, stepRun } from '../../src/sim/run.js';
 import { levelOf, xpToNext } from '../../src/sim/xp.js';
@@ -177,17 +178,19 @@ test('levelling up by reading during a run does not open areas on that run', () 
 
 // --- Refill and packing ---
 
-test('refill loads magazines from loose rounds and conserves them', () => {
+test('refill says the loadout is complete before its magazines are loaded, which takes time', () => {
   const state = owner(['arifle', 'rig1'], { r_light: 100, m_light: 3 });
   load(state.equipped.primary, 12);
   saveLoadout(state, [{ id: 'm_light', n: 2 }, { id: 'r_light', n: 10 }], []);
   assert.deepEqual(refill(state), { ok: true, missing: [] });
+  assert.deepEqual([state.equipped.primary.loaded.rounds, state.items], [12, { r_light: 100, m_light: 3 }]);
+  loadAll(state);
   assert.deepEqual(state.equipped.primary.loaded, { size: 30, rounds: 30 });
-  assert.deepEqual(state.items, { r_light: 82, m_light: 3 }); // supplies stay in storage until go
+  assert.deepEqual([state.items, state.filled], [{ r_light: 10, m_light: 3 }, { m_light: [30, 30, 12] }]); // supplies stay in storage until go
 
   assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] });
   assert.deepEqual(packed(state.run.rig), [{ id: 'm_light', n: 2, rounds: [30, 30] }, { id: 'r_light', n: 10 }]);
-  assert.deepEqual(state.items, { r_light: 12, m_light: 1 });
+  assert.deepEqual([state.items, state.filled], [{ m_light: 1 }, { m_light: [12] }]);
 });
 
 test('loading takes the largest magazine, shells and charged cells, and puts a used cell on charge', () => {
@@ -195,13 +198,16 @@ test('loading takes the largest magazine, shells and charged cells, and puts a u
   state.equipped.primary.loaded = null;
   saveLoadout(state, [], []);
   refill(state);
+  assert.deepEqual([state.equipped.primary.loaded, state.items], [{ size: 60, rounds: 0 }, { r_light: 70, m_light: 1 }]);
+  loadAll(state);
   assert.deepEqual(state.equipped.primary.loaded, { size: 60, rounds: 60 });
-  assert.deepEqual(state.items, { r_light: 10, m_light: 1 });
+  assert.deepEqual([state.items, state.filled], [{ m_light: 1 }, { m_light: [10] }]);
 
   const pump = owner(['pump'], { r_shell: 10 });
   load(pump.equipped.primary, 2);
   saveLoadout(pump, [], []);
   refill(pump);
+  loadAll(pump);
   assert.equal(pump.equipped.primary.loaded.rounds, 6);
   assert.deepEqual(pump.items, { r_shell: 6 });
 
@@ -254,7 +260,7 @@ test('refill replaces kit items with the real ones', () => {
   const state = kitted(['arifle', 'hcannon', 'backpack2', 'boots2'], { r_light: 30, r_heavy: 10 });
   assert.deepEqual(refill(state), { ok: true, missing: [] });
   assert.deepEqual(wornIds(state), { primary: 'arifle', sidearm: 'hcannon', backpack: 'backpack2', boots: 'boots2' });
-  assert.deepEqual([state.equipment, state.items], [[], {}]);
+  assert.deepEqual([state.equipment, state.items], [[], { r_light: 30, r_heavy: 10 }]); // still to be loaded
 });
 
 test('refill lists loadout gear the player does not own, and keeps the kit item there', () => {
@@ -305,6 +311,7 @@ test('refill that is short lists what is missing and still packs the rest', () =
   ];
   const note = 'Short of Common Level 1 helmet, light magazine ×1, light rounds ×20, bandage ×1, medkit ×1 and canned beans ×2.';
   assert.deepEqual(refill(state), { ok: true, missing, note });
+  loadAll(state);
   assert.deepEqual(go(state, 'blocks'), { ok: true, missing, note });
   assert.deepEqual(packed(state.run.rig), [{ id: 'm_light', n: 2, rounds: [30, 10] }, { id: 'bandage', n: 1 }]);
   assert.deepEqual(packed(state.run.pack), [{ id: 'beans', n: 1 }]);
@@ -316,6 +323,7 @@ test('a smaller rig than the loadout needs packs what fits and says so', () => {
   assert.ok(saveLoadout(state, [{ id: 'bandage', n: 9 }, { id: 'r_light', n: 120 }, { id: 'm_light', n: 6 }], []).ok);
   unequip(state, 'rig');
   state.loadout.gear = {};
+  loadAll(state);
   const result = go(state, 'blocks');
   assert.deepEqual(result, { ok: true, missing: [], note: 'Your rig is too small for light rounds ×60.' });
   assert.deepEqual(packed(state.run.rig), [
@@ -361,6 +369,8 @@ test('with no saved loadout, go packs the sensible default', () => {
     pack: [{ id: 'water', n: 1 }, { id: 'bread', n: 1 }],
   };
   assert.deepEqual(defaultLoadout(state), wanted);
+  loadAll(state);
+  assert.deepEqual(defaultLoadout(state), wanted);
   assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] });
   assert.deepEqual(packed(state.run.rig)[0], { id: 'm_light_x', n: 1, rounds: [60] });
   assert.deepEqual(packed(state.run.rig)[2], { id: 'cell', n: 2, rounds: [20, 20] });
@@ -370,6 +380,7 @@ test('with no saved loadout, go packs the sensible default', () => {
 test('the default is never short and stops at what fits', () => {
   const few = owner(['arifle'], { r_light: 40, m_light: 5 });
   assert.deepEqual(defaultLoadout(few), { rig: [{ id: 'm_light', n: 2 }], pack: [] });
+  loadAll(few);
   assert.deepEqual(go(few, 'blocks'), { ok: true, missing: [] });
   assert.deepEqual(packed(few.run.rig), [{ id: 'm_light', n: 2, rounds: [30, 10] }]);
 
@@ -378,6 +389,7 @@ test('the default is never short and stops at what fits', () => {
   });
   // 2 squares of magazines, 1 of rounds, 1 for the tourniquet and 4 for the medkit.
   assert.deepEqual(defaultLoadout(full).rig.map(({ id }) => id), ['m_light', 'r_light', 'tourniquet', 'medkit']);
+  loadAll(full);
   assert.deepEqual(go(full, 'blocks'), { ok: true, missing: [] });
 });
 
@@ -439,15 +451,17 @@ test("a kit gun comes home with no more than it left with, so the player's own a
   load(state.equipped.sidearm, 4);
   Object.assign(state.items, { r_pistol: 60, m_pistol_x: 1 });
   saveLoadout(state, [{ id: 'm_pistol_x', n: 1 }, { id: 'r_pistol', n: 24 }], []);
+  loadAll(state);
+  assert.deepEqual(state.filled, { m_pistol_x: [36] });
   go(state, 'blocks');
   // On the run, the kit pistol took the extended magazine and its own went into the rig.
   load(state.equipped.sidearm, 36, 36);
   state.run.rig.stacks = [{ id: 'm_pistol', n: 1, rounds: [4] }, { id: 'r_pistol', n: 24 }];
   finishRun(state, 'out');
   assert.deepEqual(state.equipped.sidearm.loaded, { size: 18, rounds: 4 });
-  assert.deepEqual(state.items, { r_pistol: 60, m_pistol_x: 1 });
+  assert.deepEqual([state.items, state.filled], [{ r_pistol: 24, m_pistol_x: 1 }, { m_pistol_x: [36] }]);
   unequip(state, 'sidearm');
-  assert.deepEqual(state.items, { r_pistol: 60, m_pistol_x: 1 });
+  assert.deepEqual([state.items, state.filled], [{ r_pistol: 24, m_pistol_x: 1 }, { m_pistol_x: [36] }]);
 });
 
 test('rounds of the player that refilled a kit gun come home, and only free ones not yet fired stay in it', () => {
@@ -615,7 +629,7 @@ test('buying takes the cash and puts it in storage; a gun comes loaded', () => {
   assert.equal(state.cash, 652);
 });
 
-test('selling: loot at full value, supplies at half, and a gun gives back its magazine and rounds', () => {
+test('selling: loot at full value, supplies at half, and a gun gives back its magazine with the rounds in it', () => {
   const state = owner([], { oil: 2, r_light: 5, r_pistol: 3, bandage: 1 });
   sellItem(state, 'oil', 1);
   assert.equal(state.cash, 50 + 40);
@@ -639,7 +653,7 @@ test('selling: loot at full value, supplies at half, and a gun gives back its ma
   sell('pump', 4);
   sell('lrifle', 20);
   sell('lrifle', 5);
-  assert.deepEqual(state.items, { m_light_x: 1, r_light: 40, r_shell: 4, cell: 1 });
+  assert.deepEqual([state.items, state.filled], [{ m_light_x: 1, r_shell: 4, cell: 1 }, { m_light_x: [40] }]);
   assert.deepEqual(state.cells, [450]);
   assert.equal(state.cash, 94 + 90 + 70 + 210 * 2);
 
@@ -1431,7 +1445,8 @@ test('checkGo says what go would, with the supplies, and changes nothing', () =>
     const before = structuredClone(state);
     const { supplies, ...result } = checkGo(state, 'blocks');
     assert.deepEqual(state, before);
-    const { missing, ...said } = result;
+    const { missing, loadingLeft = 0, ...said } = result;
+    assert.equal(loadingLeft > 0, state === cases[1]);
     const { missing: goMissing = missing, ...did } = go(state, 'blocks');
     assert.deepEqual([said, missing], [did, goMissing]);
     if (result.ok) assert.deepEqual(supplies, { rig: state.run.rig.stacks, pack: state.run.pack.stacks, ...(supplies.kit && { kit: KIT_SUPPLIES }) });
@@ -1452,7 +1467,7 @@ test('packPlan gives stacks their places, magazines first, and says what does no
   assert.deepEqual(packPlan([{ id: 'medkit', n: 7 }], [4, 2]).noRoom, [{ id: 'medkit', n: 1 }]);
 });
 
-test('previewLoadout gives what would be packed of two lists, as go would, and changes nothing', () => {
+test('previewLoadout gives what would be packed of two lists once all is loaded, as go would, and changes nothing', () => {
   const state = owner(['arifle'], { m_light: 3, r_light: 95, bandage: 1, water: 2 });
   state.equipped.primary.loaded.rounds = 10;
   const [rig, pack] = [[{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }], [{ id: 'water', n: 2 }]];
@@ -1463,6 +1478,7 @@ test('previewLoadout gives what would be packed of two lists, as go would, and c
   assert.deepEqual(preview.rig.stacks.map(({ id, n, rounds }) => [id, n, rounds]), [['m_light', 3, [30, 30, 15]], ['bandage', 1, undefined]]);
   assert.deepEqual([preview.rig.noRoom, preview.pack.noRoom], [[], []]);
   assert.ok(saveLoadout(state, rig, pack).ok);
+  loadAll(state);
   assert.ok(go(state, 'blocks').ok);
   assert.deepEqual([preview.rig.stacks, preview.pack.stacks], [state.run.rig.stacks, state.run.pack.stacks]);
 
@@ -1542,6 +1558,7 @@ test('the kit and every default loadout fit', () => {
         const name = [primary.id, sidearm.id, ...gear].join();
         assert.deepEqual(fitsLoadout(state, rig, pack), { rig: true, pack: true }, name);
         assert.ok(rig.some(({ id }) => ITEMS[id].type === 'mag') || primary.ammo === 'shell', name);
+        loadAll(state);
         assert.deepEqual(go(state, 'blocks'), { ok: true, missing: [] }, name);
         assert.deepEqual(packed(state.run.rig).reduce((sum, { n }) => sum + n, 0), rig.reduce((sum, { n }) => sum + n, 0), name);
       }

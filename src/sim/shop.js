@@ -6,7 +6,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { makeGear, makeGun, sellPrice } from './equipment.js';
 import { RIG_TYPES } from './rig.js';
-import { add, isCount, refuse, take, unloadGun } from './storage.js';
+import { add, isCount, refuse, sellMags, take, unloadGun } from './storage.js';
 import { levelOf } from './xp.js';
 
 /** What the shop asks for one of an item. */
@@ -55,12 +55,14 @@ export function itemSellPrice(id, n) {
 /** Whether selling this should take a second tap: guns, gear and the rarer items. */
 export const confirmsSale = (id) => !ITEMS[id] || ITEMS[id].rarity >= B.confirmSale;
 
+/** Sells n of an item from storage. The rounds in magazines are not sold with them. */
 export function sellItem(state, id, n) {
   if (!isCount(n)) return refuse('Choose how many to sell.');
   if (!Object.hasOwn(state.items, id) || state.items[id] < n) return refuse('You do not have that many.');
   const price = itemSellPrice(id, n);
   if (!price) return refuse('That is too few to be worth anything.');
-  take(state.items, id, n);
+  if (ITEMS[id].type === 'mag') sellMags(state, id, n);
+  else take(state.items, id, n);
   state.cash += price;
   return { ok: true };
 }

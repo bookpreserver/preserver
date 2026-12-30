@@ -6,9 +6,12 @@ import { finishRun, stepRun } from '../../src/sim/run.js';
 import { advance } from '../../src/state/clock.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
 import { newSkills } from '../../src/sim/skills.js';
+import { loadAtHome, nextToLoad } from '../../src/sim/loading.js';
 import { newState } from '../../src/state/state.js';
+import { ITEMS } from '../../src/data/items.js';
 import { playCareer } from '../../tools/careers.js';
 import { prepare, SCENARIOS } from '../../tools/simulate.js';
+import { census } from './census.js';
 
 const KEY = 'preserver.v2';
 const BAD = 'preserver.v2.bad';
@@ -375,15 +378,28 @@ const LATER = NOW + 3600_000;
 const loadOld = (old, now = LATER) => load(memory({ [KEY]: JSON.stringify(old) }), now);
 /** The names of the two bonuses that changed. */
 const renamed = (old) => JSON.parse(JSON.stringify(old).replaceAll('"bonus":"rigSlots"', '"bonus":"rigGrid"').replaceAll('"bonus":"packSlots"', '"bonus":"packGrid"'));
-/** What a save at home becomes: nothing else changes. */
-const upgraded = (old) => ({ ...renamed(old), version: 3, ...newSkills() });
+/** A save without the rounds and magazines in storage and in guns, which `census` counts. */
+function withoutRounds({ items, filled, loading, ...rest }) {
+  const others = Object.fromEntries(Object.entries(items).filter(([id]) => !['ammo', 'mag'].includes(ITEMS[id].type)));
+  return JSON.parse(JSON.stringify({ items: others, ...rest }, (key, value) => (key === 'loaded' ? undefined : value)));
+}
+/** A save goes on as it was, but for new skills and the magazines, which are filled from the rounds there were. */
+function assertUpgraded(state, old, name = '') {
+  assert.deepEqual(withoutRounds(state), withoutRounds({ ...renamed(old), version: 3, ...newSkills() }), name);
+  assert.deepEqual(census(state, { kitGuns: true }), census(old, { kitGuns: true }), name);
+  assertAllLoaded(state, name);
+}
+function assertAllLoaded(state, name) {
+  assert.equal(state.loading, 0, name);
+  assert.equal(nextToLoad(state), null, name);
+}
 
 test('version 1 saves: home progress is unchanged', () => {
   const homes = VERSION_1.filter(({ save: { run } }) => !run);
   for (const { name, save: old } of homes) {
     const { state, note } = loadOld(old);
     assert.equal(note, null, name);
-    assert.deepEqual(state, upgraded(old), name);
+    assertUpgraded(state, old, name);
   }
   const all = homes.map(({ save: old }) => old);
   assert.ok(all.some(({ loadout }) => loadout) && all.some(({ cells }) => cells.length) && all.some(({ again }) => again));
@@ -397,13 +413,19 @@ test('version 1 saves in every run phase come home with everything found', () =>
   for (const { name, save: old, home } of runs) {
     const { state, note } = loadOld(old);
     assert.equal(note, old.again ? 'homeOff' : 'home', name);
-    const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, skills, masteries, ...rest } = state;
+    const { items, equipment, cells, equipped, body, cash, coins, run, at, version, again, againOff, skills, masteries, filled, loading, ...rest } = state;
     assert.deepEqual([run, version, at, { skills, masteries }], [null, 3, LATER, newSkills()], name);
-    assert.deepEqual([items, cells], [home.items, home.cells], name);
+    assert.deepEqual(cells, home.cells, name);
+    // `home` has all rounds loose, and those in the worn guns apart.
+    const worn = [...home.worn];
+    const before = Object.values(old.equipped).filter((inst) => inst?.loaded).map((inst) => ({ ...inst, loaded: worn.shift() }));
+    const [primary, sidearm] = before;
+    assert.deepEqual(census(state, { kitGuns: true }), census({ ...home, equipped: { primary, sidearm }, equipment }, { kitGuns: true }), name);
+    assert.deepEqual(withoutRounds({ items }), withoutRounds({ items: home.items }), name);
+    assertAllLoaded(state, name);
     assert.deepEqual(equipment, [...renamed(old).equipment, ...renamed(old).run.found.equipment], name);
     assert.deepEqual(equipment.map(({ uid }) => uid), home.equipment, name);
     assert.deepEqual([cash, coins], [old.cash + old.run.found.cash, old.coins + old.run.found.coins], name);
-    assert.deepEqual(Object.values(equipped).flatMap((inst) => inst?.loaded ?? []), home.worn, name);
     assert.deepEqual(Object.values(equipped).map((inst) => inst?.uid), Object.values(old.equipped).map((inst) => inst?.uid), name);
     assert.deepEqual([again, againOff], [false, old.againOff], name);
 
@@ -412,7 +434,7 @@ test('version 1 saves in every run phase come home with everything found', () =>
     assert.ok(Object.values(body.parts).every(({ bleed }) => bleed === 0), name);
     // No XP, streak or summary, and nothing else is touched.
     for (const key of Object.keys(rest)) assert.deepEqual(rest[key], renamed(old)[key], `${name}: ${key}`);
-    assert.deepEqual(Object.keys(state).sort(), [...Object.keys(old), 'masteries', 'skills'].sort());
+    assert.deepEqual(Object.keys(state).sort(), [...Object.keys(old), 'filled', 'loading', 'masteries', 'skills'].sort());
     // It is a save like any other from now on.
     assert.deepEqual(reloaded(state), state);
   }
@@ -440,7 +462,7 @@ test('older version 1 saves load too', () => {
   for (const old of saves) {
     const back = reloaded(old);
     if (old.run) assert.deepEqual([back.run, back.xp, back.cash], [null, old.xp, old.cash + old.run.found.cash]);
-    else assert.deepEqual(back, upgraded(old));
+    else assertUpgraded(back, old);
   }
 });
 
@@ -478,7 +500,8 @@ test('unknown items and equipment in a version 1 run are left out of what comes 
     dirty.run.found.equipment.unshift({ uid: 99, id: UNKNOWN, rarity: 0, perks: [], bonus: null, kit: false });
     dirty.run.brought.kit = { ...dirty.run.brought.kit, [UNKNOWN]: 1 };
     const { state } = loadOld(dirty);
-    assert.deepEqual([state.items, state.equipment.map(({ uid }) => uid)], [home.items, home.equipment], name);
+    const { state: clean } = loadOld(old);
+    assert.deepEqual([state.items, state.filled, state.equipment.map(({ uid }) => uid)], [clean.items, clean.filled, home.equipment], name);
   }
 });
 
@@ -488,12 +511,13 @@ test('unknown items and equipment in a version 1 run are left out of what comes 
 const VERSION_2 = JSON.parse(readFileSync(new URL('./fixtures/version2.json', import.meta.url), 'utf8'));
 const STILL_GUARDS = JSON.parse(readFileSync(new URL('./fixtures/savesStillGuards.json', import.meta.url), 'utf8'));
 
-test('version 2 saves load as they were, with every skill and mastery at 0', () => {
+test('version 2 saves load as they were, with every skill and mastery at 0 and their magazines filled', () => {
   const all = [...VERSION_2.map(({ save: old }) => old), ...Object.values(STILL_GUARDS)];
   for (const old of all) {
     const { state, note } = loadOld(old);
     assert.equal(note, null);
-    assert.deepEqual(state, upgraded(old));
+    assertUpgraded(state, old);
+    if (old.run) assert.deepEqual([state.run, state.equipped], [old.run, old.equipped], 'nothing at home goes to a runner who is out');
   }
   assert.ok(all.some(({ run }) => !run) && all.every(({ version }) => version === 2));
 });
@@ -529,11 +553,60 @@ test('from version 3 on, a save without its skills is bad, and unknown ones are 
   for (const key of ['skills', 'masteries']) {
     const [id] = Object.keys(state[key]);
     const { [id]: dropped, ...fewer } = state[key];
-    for (const value of [undefined, null, 3, [], {}, fewer, { ...state[key], [id]: '5' }, { ...state[key], [id]: null }]) {
+    for (const value of [undefined, null, 3, [], {}, fewer, { ...state[key], [id]: '5' }, { ...state[key], [id]: -1 }, { ...state[key], [id]: null }]) {
       assertBad(JSON.stringify({ ...state, [key]: value }));
     }
     assert.deepEqual(reloaded({ ...state, [key]: { ...state[key], [UNKNOWN]: 5, juggling: 3 } }), state);
   }
+});
+
+test('stored magazines of version 2 are filled as go did until now: guns, then the loadout, then the rest', () => {
+  const old = Object.assign(prepare(SCENARIOS.mid), { version: 2 });
+  for (const key of ['filled', 'loading', 'skills', 'masteries']) delete old[key];
+  old.equipped.primary.loaded.rounds = 12;
+  old.items = { r_light: 200, m_light: 5, m_light_x: 1, r_pistol: 25, m_pistol: 2 };
+  old.loadout.rig = [{ id: 'm_light', n: 3 }, { id: 'r_light', n: 60 }, { id: 'm_pistol', n: 1 }];
+  const { state, note } = loadOld(old);
+  assert.deepEqual([note, state.equipped.primary.loaded.rounds, state.loading], [null, 30, 0]);
+  assert.deepEqual(state.filled, { m_light: [30, 30, 30, 30, 2], m_pistol: [18, 7] });
+  assert.deepEqual(state.items, { r_light: 60, m_light: 5, m_light_x: 1, m_pistol: 2 });
+});
+
+test('while a version 2 run goes on, stored magazines are filled but its guns are left alone', () => {
+  const old = prepare(SCENARIOS.mid);
+  assert.ok(go(old, 'blocks').ok);
+  Object.assign(old, { version: 2, items: { r_light: 90, m_light: 2, r_pistol: 9 } });
+  for (const key of ['filled', 'loading', 'skills', 'masteries']) delete old[key];
+  old.equipped.primary.loaded.rounds = 3;
+  old.equipped.sidearm.loaded = null;
+  old.items.m_pistol = 1;
+  const { state } = loadOld(old);
+  assert.deepEqual([state.equipped, state.run], [old.equipped, old.run]);
+  assert.deepEqual(state.filled, { m_light: [30, 30], m_pistol: [9] });
+  assert.equal(state.items.r_light, 30);
+});
+
+test('from version 3 on, what is in stored magazines has to be possible', () => {
+  const state = newState(7, NOW);
+  Object.assign(state, { items: { m_light: 2, m_pistol: 1, cell: 1 }, filled: { m_light: [30, 4], m_pistol: [1] }, loading: 0.2 });
+  assert.deepEqual(reloaded(state), state);
+  for (const filled of [
+    undefined, null, [], 3, { m_light: 30 }, { m_light: [30, 30, 1] }, { m_light: [31] }, { m_light: [4, 30] }, { m_light: [0] },
+    { m_light: [-1] }, { m_light: [2.5] }, { m_light: ['3'] }, { m_heavy: [3] },
+  ]) assertBad(JSON.stringify({ ...state, filled }));
+  for (const loading of [undefined, null, '1', -1]) assertBad(JSON.stringify({ ...state, loading }));
+  assert.deepEqual(reloaded({ ...state, filled: { ...state.filled, [UNKNOWN]: [5], beans: [2], cell: [3] } }), state);
+});
+
+test('a save in the middle of loading goes on where it was', () => {
+  const state = prepare(SCENARIOS.mid);
+  state.items = { r_light: 50, m_light: 2 };
+  state.filled = {};
+  loadAtHome(state, 5);
+  const back = reloaded(state);
+  for (const one of [state, back]) loadAtHome(one, 5);
+  assert.deepEqual(back, state);
+  assert.ok(state.loading > 0);
 });
 
 test('a save from a newer version is kept, not overwritten', () => {

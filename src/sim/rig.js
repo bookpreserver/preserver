@@ -141,47 +141,41 @@ export function loadShell(rig, gun) {
   return true;
 }
 
-// Every magazine that can be filled by hand, with a way to add rounds to it. Cells cannot.
+// Every magazine that can be filled by hand, the one in the gun first. Cells cannot.
 function refillable(rig, gun) {
   const spares = rigStacks(rig)
     .filter(({ id }) => ITEMS[id].type === 'mag' && ITEMS[id].ammo !== 'cell')
     .flatMap((stack) => stack.rounds.map((rounds, index) => ({
-      ammo: ITEMS[stack.id].ammo,
-      size: ITEMS[stack.id].rounds,
-      rounds,
-      fill: (count) => { stack.rounds[index] += count; },
+      ammo: ITEMS[stack.id].ammo, size: ITEMS[stack.id].rounds, rounds, load: () => { stack.rounds[index] += 1; },
     })));
-  if (!gun?.loaded || ['cell', 'shell'].includes(ammoOf(gun))) return spares;
-  const loaded = { ammo: ammoOf(gun), ...gun.loaded, fill: (count) => { gun.loaded.rounds += count; } };
-  return [loaded, ...spares];
+  return gun.loaded && ammoOf(gun) !== 'cell' ? [inGun(gun), ...spares] : spares;
 }
 
-/** The fullest magazine that is not full and has loose rounds to fill it. */
-function nextRefill(rig, gun) {
-  return refillable(rig, gun)
-    .filter(({ ammo, size, rounds }) => rounds < size && smallestStack(rig, `r_${ammo}`))
-    .sort((a, b) => b.rounds - a.rounds)[0];
-}
+const inGun = (gun) => ({ ammo: ammoOf(gun), ...gun.loaded, load: () => { gun.loaded.rounds += 1; } });
 
-/** Whether refillMags would move any rounds. */
-export const canRefill = (rig, gun) => Boolean(nextRefill(rig, gun));
-
-/** Tops up the fullest magazine that is not full from loose rounds. Returns the rounds moved. */
-export function refillMags(rig, gun) {
-  const mag = nextRefill(rig, gun);
-  if (!mag) return 0;
-  let moved = 0;
-  while (mag.rounds + moved < mag.size) {
-    const loose = smallestStack(rig, `r_${mag.ammo}`);
-    if (!loose) break;
-    const count = Math.min(loose.n, mag.size - mag.rounds - moved);
-    loose.n -= count;
-    moved += count;
-    if (!loose.n) drop(rig, loose);
+/**
+ * Where the next loose round goes between fights, or undefined: for the first gun with something to load, its tube,
+ * or the fullest magazine that is not full. As { ammo, size, rounds, load }.
+ */
+export function nextRefill(rig, guns) {
+  for (const gun of guns) {
+    const [mag] = (GUNS[gun.id].tube ? [inGun(gun)] : refillable(rig, gun))
+      .filter(({ ammo, size, rounds }) => rounds < size && smallestStack(rig, `r_${ammo}`))
+      .sort((a, b) => b.rounds - a.rounds);
+    if (mag) return mag;
   }
-  mag.fill(moved);
+  return undefined;
+}
+
+/** Loads that one round. Returns { ammo, rounds, size } of what it went into, or null. */
+export function loadRound(rig, guns) {
+  const mag = nextRefill(rig, guns);
+  if (!mag) return null;
+  const { ammo, size, rounds } = mag;
+  takeOne(rig, smallestStack(rig, `r_${ammo}`));
+  mag.load();
   putHeldAway(rig);
-  return moved;
+  return { ammo, rounds: rounds + 1, size };
 }
 
 /** Uses up one med, if there is one. */
@@ -216,12 +210,13 @@ export function lowAmmo(rig, guns) {
   return guns.every((gun) => countRounds(rig, [gun])[ammoOf(gun)] < reloadSize(gun));
 }
 
-/** Whether home storage (item id to count) can arm the gun, or it can already fire. */
-export function canLoad(gun, items) {
+/** Whether home storage, { items, filled }, can arm the gun, or it can already fire. */
+export function canLoad(gun, { items, filled }) {
   const ammo = ammoOf(gun);
   if (gun.loaded?.rounds >= GUNS[gun.id].use) return true;
   if (ammo === 'cell') return items.cell > 0;
   if (ammo === 'shell') return items.r_shell > 0;
-  const hasMag = Boolean(gun.loaded) || items[`m_${ammo}`] > 0 || items[`m_${ammo}_x`] > 0;
-  return items[`r_${ammo}`] > 0 && hasMag;
+  const mags = [`m_${ammo}`, `m_${ammo}_x`];
+  if (mags.some((id) => filled[id])) return true;
+  return items[`r_${ammo}`] > 0 && (Boolean(gun.loaded) || mags.some((id) => items[id] > 0));
 }

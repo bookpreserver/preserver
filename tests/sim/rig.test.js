@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addToRig, canReload, swapMag, loadShell, refillMags, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
+import { addToRig, canReload, swapMag, loadRound, loadShell, useMed, countRounds, lowAmmo, canLoad } from '../../src/sim/rig.js';
 import { isValid, place } from '../../src/sim/grid.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
 import { GUNS } from '../../src/data/guns.js';
@@ -21,6 +21,14 @@ function inside(rig) {
 const gunOf = (id, rounds, size) => ({ id, loaded: rounds === null ? null : { size, rounds } });
 const mags = (id, ...rounds) => ({ id, n: rounds.length, rounds });
 const loose = (id, n) => ({ id, n });
+/** Loads rounds until the one that fills a magazine or is the last. Returns how many. */
+function fillOne(rig, gun = gunOf('arifle', 30, 30)) {
+  for (let n = 0; ; n++) {
+    const loaded = loadRound(rig, [gun]);
+    if (!loaded) return n;
+    if (loaded.rounds === loaded.size) return n + 1;
+  }
+}
 
 test('magazines fit every gun with that ammo', () => {
   for (const id of ['arifle', 'burst', 'lmg']) {
@@ -89,7 +97,7 @@ test('held magazines go in once a med, loose rounds or a useless stack has made 
 
   // Held ones are filled up like any other.
   const refilled = { ...rigIn(2, 1, loose('r_light', 5), loose('r_light', 21)), held: [mags('m_light', 4)] };
-  assert.equal(refillMags(refilled), 26);
+  assert.equal(fillOne(refilled), 26);
   assert.deepEqual([inside(refilled), refilled.held], [[mags('m_light', 30)], []]);
 
   const swapped = { ...rigIn(2, 1, mags('m_heavy', 10)), held: [mags('cell', 9)] };
@@ -142,27 +150,29 @@ test('loadShell does nothing for a magazine gun', () => {
   assert.deepEqual(inside(rig), [loose('r_shell', 3)]);
 });
 
-test('refillMags tops up the fullest magazine that is not full, one per call', () => {
+test('loadRound puts one round in the fullest magazine that is not full, and goes on with it', () => {
   const rig = rigOf(mags('m_light', 30, 8, 21), loose('r_light', 15));
-  assert.equal(refillMags(rig), 9);
+  assert.deepEqual(loadRound(rig, [gunOf('arifle', 30, 30)]), { ammo: 'light', rounds: 22, size: 30 });
+  assert.deepEqual(inside(rig), [mags('m_light', 30, 8, 22), loose('r_light', 14)]);
+  assert.equal(fillOne(rig), 8);
   assert.deepEqual(inside(rig), [mags('m_light', 30, 8, 30), loose('r_light', 6)]);
-  assert.equal(refillMags(rig), 6);
+  assert.equal(fillOne(rig), 6);
   assert.deepEqual(inside(rig), [mags('m_light', 30, 14, 30)]);
-  assert.equal(refillMags(rig), 0);
+  assert.equal(fillOne(rig), 0);
 });
 
-test('refillMags includes the magazine in the gun', () => {
+test('loadRound includes the magazine in the gun', () => {
   const gun = gunOf('arifle', 25, 30);
   const rig = rigOf(mags('m_light', 8), loose('r_light', 40));
-  assert.equal(refillMags(rig, gun), 5);
+  assert.equal(fillOne(rig, gun), 5);
   assert.equal(gun.loaded.rounds, 30);
-  assert.equal(refillMags(rig, gun), 22);
+  assert.equal(fillOne(rig, gun), 22);
   assert.deepEqual(inside(rig), [mags('m_light', 30), loose('r_light', 13)]);
 });
 
-test('refillMags passes over a magazine with no matching loose rounds', () => {
+test('loadRound passes over a magazine with no matching loose rounds', () => {
   const rig = rigOf(mags('m_heavy', 9), mags('m_pistol_x', 3), loose('r_pistol', 60));
-  assert.equal(refillMags(rig), 33);
+  assert.equal(fillOne(rig), 33);
   assert.deepEqual(inside(rig), [mags('m_heavy', 9), mags('m_pistol_x', 36), loose('r_pistol', 27)]);
 });
 
@@ -189,7 +199,7 @@ test('rounds are conserved', () => {
   const calls = [
     (gun) => swapMag(rig, gun),
     (gun) => loadShell(rig, gun),
-    (gun) => refillMags(rig, chance(src, 0.5) ? gun : undefined),
+    (gun) => loadRound(rig, chance(src, 0.5) ? guns : [gun]),
   ];
   const worked = [0, 0, 0];
 
@@ -209,16 +219,20 @@ test('rounds are conserved', () => {
 test('cells are never refilled from loose rounds', () => {
   const gun = gunOf('lrifle', 2, 20);
   const rig = rigOf(mags('cell', 0, 9), loose('r_light', 60));
-  assert.equal(refillMags(rig, gun), 0);
+  assert.equal(fillOne(rig, gun), 0);
   assert.equal(gun.loaded.rounds, 2);
   assert.deepEqual(inside(rig), [mags('cell', 0, 9), loose('r_light', 60)]);
 });
 
-test('shotguns are never refilled between fights', () => {
-  const gun = gunOf('pump', 0, 6);
-  const rig = rigOf(loose('r_shell', 20));
-  assert.equal(refillMags(rig, gun), 0);
-  assert.equal(gun.loaded.rounds, 0);
+test('loadRound fills a tube shell by shell, and the first gun before the second', () => {
+  const guns = [gunOf('pump', 4, 6), gunOf('pistol', 17, 18)];
+  const rig = rigOf(loose('r_shell', 20), loose('r_pistol', 5));
+  const all = [];
+  for (let one = loadRound(rig, guns); one; one = loadRound(rig, guns)) all.push(one);
+  assert.deepEqual(all, [
+    { ammo: 'shell', rounds: 5, size: 6 }, { ammo: 'shell', rounds: 6, size: 6 }, { ammo: 'pistol', rounds: 18, size: 18 },
+  ]);
+  assert.deepEqual(inside(rig), [loose('r_shell', 18), loose('r_pistol', 4)]);
 });
 
 test('addToRig fills open stacks, then free squares', () => {
@@ -314,19 +328,23 @@ test('lowAmmo is true only when every carried gun has under one full reload left
   assert.equal(lowAmmo(rigOf(loose('r_light', 60)), []), true);
 });
 
+const stored = (items, filled = {}) => ({ items, filled });
+
 test('canLoad says whether home storage can arm a gun', () => {
   const empty = gunOf('arifle', null);
-  assert.equal(canLoad(gunOf('arifle', 1, 30), {}), true);
-  assert.equal(canLoad(empty, { r_light: 5 }), false);
-  assert.equal(canLoad(empty, { m_light: 1 }), false);
-  assert.equal(canLoad(empty, { r_light: 5, m_light: 1 }), true);
-  assert.equal(canLoad(empty, { r_light: 5, m_light_x: 1 }), true);
-  assert.equal(canLoad(gunOf('arifle', 0, 30), { r_light: 5 }), true);
-  assert.equal(canLoad(gunOf('pump', 0, 6), {}), false);
-  assert.equal(canLoad(gunOf('pump', 0, 6), { r_shell: 1 }), true);
-  assert.equal(canLoad(gunOf('lrifle', 0, 20), {}), false);
-  assert.equal(canLoad(gunOf('lrifle', null), { cell: 1 }), true);
-  assert.equal(canLoad(gunOf('rail', 1, 20), {}), false); // it uses 2 per shot
+  assert.equal(canLoad(gunOf('arifle', 1, 30), stored({})), true);
+  assert.equal(canLoad(empty, stored({ r_light: 5 })), false);
+  assert.equal(canLoad(empty, stored({ m_light: 1 })), false);
+  assert.equal(canLoad(empty, stored({ r_light: 5, m_light: 1 })), true);
+  assert.equal(canLoad(empty, stored({ r_light: 5, m_light_x: 1 })), true);
+  assert.equal(canLoad(gunOf('arifle', 0, 30), stored({ r_light: 5 })), true);
+  assert.equal(canLoad(empty, stored({ m_light_x: 2 }, { m_light_x: [4] })), true);
+  assert.equal(canLoad(empty, stored({ m_pistol: 2 }, { m_pistol: [4] })), false);
+  assert.equal(canLoad(gunOf('pump', 0, 6), stored({})), false);
+  assert.equal(canLoad(gunOf('pump', 0, 6), stored({ r_shell: 1 })), true);
+  assert.equal(canLoad(gunOf('lrifle', 0, 20), stored({})), false);
+  assert.equal(canLoad(gunOf('lrifle', null), stored({ cell: 1 })), true);
+  assert.equal(canLoad(gunOf('rail', 1, 20), stored({})), false); // it uses 2 per shot
 });
 
 test('canReload needs a spare that lets the gun fire, or a shell and room for it', () => {

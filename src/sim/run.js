@@ -3,7 +3,6 @@
 
 import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
-import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
 import { HEAVY_PACK } from '../data/skills.js';
@@ -12,10 +11,11 @@ import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun } from './finish.js';
 import { areaOf, bagWith, freeSquares, isFull } from './grid.js';
+import { roundTime } from './loading.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
-import { addToRig, canRefill, canReload, loadShell, lowAmmo, refillMags, rigStacks, RIG_TYPES, useMed } from './rig.js';
+import { addToRig, loadRound, lowAmmo, nextRefill, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { boost, train } from './skills.js';
@@ -417,22 +417,25 @@ function finishTreatment({ run, body }, events) {
   events.push({ type: 'treated', med, part });
 }
 
-/** The first carried gun with something to refill: a shotgun's tube, or any magazine. */
-export function gunToRefill({ run: { rig }, equipped }) {
-  return carriedGuns({ equipped }).find((gun) => (GUNS[gun.id].tube ? canReload(rig, gun) : canRefill(rig, gun)));
-}
+/** Whether there are loose rounds in the rig, and room for them in a gun or magazine. */
+export const canRefill = (state) => Boolean(nextRefill(state.run.rig, carriedGuns(state)));
 
+/** Seconds it takes to load the next round. */
+export const refillTime = (state) => roundTime(state, nextRefill(state.run.rig, carriedGuns(state)).ammo);
+
+/** Loads one round, and after it the next for as long as nothing more urgent comes up. */
 function startRefill(state) {
-  if (!gunToRefill(state)) return false;
-  startPhase(state.run, 'refill', text.REFILLING, RULES.refill);
+  const { run } = state;
+  if (!canRefill(state)) return false;
+  // What the last round took less than its whole ticks goes to this one, or a little more speed would do nothing.
+  const over = run.phase === 'refill' ? Math.min(0, run.timer) : 0;
+  startPhase(run, 'refill', text.REFILLING, refillTime(state) + over);
   return true;
 }
 
-function finishRefill(state) {
-  const { rig } = state.run;
-  const gun = gunToRefill(state);
-  if (!GUNS[gun.id].tube) refillMags(rig, gun);
-  else while (loadShell(rig, gun));
+function finishRefill(state, events) {
+  events.push({ type: 'loaded', ...loadRound(state.run.rig, carriedGuns(state)) });
+  trainOn(state, 'mags', 1, events);
 }
 
 const refillsFor = (run, meter) => packItems(run.pack).map(({ id }) => ITEMS[id]).filter((item) => item[meter]);
