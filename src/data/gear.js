@@ -1,7 +1,8 @@
 // Gear and its perks. Stats a piece can have:
 //   block: share of damage stopped, per body part covered
 //   acc: added accuracy          walk, reload, searchAll: multipliers
-//   search: search time multiplier per container type
+//   opens: the locked container types it opens
+//   extra: the chance of one more thing in those, times LOCKED.extra for its rarity
 //   rigGrid, packGrid: its squares, as [width, height]
 //   fractureLeg: leg fracture chance multiplier
 //   noSlow: cancels every walk penalty from gear
@@ -38,9 +39,9 @@ add('boots', 1, 'Light boots', 25, { walk: 1.15 });
 add('boots', 2, 'Standard boots', 80, { fractureLeg: 0.5 });
 add('boots', 3, 'Heavy boots', 240, { walk: 1, noSlow: true });
 
-add('tool', 1, 'Pry bar', 20, { search: { crate: 0.5, locker: 0.5 } });
-add('tool', 2, 'Lockpicks', 70, { search: { register: 0.5, cabinet: 0.5 } });
-add('tool', 3, 'Cutter', 210, { search: { safe: 0.4, case: 0.4 } });
+add('tool', 1, 'Pry bar', 20, { opens: ['crate', 'locker'], extra: 1 });
+add('tool', 2, 'Lockpicks', 70, { opens: ['register', 'cabinet'], extra: 1 });
+add('tool', 3, 'Cutter', 210, { opens: ['safe', 'case'], extra: 1 });
 
 // `fits` lists gear slots; `size` limits a perk to that size, and `needsPenalty` to pieces that have a penalty.
 export const GEAR_PERKS = {

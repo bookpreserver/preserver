@@ -14,6 +14,7 @@ import { countKitRounds, finishRun, gunLoads } from './finish.js';
 import { reloadTimeNow } from './firepower.js';
 import { areaOf, bagWith, freeSquares, isFull } from './grid.js';
 import { roundTime } from './loading.js';
+import { isToOpen } from './locks.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
@@ -259,7 +260,7 @@ function openContainer(state, events) {
   const { id, type, area } = container;
   container.open = true;
   run.target = null;
-  const found = rollContainer(run, state, container, areasOf(run)[area], run.stats.luck);
+  const found = rollContainer(run, state, container, areasOf(run)[area], run.stats.luck, run.stats.extra);
   run.search = newSearch({ from: id, group: null }, found, CONTAINERS[type].grid);
   events.push({ type: 'opened', container: id, kind: type, stacks: run.search.stacks.length, ...takeMoney(run, found) });
   award(state, XP.richContainer[type] ?? XP.container, events);
@@ -570,7 +571,7 @@ function wayOutText(run) {
 }
 
 /**
- * The next closed container near the way out that is not behind the runner, or null. Only one that can be
+ * The next container to open near the way out that is not behind the runner, or null. Only one that can be
  * reached, searched and left again without meeting guards.
  */
 function nextOnWayOut(state) {
@@ -578,26 +579,27 @@ function nextOnWayOut(state) {
   if (!avoidsGuards(run)) return null;
   const { exit } = MAPS[run.map];
   const groups = watching(run);
-  const isSafe = ({ at, type }) => {
+  const isSafe = ({ at, box }) => {
     const there = wayTo(state, run.pos, at);
     if (there.meets || !staysFree(run, run.pos, there.points, groups, speedOf(state))) return false;
     const arrives = run.t + lengthOf(run.pos, there.points) / speedOf(state);
-    return isQuiet(run, at, groups, arrives, arrives + searchTime(state, { type })) && !wayTo(state, at, exit).meets;
+    return isQuiet(run, at, groups, arrives, arrives + searchTime(state, box)) && !wayTo(state, at, exit).meets;
   };
   const offset = (point) => pathOffset(point, run.leftFrom, exit);
   const passed = offset(run.pos).along;
   const first = run.containers
-    .filter(({ open, area }) => !open && !run.skipped[area])
-    .map((container) => ({ id: container.id, type: container.type, at: spot(container), ...offset(spot(container)) }))
+    .filter((box) => isToOpen(run, box) && !run.skipped[box.area])
+    .map((box) => ({ box, at: spot(box), ...offset(spot(box)) }))
     .filter(({ along, off }) => along > 0 && along >= passed && off <= RULES.detour)
     .sort((a, b) => a.along - b.along || a.off - b.off)
     .find(isSafe);
-  return first?.id ?? null;
+  return first?.box.id ?? null;
 }
 
 // --- Choosing an area ---
 
-const closedIn = (run, area) => run.containers.filter((container) => container.area === area && !container.open);
+/** The containers of an area that are left to open. */
+const closedIn = (run, area) => run.containers.filter((container) => container.area === area && isToOpen(run, container));
 
 /** The average danger of the groups still standing in an area. */
 function areaDanger(state, area) {
@@ -637,7 +639,7 @@ function chooseArea(state) {
   return hardest ?? null;
 }
 
-/** The nearest closed container in the current area, or in the next one once it is finished. */
+/** The nearest container to open in the current area, or in the next one once it is finished. */
 function nextContainer(state) {
   const { run } = state;
   if (run.area === null || !closedIn(run, run.area).length) run.area = chooseArea(state);

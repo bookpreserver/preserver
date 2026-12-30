@@ -173,7 +173,7 @@ test('each gear piece changes the stats its row says', () => {
     rig1: 'rigGrid', rig2: 'rigGrid', rig3: 'reload rigGrid',
     backpack1: 'packGrid', backpack2: 'packGrid', backpack3: 'packGrid walk',
     boots1: 'walk', boots2: 'fractureLeg', boots3: 'noSlow walk',
-    tool1: 'search', tool2: 'search', tool3: 'search',
+    tool1: 'extra opens', tool2: 'extra opens', tool3: 'extra opens',
   };
   for (const [id, list] of Object.entries(expected)) assert.deepEqual(stats(GEAR[id]), words(list), id);
 });
@@ -185,10 +185,11 @@ test('helmets and armor cover the parts in their rows', () => {
   assert.deepEqual(ids(GEAR.armor3.block), words('chest stomach armL armR legL legR'));
 });
 
-test('each tool speeds up its own containers', () => {
-  assert.deepEqual(ids(GEAR.tool1.search), ['crate', 'locker']);
-  assert.deepEqual(ids(GEAR.tool2.search), ['cabinet', 'register']);
-  assert.deepEqual(ids(GEAR.tool3.search), ['case', 'safe']);
+test('each kind that can be locked is opened by one tool', () => {
+  assert.deepEqual(GEAR.tool1.opens, ['crate', 'locker']);
+  assert.deepEqual(GEAR.tool2.opens, ['register', 'cabinet']);
+  assert.deepEqual(GEAR.tool3.opens, ['safe', 'case']);
+  assert.deepEqual(ids(CONTAINERS).filter((type) => CONTAINERS[type].lock).sort(), Object.values(GEAR).flatMap(({ opens }) => opens ?? []).sort());
 });
 
 test('gun and gear perks have names, wording and the right fits', () => {

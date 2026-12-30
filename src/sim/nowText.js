@@ -4,6 +4,7 @@ import { CONTAINERS, MAPS } from '../data/maps.js';
 import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
+import { isToOpen } from './locks.js';
 
 const PART_NAMES = {
   head: 'head', chest: 'chest', stomach: 'stomach',
@@ -41,8 +42,8 @@ export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, c
 export const SEARCHING_DROPS = 'Searching what guards dropped';
 
 /** Whether the runner leaves with something still to open, but only in open areas that are too dangerous. */
-export const isTooDangerous = ({ leaving, containers, skipped }) => (
-  leaving === 'clear' && containers.some(({ open, area }) => !open && skipped[area] === 'danger')
+export const isTooDangerous = (run) => (
+  run.leaving === 'clear' && run.containers.some((box) => isToOpen(run, box) && run.skipped[box.area] === 'danger')
 );
 /** Why the runner is leaving. `tooDangerous` is what isTooDangerous says of the run. */
 export const leavingText = (reason, tooDangerous = false) => (

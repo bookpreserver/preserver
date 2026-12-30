@@ -6,6 +6,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, MAPS } from '../data/maps.js';
 import { freeSquares, placedShape } from './grid.js';
+import { isToOpen } from './locks.js';
 import { rarityOf } from './pack.js';
 import { rigStacks } from './rig.js';
 import { refillTime, runLevel, swapTime } from './run.js';
@@ -20,17 +21,18 @@ const AREA_TEXT = {
   danger: () => 'Too dangerous with this gear',
   worn: () => 'Too dangerous while hurt',
   done: () => 'Everything opened',
+  locks: () => 'Only locked ones left',
   open: ({ opened, total }) => `${opened} of ${total} opened`,
 };
 
 /**
- * Each area of the run's map: { name, side, rect, level, state, isOut, text, opened, total, groups }.
+ * Each area of the run's map: { name, side, rect, level, state, isOut, text, opened, total, locked, groups }.
  * `state` is 'level', 'danger', 'worn' or 'next' if the runner stays out, which `isOut` tells too. It is 'next'
  * if the level was reached with XP earned at home meanwhile, which counts from the next run on. It is
- * 'unlocked' if the run reached the level since the runner last chose an area, 'done' if nothing is left
- * to open, else 'open'. An area left halfway because the runner is worn is 'worn' too, but not `isOut`: its
- * guards still notice them.
- * `groups` is how many guard groups still stand.
+ * 'unlocked' if the run reached the level since the runner last chose an area, 'done' if everything is open,
+ * 'locks' if all that is left is locked and the runner has no tool for it, else 'open'. An area left halfway because
+ * the runner is worn is 'worn' too, but not `isOut`: its guards still notice them.
+ * `locked` is how many containers are locked and not opened, and `groups` how many guard groups still stand.
  */
 export function areaStatus({ xp, run }) {
   const { map, containers, groups, skipped } = run;
@@ -39,12 +41,14 @@ export function areaStatus({ xp, run }) {
   return MAPS[map].areas.map(({ name, side, rect, level }, index) => {
     const boxes = containers.filter(({ area }) => area === index);
     const opened = boxes.filter(({ open }) => open).length;
+    const locked = boxes.filter((box) => box.locked && !box.open).length;
+    const hasMore = boxes.some((box) => isToOpen(run, box));
     const unlocked = reachedOnRun >= level ? 'unlocked' : 'next';
     const skip = skipped[index] === 'level' && reached >= level ? unlocked : skipped[index];
-    const isLeft = run.leaving === 'worn' && index === run.area && opened < boxes.length;
-    const state = skip ?? (isLeft ? 'worn' : opened === boxes.length ? 'done' : 'open');
+    const isLeft = run.leaving === 'worn' && index === run.area && hasMore;
+    const state = skip ?? (isLeft ? 'worn' : hasMore ? 'open' : opened < boxes.length ? 'locks' : 'done');
     const isOut = !isLeft && ['level', 'danger', 'worn', 'next'].includes(state);
-    const status = { name, side, rect, level, state, isOut, opened, total: boxes.length };
+    const status = { name, side, rect, level, state, isOut, opened, total: boxes.length, locked };
     const standing = groups.filter(({ area, done }) => area === index && !done).length;
     return { ...status, text: AREA_TEXT[state](status), groups: standing };
   });

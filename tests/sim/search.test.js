@@ -104,7 +104,7 @@ test('a grid that is too small grows to four rows, and then the least valuable t
 
 // --- Time ---
 
-test('each stack takes its rarity\'s time, times tool, gear and arm multipliers', () => {
+test('each stack takes its rarity\'s time, times gear and arm multipliers', () => {
   assert.deepEqual([OPENING, TIMES.slice(0, 5)], [1.5, [0.8, 0.8, 1.2, 1.8, 2.5]]);
   for (const rarity of [0, 1, 2, 3, 4]) {
     const { id } = Object.values(ITEMS).find((item) => item.rarity === rarity);
@@ -121,15 +121,13 @@ test('each stack takes its rarity\'s time, times tool, gear and arm multipliers'
   };
   near(opening(), OPENING);
   near(opening({ type: 'safe' }), OPENING);
-  near(opening(wearing('tool1')), OPENING * GEAR.tool1.search.crate);
-  near(opening({ ...wearing('tool1'), type: 'safe' }), OPENING);
+  near(opening(wearing('tool1')), OPENING);
   near(opening(wearing('helmet3')), OPENING * GEAR.helmet3.searchAll);
   near(opening({ change: (s) => { s.body.parts.armL.broken = true; } }), OPENING / 0.875);
 
   const legendary = (options) => secondsUntil(searching(['whisky'], options), 'identified');
-  near(legendary(wearing('tool1')), TIMES[4] * GEAR.tool1.search.crate);
-  near(legendary({ ...wearing('tool1'), type: 'safe' }), TIMES[4]);
-  near(legendary(wearing('helmet3', 'tool1')), TIMES[4] * GEAR.helmet3.searchAll * GEAR.tool1.search.crate);
+  near(legendary(wearing('tool1')), TIMES[4]);
+  near(legendary(wearing('helmet3', 'tool1')), TIMES[4] * GEAR.helmet3.searchAll);
   near(legendary({ change: (s) => { for (const arm of ['armL', 'armR']) Object.assign(s.body.parts[arm], { hp: 0, zero: true }); } }), TIMES[4] / 0.75 / 0.75);
 });
 
@@ -458,8 +456,8 @@ test('guards\' drops are searched the same way', () => {
   assert.ok(searched > 50 && nothing > 5, `${searched} with drops, ${nothing} without`);
 });
 
-test('a helmet that slows searching slows it for guards\' drops too, and tools do not matter there', () => {
-  const change = (s) => { for (const id of ['helmet3', 'tool1']) s.equipped[id.slice(0, -1)] = makeGear(s, s, id, 0); };
+test('a helmet that slows searching slows it for guards\' drops too', () => {
+  const change = (s) => { s.equipped.helmet = makeGear(s, s, 'helmet3', 0); };
   const state = atContainer({ change });
   state.run.search = newSearch({ from: null, group: 90 }, found('whisky'), [4, 2]);
   step(state);

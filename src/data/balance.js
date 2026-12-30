@@ -159,7 +159,7 @@ export default {
     apart: 1.4, // guards from the middle of their group
     lag: 0.4, // seconds each guard is behind the one before
   },
-  // Searching: seconds before tools, gear, arm injuries and the Loot speed skill.
+  // Searching: seconds before gear, arm injuries and the Loot speed skill.
   search: {
     open: 1.5,
     identify: [0.8, 0.8, 1.2, 1.8, 2.5], // by rarity

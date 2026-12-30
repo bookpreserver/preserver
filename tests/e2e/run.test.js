@@ -69,7 +69,7 @@ atBothSizes('the run screen has no control that affects the run', () => ({
 atBothSizes('nothing jumps while a run updates, on any tab', () => ({
   state: running(({ run }) => run.phase === 'open', (state) => {
     for (const id of ['beans', 'rice', 'water', 'paper', 'oil', 'bust', 'radio', 'phone', 'scrapm', 'seeds', 'coin', 'vase']) state.items[id] = 3;
-  }, GOOD_SEED),
+  }, LONG_SEED),
   query: '?speed=15',
 }), async (page, { width }) => {
   await page.setViewportSize({ width, height: 480 }); // short enough to scroll at both sizes

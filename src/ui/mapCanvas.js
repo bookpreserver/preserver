@@ -113,7 +113,7 @@ function ring(x, px, py, radius, share, stroke, width) {
 
 function drawContainers(x, { containers }, areas, size) {
   for (const box of containers) {
-    larger(x, box.x, box.y, size, () => drawContainer(x, box.type, box.open ? 'open' : areas[box.area].isOut ? 'away' : 'closed'));
+    larger(x, box.x, box.y, size, () => drawContainer(x, box.type, box.open ? 'open' : areas[box.area].isOut ? 'away' : 'closed', box.locked));
   }
 }
 

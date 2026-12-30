@@ -2,7 +2,7 @@
 // Everything is there from the moment it opens, but only counts once it has been identified.
 
 import B from '../data/balance.js';
-import { CONTAINERS, DROPS } from '../data/maps.js';
+import { CONTAINERS, DROPS, LOCKED } from '../data/maps.js';
 import { penalties } from './body.js';
 import { place } from './grid.js';
 import { rarityOf, valueOf } from './pack.js';
@@ -43,7 +43,7 @@ const containerOf = ({ containers }, wanted) => containers.find(({ id }) => id =
 /** What is being searched, in a word or two. */
 export const titleOf = (run, { from }) => (from === null ? DROPS : CONTAINERS[containerOf(run, from).type]).name;
 
-/** How much longer searching this type takes with the runner's tool, gear, arms and skill. */
+/** How much longer searching this type takes with the runner's gear, arms and skill. */
 function slowdown(state, type) {
   const { run, body } = state;
   return run.stats.search[type] * penalties(body).search * (1 - boost(state, 'loot', 'search'));
@@ -56,8 +56,8 @@ export function openingTime(state) {
 }
 
 /** Seconds that a full container is likely to take, for someone who does not know what is in it. */
-export function searchTime(state, { type }) {
-  const { items: [, most] } = CONTAINERS[type];
+export function searchTime(state, { type, locked }) {
+  const most = CONTAINERS[type].items[1] + (locked ? LOCKED.more : 0);
   return (SEARCH.open + most * SEARCH.identify[1]) * slowdown(state, type);
 }
 

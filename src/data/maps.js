@@ -64,18 +64,24 @@ export const MAPS = {
 
 // grid: [width, height] in squares, which can get more rows. bias: loot weight multiplier by item type.
 // items: [fewest, most] things inside. sparse: chance that it is nearly empty instead, with `loot.sparseItems` things.
-// luck: added loot luck. gear: gear chance multiplier. gun: gun chance. cash, coins: [min, max].
+// lock: some are locked. luck: added loot luck. gear: gear chance multiplier. gun: gun chance. cash, coins: [min, max].
 export const CONTAINERS = {
   shelf: { name: 'Shelf', grid: [5, 2], bias: { food: 1.6, book: 1.6, seed: 1.3 }, items: [4, 6], sparse: 0.08, gear: 1, gun: 0 },
-  crate: { name: 'Crate', grid: [5, 4], bias: { food: 1.5, mat: 2, seed: 1.5 }, items: [5, 6], sparse: 0.08, gear: 1, gun: 0 },
-  register: { name: 'Register', grid: [3, 2], bias: { relic: 1.5, tech: 1.3 }, items: [3, 6], sparse: 0.08, gear: 1, gun: 0, cash: [27, 68] },
-  locker: { name: 'Locker', grid: [5, 4], bias: { tech: 1.6, mat: 1.6 }, items: [4, 6], sparse: 0.08, gear: 3, gun: 0.0195 },
-  cabinet: { name: 'File cabinet', grid: [4, 3], bias: { book: 2, tech: 1.3 }, items: [4, 6], sparse: 0.08, gear: 1, gun: 0 },
-  case: { name: 'Display case', grid: [5, 3], bias: { art: 2, relic: 2 }, items: [4, 6], sparse: 0.08, luck: 0.3, gear: 1, gun: 0 },
-  safe: { name: 'Safe', grid: [5, 3], bias: {}, items: [4, 6], sparse: 0, luck: 0.8, gear: 4, gun: 0.11, cash: [155, 370], coins: [1, 3] },
+  crate: { name: 'Crate', lock: true, grid: [5, 4], bias: { food: 1.5, mat: 2, seed: 1.5 }, items: [5, 6], sparse: 0.08, gear: 1, gun: 0 },
+  register: { name: 'Register', lock: true, grid: [3, 2], bias: { relic: 1.5, tech: 1.3 }, items: [3, 6], sparse: 0.08, gear: 1, gun: 0, cash: [27, 68] },
+  locker: { name: 'Locker', lock: true, grid: [5, 4], bias: { tech: 1.6, mat: 1.6 }, items: [4, 6], sparse: 0.08, gear: 3, gun: 0.0195 },
+  cabinet: { name: 'File cabinet', lock: true, grid: [4, 3], bias: { book: 2, tech: 1.3 }, items: [4, 6], sparse: 0.08, gear: 1, gun: 0 },
+  case: { name: 'Display case', lock: true, grid: [5, 3], bias: { art: 2, relic: 2 }, items: [4, 6], sparse: 0.08, luck: 0.3, gear: 1, gun: 0 },
+  safe: { name: 'Safe', lock: true, grid: [5, 3], bias: {}, items: [4, 6], sparse: 0, luck: 0.8, gear: 4, gun: 0.11, cash: [155, 370], coins: [1, 3] },
   // For a later step: no area has one yet.
   cache: { name: 'Hidden cache', grid: [5, 3], bias: {}, items: [4, 6], sparse: 0, luck: 0.5, gear: 2, gun: 0 },
 };
+
+/**
+ * Locked containers. `share`: how many of the kinds with a `lock` are. `more`: things inside on top of the usual.
+ * `extra`: the chance of one more, by the rarity of the tool that opens it.
+ */
+export const LOCKED = { share: 0.2, more: 2, extra: [0, 0.15, 0.3, 0.5] };
 
 // What guards drop is searched like a container.
 export const DROPS = { name: 'Dropped by guards', grid: [4, 2] };

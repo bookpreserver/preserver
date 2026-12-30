@@ -48,8 +48,17 @@ const BOXES = {
   cache: [2.2, 2.2, []],
 };
 
+/** A small padlock in the middle of what is locked. */
+function drawPadlock(x) {
+  x.beginPath();
+  x.arc(0, -0.2, 0.4, Math.PI, 0);
+  x.stroke();
+  x.fillStyle = x.strokeStyle;
+  x.fillRect(-0.6, -0.2, 1.2, 0.9);
+}
+
 /** `state` is 'closed', 'open' or 'away' (out of reach). */
-export function drawContainer(x, type, state) {
+export function drawContainer(x, type, state, locked = false) {
   const [width, height, lines] = BOXES[type];
   const line = { closed: '#d3dbda', open: '#3d4648', away: '#525c5e' }[state];
   x.beginPath();
@@ -71,6 +80,7 @@ export function drawContainer(x, type, state) {
   }
   x.lineWidth = 0.17;
   x.stroke();
+  if (locked && state !== 'open') drawPadlock(x);
 }
 
 // --- Guards ---

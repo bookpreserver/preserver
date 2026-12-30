@@ -1,7 +1,7 @@
 // A run's map: where containers and guards are, what they hold, and how dangerous a fight would be.
 
 import B from '../data/balance.js';
-import { CONTAINERS, MAPS } from '../data/maps.js';
+import { CONTAINERS, LOCKED, MAPS } from '../data/maps.js';
 import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { GEAR } from '../data/gear.js';
@@ -9,9 +9,12 @@ import { ITEMS } from '../data/items.js';
 import { chance, int, next, pick, weighted } from './rng.js';
 import { carriedGuns, makeGear, makeGun, runnerStats } from './equipment.js';
 import { firepower, killTime, through } from './firepower.js';
+import { rarityOf, valueOf } from './pack.js';
 import { canReload } from './rig.js';
 
 const { loot: LOOT, world: PLACE, danger: DANGER, body: BODY } = B;
+
+const LOCK_SEED = 0x5bf03635; // any number will do
 
 // --- Layout ---
 
@@ -37,6 +40,15 @@ function findSpot(src, [left, top, width, height], taken, { edge, gap, tries }) 
     if (room > bestRoom) [best, bestRoom] = [spot, room];
   }
   return best;
+}
+
+/**
+ * Locks some containers, but never one that is sure to hold something. This has its own randomness, so that locks change
+ * nothing else on the map or in what is found there.
+ */
+function lockSome({ rng }, containers) {
+  const src = { rng: (rng ^ LOCK_SEED) >>> 0 };
+  for (const box of containers) if (CONTAINERS[box.type].lock && chance(src, LOCKED.share) && !box.stocks) box.locked = true;
 }
 
 /** Lays out every area of the map afresh. `area` is the index into the map's areas. */
@@ -67,6 +79,7 @@ export function buildWorld(src, mapId) {
     }
     groups.push(...squads);
   });
+  lockSome(src, containers);
   return { containers, groups };
 }
 
@@ -145,16 +158,26 @@ export function foundGun(state, src, area, luck) {
   return gun;
 }
 
+/** Makes sure there is something Uncommon or better, in place of the least valuable item if need be. */
+function upgrade(src, { items, equipment }, area, bias, luck) {
+  if (items.some((item) => rarityOf(item) > 0) || equipment.some(({ rarity }) => rarity > 0)) return;
+  const better = Object.entries(area.loot).filter(([id]) => ITEMS[id].rarity > 0);
+  const least = items.reduce((a, b) => (valueOf(b) < valueOf(a) ? b : a));
+  items[items.indexOf(least)] = rollItem(src, Object.fromEntries(better), bias, luck);
+}
+
 /**
- * What a container holds. `area` is its entry in the map data and `luck` the runner's own.
+ * What a container holds. `area` is its entry in the map data and `luck` the runner's own. `extra` is the chance of one
+ * more thing if it is locked.
  * Loose rounds are `{ id, n }`; magazines and cells also list the `rounds` in each.
  */
-export function rollContainer(src, state, container, area, luck) {
+export function rollContainer(src, state, container, area, luck, extra = 0) {
   const type = CONTAINERS[container.type];
   const total = luck + (type.luck ?? 0);
   const found = nothing();
-  const isSparse = chance(src, type.sparse);
-  const count = int(src, ...(isSparse ? LOOT.sparseItems : type.items));
+  const isSparse = !container.locked && chance(src, type.sparse);
+  let count = int(src, ...(isSparse ? LOOT.sparseItems : type.items));
+  if (container.locked) count += LOCKED.more + Number(chance(src, extra));
   // The guaranteed item is there even in a nearly empty container.
   if (container.stocks) {
     const table = Object.entries(area.loot).filter(([id]) => ITEMS[id].type === container.stocks);
@@ -174,6 +197,7 @@ export function rollContainer(src, state, container, area, luck) {
   while (found.items.length + found.equipment.length < count) {
     found.items.push(rollItem(src, area.loot, type.bias, total));
   }
+  if (container.locked) upgrade(src, found, area, type.bias, total);
   return found;
 }
 

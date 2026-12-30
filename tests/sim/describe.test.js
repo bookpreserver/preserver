@@ -44,8 +44,8 @@ test('gear stats read as plain words', () => {
   assert.deepEqual(texts(item('boots1')), { Walking: '15% faster' });
   assert.deepEqual(texts(item('boots2')), { 'Leg fractures': '50% fewer' });
   assert.deepEqual(texts(item('boots3')), { 'Heavy gear': 'No slowdown' });
-  assert.deepEqual(texts(item('tool1')), { 'Crates and lockers': 'Searches 50% faster' });
-  assert.deepEqual(texts(item('tool3')), { 'Safes and display cases': 'Searches 60% faster' });
+  assert.deepEqual(texts(item('tool1')), { 'Crates and lockers': 'Opens locked ones' });
+  assert.deepEqual(texts(item('tool3', { rarity: 2 })), { 'Safes and display cases': 'Opens locked ones', 'Extra item': '30% chance' });
 });
 
 test('every gun and piece of gear has at least one stat, and rarity shows in them', () => {
@@ -63,7 +63,7 @@ test('glance picks two or three short stats, with the full words beside them', (
   assert.deepEqual(rows('armor3'), [['Damage stopped', '75%'], ['Covers', 'all but head'], ['Walking', '20% slower']]);
   assert.deepEqual(rows('rig3'), [['Space', '4×5'], ['Reloading', '20% slower']]);
   assert.deepEqual(rows('boots2'), [['Leg fractures', '50% fewer']]);
-  assert.deepEqual(rows('tool2'), [['Searching', '50% faster'], ['In', 'registers, file cabinets']]);
+  assert.deepEqual(rows('tool2', { rarity: 1 }), [['Unlocks', 'registers, file cabinets'], ['Extra item', '15% chance']]);
 
   assert.equal(glance(item('pump')).said, 'Damage: 7 times 8 pellets. Fire rate: 1 shot a second. Accuracy: 58%.');
   assert.equal(glance(item('rig3')).said, 'Rig space: 20 squares, 4 by 5. Reloading: 20% slower.');
@@ -74,7 +74,7 @@ test('glance takes every stat from the piece itself, in the same order for its k
     const { rows, said } = glance(item(id, { rarity: 3 }));
     assert.ok(rows.length >= 1 && rows.length <= 3, id);
     assert.ok(rows.every(([, text]) => !/NaN|undefined/.test(text)) && !/[×]/.test(said), id);
-    const first = { helmet: 'Damage stopped', armor: 'Damage stopped', rig: 'Space', backpack: 'Space', tool: 'Searching' }[slot];
+    const first = { helmet: 'Damage stopped', armor: 'Damage stopped', rig: 'Space', backpack: 'Space', tool: 'Unlocks' }[slot];
     if (first) assert.equal(rows[0][0], first);
     if (GUNS[id]) assert.deepEqual(rows.map(([label]) => label), ['Damage', 'Fire rate', 'Accuracy']);
   }

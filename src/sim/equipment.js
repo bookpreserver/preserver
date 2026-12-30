@@ -4,13 +4,13 @@ import B, { PARTS } from '../data/balance.js';
 import { GUNS, GUN_PERKS } from '../data/guns.js';
 import { GEAR, GEAR_PERKS } from '../data/gear.js';
 import { ITEMS } from '../data/items.js';
-import { CONTAINERS } from '../data/maps.js';
+import { CONTAINERS, LOCKED } from '../data/maps.js';
 import { pick } from './rng.js';
 
 // Which way each stat improves: 1 means higher is better, -1 lower.
 const GUN_BONUS = { dmg: 1, rate: -1, acc: 1, ap: 1, reload: -1, crit: 1 };
 const GEAR_BONUS = {
-  block: 1, acc: 1, walk: 1, reload: -1, searchAll: -1, search: -1,
+  block: 1, acc: 1, walk: 1, reload: -1, searchAll: -1, extra: 1,
   rigGrid: 1, packGrid: 1, fractureLeg: -1,
 };
 
@@ -92,7 +92,9 @@ export function gunStats(inst) {
 export function gearStats(inst) {
   const stats = { ...GEAR[inst.id] };
   if (stats.block) stats.block = mapValues(stats.block, (n) => n * B.rarity.mult[inst.rarity]);
-  if (inst.bonus) stats[inst.bonus] = improve(inst.bonus, stats[inst.bonus], GEAR_BONUS[inst.bonus]);
+  if (stats.extra) stats.extra *= LOCKED.extra[inst.rarity];
+  // Older tools can have the bonus `search`, which does nothing any more.
+  if (inst.bonus in GEAR_BONUS) stats[inst.bonus] = improve(inst.bonus, stats[inst.bonus], GEAR_BONUS[inst.bonus]);
   if (inst.perks.includes('light')) {
     for (const key of penalties(stats)) stats[key] = 1 + (stats[key] - 1) * B.perk.light;
   }
@@ -111,7 +113,8 @@ export const cancelsSlowdown = (equipped) => Object.values(equipped).some((inst)
 
 /**
  * What all worn gear adds up to, with the squares of the backpack and rig. `slow` is the part of `walk` that slows
- * the runner down. Guns and empty slots are ignored.
+ * the runner down. `search` is by container type because runs saved in version 2 have a tool's speed in it. Guns and
+ * empty slots are ignored.
  */
 export function runnerStats(equipped) {
   const worn = Object.values(equipped).filter((inst) => inst && GEAR[inst.id]);
@@ -122,6 +125,7 @@ export function runnerStats(equipped) {
     block: Object.fromEntries(PARTS.map((part) => [part, 0])),
     packGrid: B.grid.pack, rigGrid: B.grid.rig,
     fractureLeg: 1, bleed: 1, fracture: 1, treat: 1, drain: 1, luck: 0,
+    opens: [], extra: 0,
   };
 
   for (const piece of pieces) {
@@ -134,9 +138,9 @@ export function runnerStats(equipped) {
     total.rigGrid = piece.rigGrid ?? total.rigGrid;
     total.fractureLeg *= piece.fractureLeg ?? 1;
     for (const [part, n] of Object.entries(piece.block ?? {})) total.block[part] += n;
-    for (const type of Object.keys(total.search)) {
-      total.search[type] *= (piece.searchAll ?? 1) * (piece.search?.[type] ?? 1);
-    }
+    for (const type of Object.keys(total.search)) total.search[type] *= piece.searchAll ?? 1;
+    total.opens = piece.opens ?? total.opens;
+    total.extra = piece.extra ?? total.extra;
   }
 
   for (const perk of worn.flatMap((inst) => inst.perks)) {

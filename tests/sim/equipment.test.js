@@ -83,12 +83,12 @@ test('epic rig has one perk plus a bonus', () => {
   assert.equal(rig.bonus, 'rigGrid');
   const tool = makeGear(newish(), { rng: 3 }, 'tool1', 3);
   assert.deepEqual(tool.perks, ['lucky']);
-  assert.equal(tool.bonus, 'search');
+  assert.equal(tool.bonus, 'extra');
 });
 
 test('light is only offered on gear with a penalty', () => {
   assert.deepEqual(makeGear(newish(), { rng: 3 }, 'rig3', 3).perks.sort(), ['light', 'medic']);
-  for (const [id, perk, bonus] of [['boots3', 'braced', 'walk'], ['tool3', 'lucky', 'search']]) {
+  for (const [id, perk, bonus] of [['boots3', 'braced', 'walk'], ['tool3', 'lucky', 'extra']]) {
     const made = makeGear(newish(), { rng: 3 }, id, 3);
     assert.deepEqual([made.perks, made.bonus], [[perk], bonus]);
   }
@@ -192,7 +192,7 @@ test('gear bonuses move the helpful way, and rigs and backpacks gain a row', () 
   near(stats('helmet', 'helmet3', 'searchAll').search.safe, 1.15 * 0.92);
   near(stats('helmet', 'helmet2', 'acc').acc, 0.03 * 1.08);
   near(stats('helmet', 'helmet3', 'searchAll').search.drops, 1.15 * 0.92);
-  near(stats('tool', 'tool3', 'search').search.safe, GEAR.tool3.search.safe * 0.92);
+  near(stats('tool', 'tool3', 'extra').extra, 0.15 * 1.08);
   near(stats('boots', 'boots2', 'fractureLeg').fractureLeg, 0.5 * 0.92);
 });
 

@@ -5,6 +5,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { deathCause, newBody, recover } from './body.js';
 import { carriedGuns, sellPrice } from './equipment.js';
+import { canOpen } from './locks.js';
 import { isTooDangerous } from './nowText.js';
 import { foundEquipment, packItems } from './pack.js';
 import { chargeTime, countRounds, magId, rigStacks } from './rig.js';
@@ -157,11 +158,13 @@ const TURNED_BACK = {
 };
 
 /** Why run again stops after a run that achieved nothing. */
-function whyEmpty({ leaving, skipped, containers }) {
+function whyEmpty(run) {
+  const { leaving, skipped, containers } = run;
   if (TURNED_BACK[leaving]) return TURNED_BACK[leaving];
-  const skippedAll = containers.every(({ area }) => skipped[area]);
-  return skippedAll && Object.values(skipped).includes('danger')
-    ? 'Every open area is too dangerous with this gear.'
+  const inReach = containers.filter(({ area }) => !skipped[area]);
+  if (!inReach.length && Object.values(skipped).includes('danger')) return 'Every open area is too dangerous with this gear.';
+  return inReach.length && !inReach.some((box) => canOpen(run, box))
+    ? 'The last run found only locked containers, and had no tool for them.'
     : 'The last run found nothing to open.';
 }
 

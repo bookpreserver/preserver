@@ -61,11 +61,11 @@ const PLACES = [['head', 'head'], ['chest', 'chest'], ['stomach', 'stomach'], ['
 
 const change = (factor, more, less) => (factor >= 1 ? `${percent(factor - 1)} ${more}` : `${percent(1 - factor)} ${less}`);
 
-function searchLine(search) {
-  const names = Object.keys(search).map((type) => `${lower(CONTAINERS[type].name)}s`);
-  const places = listOf(names);
-  const [time] = Object.values(search);
-  return line(`search ${places}`, places[0].toUpperCase() + places.slice(1), `Searches ${percent(1 - time)} faster`, 1 - time);
+const kindsOf = (opens) => opens.map((type) => `${lower(CONTAINERS[type].name)}s`);
+
+function opensLine(opens) {
+  const kinds = listOf(kindsOf(opens));
+  return line(`opens ${kinds}`, kinds[0].toUpperCase() + kinds.slice(1), 'Opens locked ones', 1);
 }
 
 const placesOf = (block) => PLACES.filter(([part]) => block[part]).map(([, name]) => name);
@@ -84,7 +84,8 @@ const GEAR_LINES = {
   walk: (n) => line('walk', 'Walking', change(n, 'faster', 'slower'), n - 1),
   reload: (n) => line('reload', 'Reloading', change(n, 'slower', 'faster'), 1 - n),
   searchAll: (n) => line('searchAll', 'Searching', change(n, 'slower', 'faster'), 1 - n),
-  search: searchLine,
+  opens: opensLine,
+  extra: (n) => line('extra', 'Extra item', `${percent(n)} chance`, n),
   rigGrid: (grid) => gridLine('rigGrid', 'Rig space', grid),
   packGrid: (grid) => gridLine('packGrid', 'Backpack space', grid),
   fractureLeg: (n) => line('fractureLeg', 'Leg fractures', change(n, 'more', 'fewer'), 1 - n),
@@ -94,7 +95,7 @@ const GEAR_LINES = {
 function gearLines(inst) {
   const stats = gearStats(inst);
   return Object.keys(GEAR_LINES)
-    .filter((key) => key in stats && !(key === 'walk' && stats.walk === 1))
+    .filter((key) => key in stats && !(key === 'walk' && stats.walk === 1) && !(key === 'extra' && !stats.extra))
     .map((key) => GEAR_LINES[key](stats[key]));
 }
 
@@ -124,13 +125,6 @@ const SHORT = {
   packGrid: ({ packGrid }) => [['Space', packGrid.join('×')]],
 };
 
-/** A tool's rows: how much faster it searches, and what. */
-function searchRows(search) {
-  const [time] = Object.values(search);
-  const places = Object.keys(search).map((type) => `${lower(CONTAINERS[type].name)}s`);
-  return [['Searching', `${percent(1 - time)} faster`], ['In', places.join(', ')]];
-}
-
 /**
  * The main stats of a piece: short `rows` of [label, text], and all of it in full words, as `said`. Leaves out a
  * slowdown that something in `equipped` cancels.
@@ -140,8 +134,8 @@ export function glance(inst, equipped = {}) {
   const stats = gun ? gunStats(inst) : gearStats(inst);
   const lines = statLines(inst).filter((stat) => (gun ? GLANCE.includes(stat.key) : !isCancelled(stat, equipped)))
     .sort((a, b) => (b.key in SHORT) - (a.key in SHORT)); // what the piece is for goes first
-  const rows = stats.search ? searchRows(stats.search)
-    : lines.flatMap((stat) => SHORT[stat.key]?.(stats, stat) ?? [[stat.label, stat.text]]);
+  const rows = lines.flatMap((stat) => (stat.key.startsWith('opens') ? [['Unlocks', kindsOf(stats.opens).join(', ')]]
+    : SHORT[stat.key]?.(stats, stat) ?? [[stat.label, stat.text]]));
   const words = lines.map(({ key, label, text }) => `${label}: ${text.replace(/ ?× ?/g, key === 'dmg' ? ' times ' : ' by ')}.`);
   return { rows, said: words.join(' ') };
 }
@@ -176,7 +170,7 @@ export function compare(inst, worn, equipped = {}) {
 const BONUSES = {
   dmg: 'More damage', rate: 'Fires faster', acc: 'More accurate', ap: 'Ignores more armor', crit: 'More critical hits',
   reload: 'Reloads faster', block: 'Stops more damage', walk: 'Walks faster', searchAll: 'Searches faster',
-  search: 'Searches faster', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
+  extra: 'Finds extra items more often', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
 };
 
 const QUIRKS = {
@@ -189,7 +183,7 @@ const QUIRKS = {
 export function traits({ id, perks, bonus }) {
   const quirks = Object.keys(QUIRKS).filter((key) => GUNS[id]?.[key]).map((key) => QUIRKS[key]);
   const table = GUNS[id] ? GUN_PERKS : GEAR_PERKS;
-  const extra = bonus ? [{ name: 'Bonus', text: BONUSES[bonus] }] : [];
+  const extra = bonus in BONUSES ? [{ name: 'Bonus', text: BONUSES[bonus] }] : []; // older tools have one that is gone
   return [...quirks, ...perks.map((perk) => table[perk]), ...extra];
 }
 
