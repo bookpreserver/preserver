@@ -375,7 +375,7 @@ test('a worn runner with no safe area left to choose says they are hurt, not tha
     const { skipped, leaving, now } = state.run;
     const label = areaStatus(state)[1].text;
     play(state);
-    return [skipped[1], leaving, now, label, leftText(state.last.leaving, state.last.tooDangerous)];
+    return [skipped[1], leaving, now, label, leftText(state.last.leaving, state.last)];
   };
   assert.deepEqual(choosing(['drone', 'drone']), [
     'worn', 'worn', 'Heading out: hurt and out of medkits', 'Too dangerous while hurt', 'Headed out: hurt and out of medkits',
@@ -534,9 +534,9 @@ test('the Now line says who is being fought and why the runner is leaving', () =
     pack: 'backpack full', hurt: 'badly hurt', worn: 'hurt and out of medkits', ammo: 'low on ammo', supplies: 'out of food or water', clear: 'nothing left to open',
   };
   for (const [reason, words] of Object.entries(reasons)) assert.equal(leavingText(reason), `Heading out: ${words}`);
-  assert.equal(leavingText('clear', true), 'Heading out: every open area left is too dangerous');
+  assert.equal(leavingText('clear', { tooDangerous: true }), 'Heading out: every open area left is too dangerous');
   assert.equal(leftText('pack'), 'Headed out: backpack full');
-  assert.equal(leftText('clear', true), 'Headed out: every open area left was too dangerous');
+  assert.equal(leftText('clear', { tooDangerous: true }), 'Headed out: every open area left was too dangerous');
   const hurt = crafted();
   hurt.body.parts.chest.hp = 10;
   play(hurt, () => hurt.run.leaving);
@@ -939,7 +939,7 @@ test('getting out banks everything; magazines keep their rounds; part-used cells
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
-    value: 1 + 40 + 30 + 3 * 30 + 64, xp: reward, kills: 0, seconds: 0, leaving: null, tooDangerous: false, death: null,
+    value: 1 + 40 + 30 + 3 * 30 + 64, xp: reward, kills: 0, seconds: 0, leaving: null, tooDangerous: false, onlyLocks: false, death: null,
     level: null, streak: 4, lost: [],
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');

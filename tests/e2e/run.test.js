@@ -52,7 +52,7 @@ atBothSizes('the run screen has no control that affects the run', () => ({
   // Items in the grids can be tapped to name them, which the taps below show to change nothing.
   const names = await page.locator('button:not(.grid-item), a, input, select, textarea, [tabindex]:not([tabindex="-1"], .grid-item), [contenteditable]')
     .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).map((node) => node.textContent.trim()));
-  assert.deepEqual(names, ['Runner', 'Storage', 'Shop', 'Run again Off']);
+  assert.deepEqual(names, ['Runner', 'Storage', 'Skills', 'Shop', 'Run again Off']);
 
   // Tapping everything there leaves the run exactly as if nobody had.
   const start = await saved(page);
@@ -73,7 +73,7 @@ atBothSizes('nothing jumps while a run updates, on any tab', () => ({
   query: '?speed=15',
 }), async (page, { width }) => {
   await page.setViewportSize({ width, height: 480 }); // short enough to scroll at both sizes
-  for (const name of ['Runner', 'Storage', 'Shop']) {
+  for (const name of ['Runner', 'Storage', 'Skills', 'Shop']) {
     await tab(page, name);
     await page.evaluate(() => {
       scrollTo(0, 150);

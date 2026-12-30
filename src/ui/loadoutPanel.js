@@ -1,6 +1,7 @@
 // What will be packed, what is missing, and the editor for the saved loadout.
 
 import { ITEMS } from '../data/items.js';
+import { loadingText, LOADOUT_LATER, LOADOUT_NOW } from '../sim/describe.js';
 import { definition, label, runnerStats } from '../sim/equipment.js';
 import { isFull } from '../sim/grid.js';
 import { defaultLoadout, fitsLoadout, needsText, previewLoadout, refill, saveLoadout } from '../sim/home.js';
@@ -9,6 +10,7 @@ import { RIG_TYPES } from '../sim/rig.js';
 import { roundsStored } from '../sim/storage.js';
 import { squares } from '../sim/watch.js';
 import { el, keyed, setAttr, setText, show } from './dom.js';
+import { timeLeft } from './format.js';
 import { gridView, pickedLine, stacksIn } from './gridView.js';
 import { icon } from './icons.js';
 import { button, panel, ROUNDS_STEP, warning } from './parts.js';
@@ -70,7 +72,7 @@ function summary(ctx, onedit) {
   node.update = (check) => {
     const { loadout, equipped, last } = ctx.state;
     const gear = Object.values(loadout?.gear ?? {}).map(({ id }) => definition(id).name).join(', ');
-    setText(about, loadout ? `Your saved loadout${gear ? `, with ${gear}` : ''}.` : 'Picked for you. Edit it to save your own.');
+    setText(about, `${loadout ? `Your saved loadout${gear ? `, with ${gear}` : ''}` : 'Picked for you'}, ${LOADOUT_NOW}.${loadout ? '' : ' Edit it to save your own.'}`);
     const { rigGrid, packGrid } = runnerStats(equipped);
     // After another run it is packed anew, so nothing is seen moving.
     rig.update(check.supplies?.rig ?? [], rigGrid, last);
@@ -177,7 +179,7 @@ function editor(ctx, onclose) {
     onclose();
   }, 'main');
   const node = el('div', {},
-    el('p', { class: 'dim' }, 'Your guns are loaded first, and spare magazines are filled. The gear you wear is saved too.'),
+    el('p', { class: 'dim' }, `${LOADOUT_LATER} The gear you wear is saved too.`),
     rigEditor, packEditor, el('div', { class: 'actions' }, save, button('Cancel', onclose)));
   node.takeFocus = () => (node.querySelector('.step:enabled') ?? save).focus({ preventScroll: true });
   node.update = () => {
@@ -197,7 +199,8 @@ export function loadoutPanel(ctx) {
     editing.takeFocus();
   };
   const view = summary(ctx, edit);
-  const node = panel('Loadout', 'loadout', null, view);
+  const loading = el('p', { class: 'loading' });
+  const node = panel('Loadout', 'loadout', loading, view);
 
   function close() {
     editing.remove();
@@ -209,6 +212,7 @@ export function loadoutPanel(ctx) {
     const { rigGrid, packGrid } = runnerStats(ctx.state.equipped);
     node.style.setProperty('--rig-w', rigGrid[0]); // for the size of the squares
     node.style.setProperty('--pack-w', packGrid[0]);
+    setText(loading, check.loadingLeft ? loadingText(timeLeft(check.loadingLeft)) : '');
     show(view, !editing);
     if (editing) editing.update();
     else view.update(check);

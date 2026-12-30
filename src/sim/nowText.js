@@ -41,20 +41,33 @@ export const walkingText = (mapId, container) => `Walking to ${placeOf(mapId, co
 export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, container)}`;
 export const SEARCHING_DROPS = 'Searching what guards dropped';
 
-/** Whether the runner leaves with something still to open, but only in open areas that are too dangerous. */
-export const isTooDangerous = (run) => (
-  run.leaving === 'clear' && run.containers.some((box) => isToOpen(run, box) && run.skipped[box.area] === 'danger')
-);
-/** Why the runner is leaving. `tooDangerous` is what isTooDangerous says of the run. */
-export const leavingText = (reason, tooDangerous = false) => (
-  `Heading out: ${tooDangerous ? 'every open area left is too dangerous' : LEAVING[reason]}`
-);
-/** The same for a run that is over. */
-export const leftText = (reason, tooDangerous = false) => (
-  `Headed out: ${tooDangerous ? 'every open area left was too dangerous' : LEAVING[reason]}`
-);
+/**
+ * What keeps the runner from everything that is still closed in the open areas: 'danger', if there is something they
+ * could open where it is too dangerous, 'locks', or null if there is more to open or nothing left.
+ */
+export function heldBackBy(run) {
+  const closed = run.containers.filter(({ open }) => !open);
+  const here = closed.filter(({ area }) => !run.skipped[area]);
+  if (here.some((box) => isToOpen(run, box))) return null;
+  if (closed.some((box) => run.skipped[box.area] === 'danger' && isToOpen(run, box))) return 'danger';
+  return here.length ? 'locks' : null;
+}
 
-export const REFILLING = 'Refilling magazines';
+/** What a runner with nothing more to do leaves behind, for leavingText and leftText. */
+export function whatIsLeft(run) {
+  const by = run.leaving === 'clear' ? heldBackBy(run) : null;
+  return { tooDangerous: by === 'danger', onlyLocks: by === 'locks' };
+}
+
+const reasonText = (reason, { tooDangerous, onlyLocks }, is) => (
+  tooDangerous ? `every open area left ${is} too dangerous` : onlyLocks ? 'only locked ones left' : LEAVING[reason]);
+
+/** Why the runner is leaving. `left` is what whatIsLeft says of the run. */
+export const leavingText = (reason, left = {}) => `Heading out: ${reasonText(reason, left, 'is')}`;
+/** The same for a run that is over. `left` can be its summary. */
+export const leftText = (reason, left = {}) => `Headed out: ${reasonText(reason, left, 'was')}`;
+
+export const REFILLING = 'Loading magazines';
 export const swappingText = ({ id }) => `Swapping in a fuller ${GUNS[id].ammo === 'cell' ? 'cell' : 'magazine'}`;
 export const treatingText = (med, part) => TREATING[med](PART_NAMES[part]);
 export const eatingText = (id) => `${ITEMS[id].type === 'drink' ? 'Drinking' : 'Eating'}: ${lower(ITEMS[id].name)}`;

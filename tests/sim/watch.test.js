@@ -98,7 +98,7 @@ test('gunInHand is the primary, or the sidearm without one, and the active gun i
   assert.equal(gunInHand(state), null);
 });
 
-test('spareAmmo counts full, part-full and empty magazines and loose rounds for the gun', () => {
+test('spareAmmo counts full, part-full and empty magazines, the rounds in them and loose ones for the gun', () => {
   const state = newState(1, 0);
   const rig = {
     stacks: [
@@ -108,9 +108,9 @@ test('spareAmmo counts full, part-full and empty magazines and loose rounds for 
     held: [{ id: 'm_light_x', n: 1, rounds: [30] }],
   };
   const spares = (id) => spareAmmo(rig, makeGun(state, state, id, 0));
-  assert.deepEqual(spares('arifle'), { full: 2, part: 2, empty: 1, loose: 65 });
-  assert.deepEqual(spares('pump'), { full: 0, part: 0, empty: 0, loose: 7 });
-  assert.deepEqual(spares('lrifle'), { full: 0, part: 0, empty: 0, loose: 0 });
+  assert.deepEqual(spares('arifle'), { full: 2, part: 2, empty: 1, rounds: 131, size: 210, loose: 65 });
+  assert.deepEqual(spares('pump'), { full: 0, part: 0, empty: 0, rounds: 0, size: 0, loose: 7 });
+  assert.deepEqual(spares('lrifle'), { full: 0, part: 0, empty: 0, rounds: 0, size: 0, loose: 0 });
 });
 
 test('progress runs from 0 to 1 over a search, and is null while walking', () => {

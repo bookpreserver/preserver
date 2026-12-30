@@ -5,8 +5,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { deathCause, newBody, recover } from './body.js';
 import { carriedGuns, sellPrice } from './equipment.js';
-import { canOpen } from './locks.js';
-import { isTooDangerous } from './nowText.js';
+import { heldBackBy, whatIsLeft } from './nowText.js';
 import { foundEquipment, packItems } from './pack.js';
 import { chargeTime, countRounds, magId, rigStacks } from './rig.js';
 import { add, MAG_IDS, roundsInMags, sellMags, storeMag, take, takeMags, takeRounds, unloadGun } from './storage.js';
@@ -157,16 +156,13 @@ const TURNED_BACK = {
   supplies: 'Your runner ran out of food or water.',
 };
 
-/** Why run again stops after a run that achieved nothing. */
-function whyEmpty(run) {
-  const { leaving, skipped, containers } = run;
-  if (TURNED_BACK[leaving]) return TURNED_BACK[leaving];
-  const inReach = containers.filter(({ area }) => !skipped[area]);
-  if (!inReach.length && Object.values(skipped).includes('danger')) return 'Every open area is too dangerous with this gear.';
-  return inReach.length && !inReach.some((box) => canOpen(run, box))
-    ? 'The last run found only locked containers, and had no tool for them.'
-    : 'The last run found nothing to open.';
-}
+const HELD_BACK = {
+  danger: 'Every open area is too dangerous with this gear.',
+  locks: 'The last run found only locked containers, and had no tool for them.',
+};
+
+/** Why run again stops after a run that achieved nothing: the same reason that the summary gives. */
+const whyEmpty = (run) => TURNED_BACK[run.leaving] ?? HELD_BACK[heldBackBy(run)] ?? 'The last run found nothing to open.';
 
 /** Raises the streak and pays the XP and ghost coins for getting out. Returns what was paid. */
 function rewardExtraction(state) {
@@ -183,7 +179,8 @@ function rewardExtraction(state) {
  * `coins` are what the runner gained and still had, which is lost if `out` is false. `value` covers the first two.
  * `streakCoins` were paid on top of `coins`. `level` is the one reached, or null if it did not rise.
  * `usedBefore`, if there, counts what was used at home before the run.
- * `tooDangerous` is whether they left because every open area left was. `lost` is what was worn on death.
+ * `tooDangerous` is whether they left because every open area left was, and `onlyLocks` because all that was left was
+ * locked. `lost` is what was worn on death. `skills`, if there, has the level that each skill or mastery rose to.
  */
 export function finishRun(state, how) {
   const { run } = state;
@@ -213,9 +210,10 @@ export function finishRun(state, how) {
   state.run = null;
   state.last = {
     map: run.map, out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
-    kills: run.tally.kills, seconds: run.t, leaving: run.leaving, tooDangerous: isTooDangerous(run), death,
+    kills: run.tally.kills, seconds: run.t, leaving: run.leaving, ...whatIsLeft(run), death,
     level: level > levelOf(run.startXp).level ? level : null, streak: state.streak, lost,
     ...(run.usedBefore && { usedBefore: run.usedBefore }),
+    ...(run.tally.skills && { skills: run.tally.skills }),
   };
   return state.last;
 }

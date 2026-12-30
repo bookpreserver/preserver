@@ -92,19 +92,21 @@ function loadWhile(state, visit) {
   }
 }
 
-/** Loads for this long at home, and trains Mag loading. Does nothing during a run. */
+/** Loads for this long at home, and trains Mag loading. Returns the level that rose to, or null. Does nothing during a run. */
 export function loadAtHome(state, seconds) {
-  if (state.run || !(seconds >= 0)) return;
+  if (state.run || !(seconds >= 0)) return null;
+  let level = null;
   let time = tidy(state.loading + seconds);
   const isDone = loadWhile(state, ({ ammo, load }) => {
     const needs = roundTime(state, ammo);
     if (time < needs - EPSILON / 2) return false;
     load();
-    train(state, 'mags', 1);
+    level = train(state, 'mags', 1) ?? level;
     time = tidy(time - needs);
     return true;
   });
   state.loading = isDone ? 0 : time;
+  return level;
 }
 
 /**

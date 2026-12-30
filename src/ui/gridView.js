@@ -30,6 +30,8 @@ export const stacksIn = (bag) => bag.stacks.map((stack) => {
 
 const FATES = { left: 'no room', part: 'no room for all', kept: 'taken' };
 
+const roundsIn = (rounds) => rounds.reduce((sum, count) => sum + count, 0);
+
 /** What a stack is, as its `name` and the `rest`: its rarity, rounds, size and what became of it. */
 function wordsFor({ words, known, id, n, inst, rounds, rarity, w, h, fate }) {
   if (words) return words;
@@ -37,7 +39,7 @@ function wordsFor({ words, known, id, n, inst, rounds, rarity, w, h, fate }) {
   if (!known) return { name: 'Not identified yet', rest: `, ${size}` };
   const { name, rounds: holds } = ITEMS[id] ?? definition(id);
   const isItem = Boolean(ITEMS[id]);
-  const total = rounds && `${rounds.reduce((sum, count) => sum + count, 0)} of ${holds * n} rounds`;
+  const total = rounds && `${roundsIn(rounds)} of ${holds * n} rounds`;
   return {
     name: isItem ? `${name}${n > 1 ? ` ×${number(n)}` : ''}` : inst ? label(inst) : `${rarityName(rarity)} ${name}`,
     rest: [isItem && rarityName(rarity), total, size, FATES[fate]].filter(Boolean).map((part) => `, ${part}`).join(''),
@@ -82,13 +84,13 @@ function makeItem(stack) {
     const wanted = known ? `${id} ${rounds} ${next.w}` : 'unknown';
     if (drawn !== wanted) {
       drawn = wanted;
-      count = known && !rounds && el('span', { class: 'count' });
+      count = known && el('span', { class: 'count' });
       scan = null;
       button.replaceChildren(...(known ? [pictureOf(next), count] : [el('span', { class: 'mark' }, '?')]).filter(Boolean));
       button.className = `grid-item ${next.isVacant ? 'vacant' : known ? `edge-${rarity}` : 'unknown'}`;
     }
     button.classList.toggle('in-hand', Boolean(next.isInHand));
-    if (count) setText(count, n > 1 ? number(n) : '');
+    if (count) setText(count, rounds ? roundsIn(rounds) : n > 1 ? number(n) : '');
     for (const name of Object.keys(FATES)) button.classList.toggle(name, fate === name);
     button.classList.toggle('active', Boolean(active));
     if (active && !scan) {

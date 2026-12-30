@@ -226,5 +226,6 @@
   color: var(--dim);
   font-size: 13.5px;
   font-stretch: 78%;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
 }

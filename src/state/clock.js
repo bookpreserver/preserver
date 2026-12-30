@@ -22,7 +22,7 @@ function watchUse(state, step) {
 /**
  * Brings the state up to `now` and returns what happened on runs, and what was `used` at home. In an open tab, whole ticks are
  * played and what is left of one carries over. While closed or asleep, a run stays as it is and a
- * runner at home rests.
+ * runner at home rests. A `skill` that rose by loading at home is `atHome`, and only told in an open tab.
  */
 export function advance(state, now, open) {
   if (!Number.isFinite(now)) return [];
@@ -43,7 +43,8 @@ export function advance(state, now, open) {
       if (!state.run) events.push(...watchUse(state, () => treatAtHome(state)));
     } else {
       events.push(...watchUse(state, () => {
-        recoverHome(state, B.tick);
+        const level = recoverHome(state, B.tick);
+        if (level) events.push({ type: 'skill', id: 'mags', level, atHome: true });
         if (Math.floor(state.at / AGAIN_EVERY) > period) tryAgain(state);
       }));
     }

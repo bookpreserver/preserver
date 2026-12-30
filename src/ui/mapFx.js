@@ -6,6 +6,7 @@ import { GUNS } from '../data/guns.js';
 import { GUARDS } from '../data/guards.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
+import { skillText } from '../sim/describe.js';
 import { patrolAt } from '../sim/patrol.js';
 import { attackKind, gunInHand } from '../sim/watch.js';
 import { pathLength, pathPoint } from '../sim/world.js';
@@ -139,6 +140,7 @@ function playEvent(fx, state, event, delay) {
   if (event.type === 'treated') pop(fx, 'runner', ITEMS[event.med].name, 'cyan');
   if (event.type === 'ate') pop(fx, 'runner', ITEMS[event.id].name, 'cyan');
   if (event.type === 'level') pop(fx, 'runner', `Level ${event.level}`, 'lime', 1);
+  if (event.type === 'skill') pop(fx, 'runner', skillText(event), 'lime', 1);
 }
 
 /** Starts effects for the latest events of the run that is on now. Older ones are left out, never queued. */

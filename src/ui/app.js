@@ -2,6 +2,7 @@
 
 import { advance } from '../state/clock.js';
 import { KEY, load, save } from '../state/save.js';
+import { skillText } from '../sim/describe.js';
 import { healedText } from '../sim/home.js';
 import { levelOf } from '../sim/xp.js';
 import { el, setAttr, setText, show } from './dom.js';
@@ -10,6 +11,7 @@ import { icon } from './icons.js';
 import { button } from './parts.js';
 import * as runnerView from './runnerView.js';
 import * as shopView from './shopView.js';
+import * as skillsView from './skillsView.js';
 import * as storageView from './storageView.js';
 
 const LOOP_EVERY = 100; // ms
@@ -19,6 +21,7 @@ const MAX_STEP = 30000; // ms of sped-up time played at once, well under the gap
 const VIEWS = {
   runner: { name: 'Runner', icon: 'runner', view: runnerView },
   storage: { name: 'Storage', icon: 'stash', view: storageView },
+  skills: { name: 'Skills', icon: 'skills', view: skillsView },
   shop: { name: 'Shop', icon: 'cart', view: shopView },
 };
 
@@ -123,7 +126,8 @@ function passTime(open) {
   const events = [];
   if (speed > 1 && open) while (to - state.at > MAX_STEP) events.push(...advance(state, state.at + MAX_STEP, true));
   events.push(...advance(state, to, open));
-  runnerView.play(events.filter(({ type }) => type !== 'used'));
+  const isAtHome = ({ type, atHome }) => type === 'used' || atHome;
+  runnerView.play(events.filter((event) => !isAtHome(event)));
   const end = events.findLast(({ type }) => type === 'finished');
   if (end) saveNow();
   const used = {};
@@ -131,7 +135,8 @@ function passTime(open) {
   // The Runner tab says all this itself, but with run again on it soon makes way for the run.
   const isRunner = current === 'runner';
   const healed = (!isRunner || state.run || state.again) && healedText({ healedWith: used });
-  const news = [!isRunner && end && (end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.'), healed];
+  const risen = events.findLast(({ atHome }) => atHome);
+  const news = [!isRunner && end && (end.out ? 'Your runner is back safe.' : 'Your runner died. The Runner tab says why.'), healed, risen && `Your runner reached ${skillText(risen)}.`];
   if (news.some(Boolean)) note(news.filter(Boolean).join(' '));
 }
 

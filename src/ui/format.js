@@ -19,5 +19,8 @@ export function timeLeft(seconds) {
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
 }
 
+/** How many of so many there are, as wide as when all are, so that nothing beside it moves while the count goes up. */
+export const outOf = (n, size) => `${String(n).padStart(String(size).length, '\u2007')}/${size}`;
+
 /** How long a run has lasted: "3:07". */
 export const duration = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

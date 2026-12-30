@@ -48,13 +48,19 @@ const BOXES = {
   cache: [2.2, 2.2, []],
 };
 
-/** A small padlock in the middle of what is locked. */
+/** A small padlock in the middle of what is locked, on a dark plate that hides the lines of the container. */
 function drawPadlock(x) {
+  x.fillStyle = INK;
+  x.fillRect(-0.72, -0.85, 1.44, 1.7);
   x.beginPath();
-  x.arc(0, -0.2, 0.4, Math.PI, 0);
+  x.moveTo(-0.4, 0);
+  x.lineTo(-0.4, -0.3);
+  x.arc(0, -0.3, 0.4, Math.PI, 0);
+  x.lineTo(0.4, 0);
+  x.lineWidth = 0.24;
   x.stroke();
   x.fillStyle = x.strokeStyle;
-  x.fillRect(-0.6, -0.2, 1.2, 0.9);
+  x.fillRect(-0.62, -0.1, 1.24, 0.85);
 }
 
 /** `state` is 'closed', 'open' or 'away' (out of reach). */

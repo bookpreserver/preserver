@@ -29,6 +29,9 @@ const levelIn = (state, id) => skillLevel(holderOf(state, id)[id], ALL[id].first
 /** What a skill or mastery adds to one thing now, from 0 to what it is at the last level. */
 export const boost = (state, id, key) => (ALL[id].max[key] * levelIn(state, id)) / MAX_LEVEL;
 
+/** What gear that slows to `slow`, a factor up to 1, slows someone this strong to. */
+export const liftedSlow = (state, slow) => 1 - (1 - slow) * (1 - boost(state, 'strength', 'slow'));
+
 /** Adds points, up to the last level. Returns the new level if it rose, otherwise null. */
 export function train(state, id, points) {
   const before = levelIn(state, id);

@@ -9,11 +9,11 @@ import { confirmsSale, equip, sellEquipment } from '../sim/home.js';
 import { cellTimeLeft, reloadSize } from '../sim/rig.js';
 import { LOCKED } from '../sim/storage.js';
 import { el, keyed, setText, show } from './dom.js';
-import { money, timeLeft } from './format.js';
+import { money, outOf, timeLeft } from './format.js';
 import { button, confirmButton, entry, lockedLine, SLOT_NAMES } from './parts.js';
 import { equipmentArt } from './silhouettes.js';
 
-const CHANGES = { better: '▲ better', worse: '▼ worse' };
+const CHANGES = { better: '▲ better', worse: '▼ worse', other: '◆ other locks' };
 
 /** What a gun takes and has in it: "Light rounds, 22/30 loaded". Gear gives null. */
 export function loadText(inst) {
@@ -24,12 +24,12 @@ export function loadText(inst) {
   if (!inst.loaded) return `${ammo}, ${isCell ? 'no cell' : 'no magazine'} in it`;
   const { rounds } = inst.loaded;
   const charging = isCell && rounds < inst.loaded.size ? `, full in ${timeLeft(cellTimeLeft(inst.loaded))}` : '';
-  return `${ammo}, ${rounds}/${reloadSize(inst)} loaded${charging}`;
+  return `${ammo}, ${outOf(rounds, reloadSize(inst))} loaded${charging}`;
 }
 
 /**
- * The stats and perks. `update(inst, worn, equipped)` compares with the piece that is `worn`, unless that is the
- * same one or nothing. `equipped` is all that is worn.
+ * The stats and perks, for the runner of this `state`. `update(inst, worn, state)` compares with the piece that is
+ * `worn`, unless that is the same one or nothing.
  */
 export function equipmentDetails(inst) {
   const heading = el('p', { class: 'compare-with' });
@@ -52,10 +52,10 @@ export function equipmentDetails(inst) {
     return line;
   };
 
-  node.update = (current, worn, equipped) => {
+  node.update = (current, worn, state) => {
     const compared = worn && worn.uid !== current.uid;
     if (show(heading, compared)) setText(heading, `Compared with ${label(worn)}, which is worn`);
-    const lines = compared ? compare(current, worn, equipped) : statLines(current, equipped);
+    const lines = compared ? compare(current, worn, state) : statLines(current, state);
     keyed(stats, lines, ({ key }) => key, makeStat, (line, stat) => line.update(stat));
     const loaded = current.loaded && loadText(current);
     if (show(load, loaded)) setText(load, loaded);
@@ -79,7 +79,7 @@ export function equipmentRow(ctx, inst, ontoggle) {
     });
     const node = el('div', {}, details, locked, el('div', { class: 'actions' }, wear, sell));
     node.update = (current) => {
-      details.update(current, ctx.state.equipped[slot], ctx.state.equipped);
+      details.update(current, ctx.state.equipped[slot], ctx.state);
       locked.update(ctx.state.run && LOCKED);
       wear.disabled = Boolean(ctx.state.run);
       sell.update(`Sell for ${money(sellPrice(current))}`);
@@ -92,7 +92,7 @@ export function equipmentRow(ctx, inst, ontoggle) {
   });
   const { update } = row;
   row.update = (current, open) => {
-    const load = current.loaded ? `, ${current.loaded.rounds}/${reloadSize(current)}` : GUNS[id] ? ', empty' : '';
+    const load = current.loaded ? `, ${outOf(current.loaded.rounds, reloadSize(current))}` : GUNS[id] ? ', empty' : '';
     update({ sub: `${SLOT_NAMES[slot]}${load}`, value: money(sellPrice(current)) }, open, current);
   };
   return row;

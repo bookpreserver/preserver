@@ -5,11 +5,16 @@ import { GEAR_PERKS } from '../data/gear.js';
 import { GUNS, GUN_PERKS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/maps.js';
+import { MASTERIES, MAX_LEVEL, SKILLS } from '../data/skills.js';
 import { cancelsSlowdown, gearStats, gunStats, runnerStats } from './equipment.js';
 import { averageKick } from './firepower.js';
 import { learnXp } from './home.js';
 import { lower } from './nowText.js';
 import { reloadSize } from './rig.js';
+import { boost, liftedSlow, newSkills, skillLevel } from './skills.js';
+
+// Someone with no gear and no skills, for telling what a piece does by itself. Any state will do in its place.
+const NOBODY = { equipped: {}, ...newSkills() };
 
 const round = (n) => (n < 20 ? Math.round(n * 10) / 10 : Math.round(n));
 const percent = (n) => `${Math.round(n * 100)}%`;
@@ -61,12 +66,7 @@ const PLACES = [['head', 'head'], ['chest', 'chest'], ['stomach', 'stomach'], ['
 
 const change = (factor, more, less) => (factor >= 1 ? `${percent(factor - 1)} ${more}` : `${percent(1 - factor)} ${less}`);
 
-const kindsOf = (opens) => opens.map((type) => `${lower(CONTAINERS[type].name)}s`);
-
-function opensLine(opens) {
-  const kinds = listOf(kindsOf(opens));
-  return line(`opens ${kinds}`, kinds[0].toUpperCase() + kinds.slice(1), 'Opens locked ones', 1);
-}
+const kindsOf = (opens) => opens.map((type) => `${lower(CONTAINERS[type].name)}s`).join(', ');
 
 const placesOf = (block) => PLACES.filter(([part]) => block[part]).map(([, name]) => name);
 
@@ -84,7 +84,7 @@ const GEAR_LINES = {
   walk: (n) => line('walk', 'Walking', change(n, 'faster', 'slower'), n - 1),
   reload: (n) => line('reload', 'Reloading', change(n, 'slower', 'faster'), 1 - n),
   searchAll: (n) => line('searchAll', 'Searching', change(n, 'slower', 'faster'), 1 - n),
-  opens: opensLine,
+  opens: (types) => line('opens', 'Opens', kindsOf(types), 1),
   extra: (n) => line('extra', 'Extra item', `${percent(n)} chance`, n),
   rigGrid: (grid) => gridLine('rigGrid', 'Rig space', grid),
   packGrid: (grid) => gridLine('packGrid', 'Backpack space', grid),
@@ -92,8 +92,14 @@ const GEAR_LINES = {
   noSlow: () => line('noSlow', 'Heavy gear', 'No slowdown', 1),
 };
 
-function gearLines(inst) {
+/** What the runner's strength makes of a piece's stats. */
+function statsFor(inst, runner) {
   const stats = gearStats(inst);
+  return stats.walk < 1 ? { ...stats, walk: liftedSlow(runner, stats.walk) } : stats;
+}
+
+function gearLines(inst, runner) {
+  const stats = statsFor(inst, runner);
   return Object.keys(GEAR_LINES)
     .filter((key) => key in stats && !(key === 'walk' && stats.walk === 1) && !(key === 'extra' && !stats.extra))
     .map((key) => GEAR_LINES[key](stats[key]));
@@ -101,10 +107,11 @@ function gearLines(inst) {
 
 const isCancelled = ({ key, value }, equipped) => key === 'walk' && value < 0 && cancelsSlowdown(equipped);
 
-/** All stat lines of a piece. `equipped` is what is worn, since boots can cancel what other pieces do. */
-export function statLines(inst, equipped = {}) {
+/** All stat lines of a piece for this runner: boots that are worn can cancel what others do, and strength lessens it. */
+export function statLines(inst, runner = NOBODY) {
+  const { equipped } = runner;
   if (GUNS[inst.id]) return gunLines(inst);
-  return gearLines(inst).map((stat) => (
+  return gearLines(inst, runner).map((stat) => (
     isCancelled(stat, equipped) ? { ...stat, text: `${stat.text}, but your boots cancel it`, value: 0 } : stat));
 }
 
@@ -123,45 +130,52 @@ const SHORT = {
   },
   rigGrid: ({ rigGrid }) => [['Space', rigGrid.join('×')]],
   packGrid: ({ packGrid }) => [['Space', packGrid.join('×')]],
+  opens: (_, { label, text }) => [[label, text]],
 };
 
 /**
- * The main stats of a piece: short `rows` of [label, text], and all of it in full words, as `said`. Leaves out a
- * slowdown that something in `equipped` cancels.
+ * The main stats of a piece for this runner: short `rows` of [label, text], and all of it in full words, as `said`.
+ * Leaves out a slowdown that something they wear cancels.
  */
-export function glance(inst, equipped = {}) {
+export function glance(inst, runner = NOBODY) {
   const gun = GUNS[inst.id];
   const stats = gun ? gunStats(inst) : gearStats(inst);
-  const lines = statLines(inst).filter((stat) => (gun ? GLANCE.includes(stat.key) : !isCancelled(stat, equipped)))
+  const lines = statLines(inst, { ...runner, equipped: {} }).filter((stat) => (gun ? GLANCE.includes(stat.key) : !isCancelled(stat, runner.equipped)))
     .sort((a, b) => (b.key in SHORT) - (a.key in SHORT)); // what the piece is for goes first
-  const rows = lines.flatMap((stat) => (stat.key.startsWith('opens') ? [['Unlocks', kindsOf(stats.opens).join(', ')]]
-    : SHORT[stat.key]?.(stats, stat) ?? [[stat.label, stat.text]]));
+  const rows = lines.flatMap((stat) => SHORT[stat.key]?.(stats, stat) ?? [[stat.label, stat.text]]);
   const words = lines.map(({ key, label, text }) => `${label}: ${text.replace(/ ?× ?/g, key === 'dmg' ? ' times ' : ' by ')}.`);
   return { rows, said: words.join(' ') };
 }
 
-/** How all worn gear together changes walking. Injuries come on top of it. */
-export function outfitText(equipped) {
-  const { walk } = runnerStats(equipped);
+/** How all worn gear together changes walking for this runner. Endurance and injuries come on top of it. */
+export function outfitText(runner) {
+  const { walk: all, slow } = runnerStats(runner.equipped);
+  const walk = (all / slow) * liftedSlow(runner, slow);
   if (Math.round(walk * 100) === 100) return 'Your gear does not slow you down.';
   return `With this gear you walk ${change(walk, 'faster', 'slower')}.`;
 }
 
 // --- Comparing ---
 
-const NORMAL = 'Normal'; // what a piece without the stat gives
+/** What a piece without the stat gives. */
+const without = (key) => (key === 'extra' ? 'None' : 'Normal');
 
-/** The stat lines of `inst`, each with what `worn` has (`was`) and whether that makes it 'better', 'worse' or null. */
-export function compare(inst, worn, equipped = {}) {
-  const after = statLines(inst, equipped);
-  const before = statLines(worn, equipped);
+/** Whether the stat is 'better' or 'worse' than what was, just of an 'other' kind, or null if it is the same. */
+function changeFrom(was, { key, text, value }) {
+  const gain = value - (was?.value ?? 0);
+  if (Math.abs(gain) >= 1e-9) return gain > 0 ? 'better' : 'worse';
+  return key === 'opens' && was.text !== text ? 'other' : null;
+}
+
+/** The stat lines of `inst`, each with what `worn` has (`was`) and the `change`, as from changeFrom. */
+export function compare(inst, worn, runner = NOBODY) {
+  const after = statLines(inst, runner);
+  const before = statLines(worn, runner);
   const lost = before.filter(({ key }) => !after.some((other) => other.key === key))
-    .map(({ key, label }) => line(key, label, NORMAL, 0));
+    .map(({ key, label }) => line(key, label, without(key), 0));
   return [...after, ...lost].map((stat) => {
     const was = before.find(({ key }) => key === stat.key);
-    const gain = stat.value - (was?.value ?? 0);
-    const same = Math.abs(gain) < 1e-9;
-    return { ...stat, was: was?.text ?? NORMAL, change: same ? null : gain > 0 ? 'better' : 'worse' };
+    return { ...stat, was: was?.text ?? without(stat.key), change: changeFrom(was, stat) };
   });
 }
 
@@ -197,3 +211,64 @@ export function effectOf(id) {
   if (xp) return `+${xp} XP`;
   return [water && `+${water} water`, food && `+${food} food`].filter(Boolean).join(', ') || null;
 }
+
+// --- Skills ---
+
+const ALL_SKILLS = { ...SKILLS, ...MASTERIES };
+
+/** Each boost in words, by its name in the data. */
+const BOOSTS = {
+  search: 'faster searching',
+  load: 'faster loading',
+  slow: 'less slowdown from gear',
+  walk: 'faster walking',
+  drain: 'less food and water used',
+  reload: 'faster reloads',
+  acc: 'better aim',
+  recoil: 'less recoil',
+};
+
+const boostsText = (boosts) => listOf(boosts.map(([key, share]) => `${round(share * 100)}% ${BOOSTS[key]}`));
+
+function skillRow(state, id) {
+  const { name, text, first, max } = ALL_SKILLS[id];
+  const isSkill = id in SKILLS;
+  const { level, into, need } = skillLevel((isSkill ? state.skills : state.masteries)[id], first);
+  const guns = Object.values(GUNS).filter(({ type }) => type === id).map((gun) => gun.name);
+  return {
+    id, kind: isSkill ? 'skill' : 'mastery', name, level,
+    share: need ? into / need : 1,
+    now: level ? boostsText(Object.keys(max).map((key) => [key, boost(state, id, key)])) : `Up to ${boostsText(Object.entries(max))}`,
+    text: `Trained by ${lower(text)}${isSkill ? '' : ` with: ${guns.join(', ')}`}`,
+  };
+}
+
+/**
+ * The skills and then the masteries, as the Skills tab shows them: { id, kind, name, level, share, now, text }. `kind`
+ * is 'skill' or 'mastery', `share` how much of the way to the next level is done, `now` what it does now, or at level 0
+ * what it can come to, and `text` what trains it.
+ */
+export const skillRows = (state) => Object.keys(ALL_SKILLS).map((id) => skillRow(state, id));
+
+/** What the bar of a row shows, in words. */
+export const progressText = ({ level, share }) => (
+  level < MAX_LEVEL ? `${Math.floor(share * 100)}% of the way to level ${level + 1}` : 'Highest level');
+
+/** "Loot speed 3", for a level that was reached. */
+export const skillText = ({ id, level }) => `${ALL_SKILLS[id].name} ${level}`;
+
+/** The same for every skill and mastery that rose on a run, from its summary. */
+export const gainedSkills = ({ skills = {} }) => (
+  Object.keys(ALL_SKILLS).filter((id) => id in skills).map((id) => skillText({ id, level: skills[id] })));
+
+export const SKILLS_KEPT = 'Skills grow with use and are kept on death.';
+
+// --- Loading at home ---
+
+/** How full the loadout is shown: as it is packed now, and in its editor. */
+export const LOADOUT_NOW = 'as full as it is now';
+export const LOADOUT_LATER = 'As it will be once everything is loaded: your guns first, then the spare magazines.';
+
+/** How long magazines are still being loaded, with the time in words. */
+export const loadingText = (time) => `Loading: ${time} left`;
+export const stillLoadingText = (time) => `Magazines still loading: ${time}. Go takes them as they are.`;

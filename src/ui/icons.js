@@ -76,6 +76,7 @@ const ICONS = {
   // Interface.
   runner: '<circle cx="12" cy="5.2" r="2.8"/><path d="M8 10.5h8l1 6h-2l-.8 5h-4.4l-.8-5H7z"/>',
   stash: '<path d="M4 9l2-5h12l2 5v11H4zM4 9h16M9.5 13h5"/>',
+  skills: '<path d="M4 20v-5h4v5zM10 20v-9h4v9zM16 20V7h4v13zM4 10l6-6 3 2.5L17 3"/>',
   heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
   drop: '<path d="M12 3c4 5 6 8 6 11.5a6 6 0 0 1-12 0C6 11 8 8 12 3z"/>',
   lock: '<path d="M5.5 11h13v9h-13zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/>',

@@ -2,6 +2,7 @@
 
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
+import { gainedSkills } from '../sim/describe.js';
 import { label, rarityName } from '../sim/equipment.js';
 import { deathText, leftText } from '../sim/nowText.js';
 import { el } from './dom.js';
@@ -41,6 +42,12 @@ function foundList({ items, equipment }) {
     el('ul', { class: 'chips' }, finds.filter((find) => find.rarity === rarity).map(({ art, name }) => el('li', { class: 'chip' }, art, name))))));
 }
 
+/** The skills and masteries that rose, or nothing. */
+function gainedList(summary) {
+  const names = gainedSkills(summary);
+  return names.length > 0 && el('div', { class: 'gained' }, el('h3', {}, 'Skill levels gained'), el('ul', { class: 'chips' }, names.map((name) => el('li', { class: 'chip' }, name))));
+}
+
 function survived(summary) {
   const { value, cash, coins, streakCoins, xp, level, kills, streak } = summary;
   return [
@@ -53,6 +60,7 @@ function survived(summary) {
       stat('Guards beaten', number(kills)),
       stat('Safe runs in a row', number(streak))),
     level && el('p', { class: 'level-up' }, `Level ${level} reached`),
+    gainedList(summary),
     el('h3', {}, itemCount(summary) ? 'Brought home' : 'Nothing found this time'),
     foundList(summary),
   ];
@@ -73,6 +81,7 @@ function died(summary) {
     itemCount(summary) > 0 && foundList(summary),
     el('p', { class: 'kept-xp' }, `You keep the ${number(xp)} XP from this run`,
       level ? `, and reached level ${level}` : '', `. Guards beaten: ${number(kills)}.`),
+    gainedList(summary),
   ];
 }
 
@@ -81,8 +90,8 @@ function died(summary) {
  * `offer` for the main button: { label, act }, where act returns whether it worked.
  */
 export function showSummary(root, summary, onClose) {
-  const { out, map, leaving, tooDangerous, seconds, death, note, offer } = summary;
-  const why = out ? leaving && leftText(leaving, tooDangerous) : deathText(death);
+  const { out, map, leaving, seconds, death, note, offer } = summary;
+  const why = out ? leaving && leftText(leaving, summary) : deathText(death);
   const accept = offer && button(offer.label, () => { if (offer.act()) onClose(); }, 'main');
   root.replaceChildren(el('div', { class: `summary ${out ? 'safe' : 'dead'}` },
     el('div', { class: 'summary-head' },
@@ -97,8 +106,9 @@ export function showSummary(root, summary, onClose) {
 /** The short form for while run again is on, which leaves the rest of the screen usable. */
 export function showShortSummary(root, summary, onOpen, onClose) {
   const line = summaryLine(summary);
+  const gains = [`+${number(summary.xp)} XP`, summary.level && `level ${summary.level} reached`, ...gainedSkills(summary)].filter(Boolean);
   root.replaceChildren(el('div', { class: 'short-summary' },
     el('p', {}, el('b', {}, line[0].toUpperCase() + line.slice(1)), ' ',
-      el('span', { class: 'dim' }, `+${number(summary.xp)} XP${summary.level ? `, level ${summary.level} reached` : ''}`)),
+      el('span', { class: 'dim' }, gains.join(', '))),
     button('Details', onOpen), button('Close', onClose)));
 }

@@ -213,10 +213,11 @@ export function eatAndDrink(state) {
  * Rests at home: heals the body, charges cells and loads magazines, all at the same time. Meds that help are used
  * first, so any that were bought, stored or freed from the loadout just before are too, and again once fractures and zeroed
  * parts have mended, which a medkit may help further. That is at a whole tick, as when the game is open.
- * Nothing else that rest does makes a med of use. Does nothing during a run.
+ * Nothing else that rest does makes a med of use. Returns the level that Mag loading rose to, or null. Does nothing
+ * during a run.
  */
 export function recoverHome(state, seconds) {
-  if (state.run || !(seconds >= 0)) return;
+  if (state.run || !(seconds >= 0)) return null;
   for (let left = seconds; ;) {
     treatAtHome(state);
     const { mend } = restNeeded(state.body);
@@ -234,7 +235,7 @@ export function recoverHome(state, seconds) {
   for (const gun of [...carriedGuns(state), ...state.equipment]) {
     if (GUNS[gun.id]?.ammo === 'cell' && gun.loaded) chargeInGun(gun.loaded, seconds);
   }
-  loadAtHome(state, seconds);
+  return loadAtHome(state, seconds);
 }
 
 /** Charges a cell where it is, one round at a time. `charge` is the seconds towards the next round. */

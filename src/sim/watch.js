@@ -61,14 +61,21 @@ export function gunInHand({ run, equipped }) {
   return equipped.primary ?? equipped.sidearm;
 }
 
-/** What the rig holds for a gun: magazines or cells that are `full`, `part` full or `empty`, and `loose` rounds. */
+/**
+ * What the rig holds for a gun: magazines or cells that are `full`, `part` full or `empty`, the `rounds` in all of them
+ * out of the `size` that fits, and `loose` rounds.
+ */
 export function spareAmmo(rig, gun) {
-  const spare = { full: 0, part: 0, empty: 0, loose: 0 };
+  const spare = { full: 0, part: 0, empty: 0, rounds: 0, size: 0, loose: 0 };
   for (const { id, n, rounds } of rigStacks(rig)) {
     const { type, ammo, rounds: size } = ITEMS[id];
     if (ammo !== GUNS[gun.id].ammo) continue;
     if (type === 'ammo') spare.loose += n;
-    else for (const count of rounds) spare[count === size ? 'full' : count ? 'part' : 'empty'] += 1;
+    else {
+      for (const count of rounds) spare[count === size ? 'full' : count ? 'part' : 'empty'] += 1;
+      spare.rounds += rounds.reduce((sum, count) => sum + count, 0);
+      spare.size += size * n;
+    }
   }
   return spare;
 }

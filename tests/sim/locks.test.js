@@ -9,6 +9,7 @@ import { gearStats, makeGear, makeGun, runnerStats, sellPrice } from '../../src/
 import { setAgain } from '../../src/sim/home.js';
 import { canOpen } from '../../src/sim/locks.js';
 import { rarityOf } from '../../src/sim/pack.js';
+import { leftText } from '../../src/sim/nowText.js';
 import { beginRun, stepRun, willFindDanger } from '../../src/sim/run.js';
 import { newSearch, openingTime, searchTime } from '../../src/sim/search.js';
 import { areaStatus } from '../../src/sim/watch.js';
@@ -205,7 +206,6 @@ test('areaStatus tells locks from everything opened', () => {
   assert.deepEqual(status(tool('tool1'), [0]), ['open', '1 of 3 opened', false, 2]);
   assert.deepEqual(status(tool('tool1'), [0, 1]), ['locks', 'Only locked ones left', false, 1]);
   assert.deepEqual(status(tool('tool1'), [0, 1, 2]), ['done', 'Everything opened', false, 0]);
-
 });
 
 test('a map with nothing but locks sends the runner home, and run again says why', () => {
@@ -225,6 +225,23 @@ test('a map with nothing but locks sends the runner home, and run again says why
   assert.equal(home([]).state.againOff, 'The last run found nothing to open.');
 });
 
+test('on the way out with only locks left the runner says so, then and afterwards', () => {
+  const leaving = (containers, worn = null) => {
+    const state = crafted({ containers, worn });
+    play(state, ({ run }) => run.leaving && run.target === 'exit');
+    const { now } = state.run;
+    play(state);
+    return [now, leftText(state.last.leaving, state.last)];
+  };
+  const [open, locked] = [{}, { x: 35, locked: true }];
+  const locks = ['Heading out: only locked ones left', 'Headed out: only locked ones left'];
+  assert.deepEqual(leaving([open, locked]), locks);
+  assert.deepEqual(leaving([locked]), locks);
+  const nothing = ['Heading out: nothing left to open', 'Headed out: nothing left to open'];
+  assert.deepEqual(leaving([open, locked], tool('tool1')), nothing);
+  assert.deepEqual(leaving([open, { area: 3, x: 90, y: 60, locked: true }]), nothing, 'what is in an area that is not open yet does not count');
+});
+
 const brutes = (area, x) => ({ id: 90, area, x, y: 38, done: false, guards: ['riot', 'riot'].map((kind) => ({ kind, hp: GUARDS[kind].hp })) });
 
 test('guards round nothing but locks do not make an area too dangerous', () => {
@@ -237,6 +254,15 @@ test('guards round nothing but locks do not make an area too dangerous', () => {
   const state = crafted({ containers: [{}, ...containers], groups: [brutes(1, 136)], change });
   play(state);
   assert.deepEqual([state.last.leaving, state.last.tooDangerous], ['clear', false]);
+});
+
+test('with locks and danger left, the summary and run again name the same reason', () => {
+  const containers = [{ locked: true }, { area: 1, x: 90 }];
+  const state = crafted({ containers, groups: [brutes(1, 136)], change: (s) => { s.xp = 100; } });
+  setAgain(state, true);
+  play(state);
+  assert.equal(leftText(state.last.leaving, state.last), 'Headed out: every open area left was too dangerous');
+  assert.deepEqual([state.again, state.againOff], [false, 'Every open area is too dangerous with this gear.']);
 });
 
 test('a worn runner does not leave an area because of what is locked in it', () => {

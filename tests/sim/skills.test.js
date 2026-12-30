@@ -10,6 +10,8 @@ import { place } from '../../src/sim/grid.js';
 import { checkGo, go } from '../../src/sim/home.js';
 import { beginRun, finishRun, stepRun, turnsBack } from '../../src/sim/run.js';
 import { identifyingTime, newSearch, openingTime, searchTime } from '../../src/sim/search.js';
+import { load } from '../../src/state/save.js';
+import { advance } from '../../src/state/clock.js';
 import { boost, handlingOf, skillLevel, train } from '../../src/sim/skills.js';
 import { progress } from '../../src/sim/watch.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
@@ -340,4 +342,36 @@ test('nothing on the map can be reached before turnsBack stops looking, even wit
       assert.equal(state.run.phase, 'walk', `seed ${seed}: ${state.run.phase} after ${state.run.t}`);
     }
   }
+});
+
+// --- What the player is told ---
+
+test('the summary has the highest level each skill reached on the run, and nothing if there is none', () => {
+  const state = searcher(['cloth', 'cloth']);
+  state.skills.loot = pointsFor('loot', 1) - 0.01;
+  while (state.run.search.next !== null) stepRun(state);
+  assert.deepEqual(finishRun(state, 'dead').skills, { loot: 1 });
+  assert.equal('skills' in finishRun(walker(), 'out'), false);
+});
+
+test('levels gained on a run are kept in a save, without those this version does not know', () => {
+  const state = walker();
+  state.run.tally.skills = { loot: 2, juggling: 4 };
+  state.last = { ...finishRun(walker(), 'out'), skills: { smg: 1, juggling: 3 } };
+  const loaded = load({ getItem: () => JSON.stringify(state), setItem() {} }, state.at).state;
+  assert.deepEqual([loaded.run.tally.skills, loaded.last.skills], [{ loot: 2 }, { smg: 1 }]);
+});
+
+test('a level gained by loading at home is told once in an open tab, and only counted while closed', () => {
+  const home = () => {
+    const state = newState(1, 0);
+    Object.assign(state.items, { m_pistol: 3, r_pistol: 300 }); // 40 rounds are level 1
+    return state;
+  };
+  const [open, closed] = [home(), home()];
+  const events = advance(open, 60_000, true);
+  assert.deepEqual(events, [{ type: 'skill', id: 'mags', level: 1, atHome: true }]);
+  assert.deepEqual(advance(closed, 60_000, false), []);
+  assert.equal(closed.skills.mags, open.skills.mags);
+  assert.equal(skillLevel(closed.skills.mags, SKILLS.mags.first).level, 1);
 });

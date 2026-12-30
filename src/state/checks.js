@@ -136,6 +136,7 @@ export function dropUnknown({ items, filled, seen, equipped, equipment, loadout,
   dropKeys(filled, (id) => MAG_IDS.includes(id));
   dropKeys(skills, (id) => Object.hasOwn(SKILLS, id));
   dropKeys(masteries, (id) => Object.hasOwn(MASTERIES, id));
+  for (const levels of [last?.skills, run?.tally.skills]) dropKeys(levels, (id) => Object.hasOwn(SKILLS, id) || Object.hasOwn(MASTERIES, id));
   const stacks = [
     loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig, run?.inGuns,
   ];

@@ -410,6 +410,7 @@
   color: var(--dim);
   font-size: 13px;
   font-stretch: 78%;
+  font-variant-numeric: tabular-nums;
 }
 
 .gun.low .loaded {

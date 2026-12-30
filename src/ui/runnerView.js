@@ -2,11 +2,13 @@
 // them. During a run its screen takes over, and afterwards the summary, until it is closed.
 
 import { MAPS } from '../data/maps.js';
+import { stillLoadingText } from '../sim/describe.js';
 import { checkGo, go, healedText, kitOffered, refill, takeKit, usedBeforeText } from '../sim/home.js';
 import { againButton, whyOff } from './againButton.js';
 import { announcer } from './announcer.js';
 import { bodyPanel, remedyList } from './bodyPanel.js';
-import { el, setAttr, show } from './dom.js';
+import { el, setAttr, setText, show } from './dom.js';
+import { timeLeft } from './format.js';
 import { gearPanel } from './gearPanel.js';
 import { loadoutPanel } from './loadoutPanel.js';
 import { ordersPanel } from './ordersPanel.js';
@@ -16,25 +18,28 @@ import { showShortSummary, showSummary } from './summary.js';
 
 const MAP = MAPS.blocks; // the only one so far
 
-/** Go, the free kit when it is offered, and run again, with why Go is refused or would come to nothing. */
+/** Go, the free kit when it is offered, and run again, with why Go is refused, would come to nothing or takes half-full magazines. */
 function dock(ctx) {
   const why = warning('why');
   why.id = 'go-why';
+  const loading = el('p', { class: 'still-loading', id: 'go-loading' });
   const goButton = el('button', { type: 'button', class: 'go', onclick: () => ctx.act(go, MAP.id) },
     el('b', {}, 'Go'), ' ', el('span', {}, MAP.name));
   const kit = button('Take the free kit', () => ctx.act(takeKit), 'go kit');
   const again = againButton(ctx, 'again-reason');
-  const node = el('div', { class: 'dock' }, why, el('div', { class: 'dock-row' }, again.button, goButton, kit), again.reason);
+  const node = el('div', { class: 'dock' }, why, loading, el('div', { class: 'dock-row' }, again.button, goButton, kit), again.reason);
 
   node.update = (check) => {
     const offered = kitOffered(ctx.state);
     const said = check.why ?? check.warning;
+    const isLoading = check.ok && check.loadingLeft;
     why.update(said);
+    setText(loading, isLoading ? stillLoadingText(timeLeft(check.loadingLeft)) : '');
     // Without a gun to go with, the kit takes the place of Go.
     show(goButton, check.ok || !offered);
     goButton.classList.toggle('blocked', !check.ok);
     goButton.classList.toggle('risky', Boolean(check.warning));
-    setAttr(goButton, 'aria-describedby', said ? why.id : null);
+    setAttr(goButton, 'aria-describedby', [said && why.id, isLoading && loading.id].filter(Boolean).join(' ') || null);
     show(kit, offered);
     node.classList.toggle('both', check.ok && offered);
     again.update();

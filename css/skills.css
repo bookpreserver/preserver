@@ -1,0 +1,36 @@
+/* The Skills tab. */
+
+.skill {
+  padding: 8px 12px 9px;
+  background: var(--panel);
+  border-left: 4px solid var(--lime);
+}
+
+.skill-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.skill-level {
+  flex: none;
+}
+
+.skill .bar {
+  margin: 4px 0 5px;
+}
+
+.skill-now {
+  font-stretch: 88%;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.skill-text {
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 13px;
+  font-stretch: 88%;
+  line-height: 1.3;
+}

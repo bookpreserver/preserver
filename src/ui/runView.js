@@ -2,7 +2,7 @@
 // here but run again, since the runner decides everything.
 
 import { MAPS } from '../data/maps.js';
-import { isTooDangerous, leavingText } from '../sim/nowText.js';
+import { leavingText, whatIsLeft } from '../sim/nowText.js';
 import { titleOf } from '../sim/search.js';
 import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
@@ -131,7 +131,7 @@ function mapPanel(ctx, box) {
     const { run } = ctx.state;
     if (!fx.samples.length) node.play([]);
     canvas.setAttribute('aria-label', `Map of ${MAPS[run.map].name}`);
-    const lines = areaStatus(ctx.state).map(({ name, text, groups }) => `${name}: ${text}. Guard groups left: ${groups}.`);
+    const lines = areaStatus(ctx.state).map(({ name, text, locked, groups }) => `${name}: ${text}. Locked: ${locked}. Guard groups left: ${groups}.`);
     lines.push('The exit is in the middle, between the four areas.');
     if (facts.childElementCount !== lines.length) facts.replaceChildren(...lines.map(() => el('li')));
     lines.forEach((line, i) => setText(facts.children[i], line));
@@ -316,7 +316,7 @@ export function runView(ctx) {
     setText(coins, number(run.found.coins));
     map.update();
     setText(now, run.now);
-    const reason = run.leaving && leavingText(run.leaving, isTooDangerous(run));
+    const reason = run.leaving && leavingText(run.leaving, whatIsLeft(run));
     node.classList.toggle('leaving', Boolean(reason));
     if (show(why, reason && run.now !== reason)) setText(why, reason);
     body.update(state);

@@ -12,7 +12,7 @@ import { packValue } from '../sim/pack.js';
 import { gunInHand, searchView, spareAmmo, squares } from '../sim/watch.js';
 import { meter, readout } from './bodyPanel.js';
 import { el, setAttr, setText, show } from './dom.js';
-import { number, shortMoney } from './format.js';
+import { number, outOf, shortMoney } from './format.js';
 import { EMPTY } from './gearPanel.js';
 import { gridView, stacksIn } from './gridView.js';
 import { icon } from './icons.js';
@@ -45,15 +45,16 @@ export function vitals() {
   return node;
 }
 
-const MAG_WORDS = { full: 'full', part: 'part full', empty: 'empty' };
+const CELL_WORDS = { full: 'full', part: 'part full', empty: 'empty' };
 
 function spareText(rig, gun) {
   const spare = spareAmmo(rig, gun);
   const { ammo } = GUNS[gun.id];
-  const holder = ammo === 'cell' ? 'Cells' : 'Mags';
-  const mags = Object.keys(MAG_WORDS).filter((key) => spare[key]).map((key) => `${spare[key]} ${MAG_WORDS[key]}`);
+  const cells = Object.keys(CELL_WORDS).filter((key) => spare[key]).map((key) => `${spare[key]} ${CELL_WORDS[key]}`);
   const loose = `${spare.loose ? number(spare.loose) : 'No'} loose ${ammo === 'shell' ? 'shells' : 'rounds'}`;
-  return [ammo !== 'shell' && `${holder}: ${mags.join(', ') || 'none'}`, ammo !== 'cell' && loose].filter(Boolean);
+  if (ammo === 'cell') return [`Cells: ${cells.join(', ') || 'none'}`];
+  if (ammo === 'shell') return [loose];
+  return [`Mags: ${spare.size ? outOf(spare.rounds, spare.size) : 'none'}`, loose];
 }
 
 /** The gun in use, what is loaded and what is left for it. */
@@ -75,7 +76,7 @@ export function gunPanel() {
     setAttr(name, 'class', gun && `rarity-${gun.rarity}`);
     const { size = 0, rounds = 0 } = gun?.loaded ?? {};
     const isReloading = state.run.fight?.runner.reloading;
-    setText(loaded, isReloading ? 'Reloading' : gun ? `${rounds}/${size}` : '');
+    setText(loaded, isReloading ? 'Reloading' : gun ? outOf(rounds, size) : '');
     show(level, gun);
     level.update(size ? rounds / size : 0);
     node.classList.toggle('low', Boolean(gun) && !rounds);
@@ -128,9 +129,9 @@ const MOST_STATS = 3;
 const GUN_STATS = ['dmg', 'rate', 'acc'];
 
 /** What a worn piece is and does, as `pickedLine` takes it. */
-function wordsForWorn(slot, inst, isInHand) {
+function wordsForWorn(slot, inst, isInHand, state) {
   if (!inst) return { name: '', rest: `${SLOT_NAMES[slot]}: nothing` };
-  const lines = statLines(inst);
+  const lines = statLines(inst, state);
   const stats = GUNS[inst.id]
     ? GUN_STATS.map((key) => lines.find((line) => line.key === key)).map(({ label: name, text }, i) => `${i ? name.toLowerCase() : name} ${text}`)
     : lines.slice(0, MOST_STATS).map(({ label: name, text }) => `${name}: ${text}`);
@@ -144,20 +145,16 @@ export function wornPanel() {
   const slots = Object.keys(SLOT_NAMES);
   const grid = gridView({ label: 'Worn gear' });
   const node = el('div', { class: 'worn' }, grid);
-  const drawn = {}; // the stack of each slot, made anew only when it changes, since this runs all the time
   node.grid = grid;
   node.update = (state) => {
     const hand = gunInHand(state);
     const stacks = slots.map((slot, x) => {
       const inst = state.equipped[slot] ?? null;
       const isInHand = Boolean(inst) && inst === hand;
-      if (drawn[slot]?.inst !== inst || drawn[slot].isInHand !== isInHand) {
-        drawn[slot] = {
-          key: `${slot} ${inst?.uid}`, x, y: 0, w: 1, h: 1, n: 1, known: true, isTile: true, isVacant: !inst, isInHand, inst,
-          id: inst?.id ?? EMPTY[slot], rarity: inst?.rarity, words: wordsForWorn(slot, inst, isInHand),
-        };
-      }
-      return drawn[slot];
+      return {
+        key: `${slot} ${inst?.uid}`, x, y: 0, w: 1, h: 1, n: 1, known: true, isTile: true, isVacant: !inst, isInHand, inst,
+        id: inst?.id ?? EMPTY[slot], rarity: inst?.rarity, words: wordsForWorn(slot, inst, isInHand, state),
+      };
     });
     grid.update({ of: 'worn', w: slots.length, h: 1, stacks });
   };

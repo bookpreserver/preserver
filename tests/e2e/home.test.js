@@ -945,11 +945,11 @@ const wearing = (worn) => (state) => {
 atBothSizes('each worn piece shows its main stats on its tile, and an empty slot none', () => ({
   state: game(wearing({ primary: ['arifle', 0], armor: ['armor3', 0], backpack: ['backpack3', 0] })),
 }), async (page) => {
-  const { equipped } = await saved(page);
-  await seen(page.getByText(outfitText(equipped)));
+  const state = await saved(page);
+  await seen(page.getByText(outfitText(state)));
   for (const [slot, name] of [['primary', /^Primary/], ['armor', /^Armor/], ['backpack', /^Backpack/]]) {
     const tile = page.locator('button.slot').filter({ hasText: name });
-    const { rows, said } = glance(equipped[slot]);
+    const { rows, said } = glance(state.equipped[slot], state);
     assert.deepEqual(await tile.locator('.slot-stat').evaluateAll((nodes) => nodes.map((node) => [...node.children].map((part) => part.textContent))), rows);
     await seen(page.getByRole('button', { name: said, includeHidden: false }));
   }

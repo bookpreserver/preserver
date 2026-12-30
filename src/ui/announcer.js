@@ -1,8 +1,9 @@
 // What the Runner tab says aloud about a run: only what is worth interrupting for.
 
 import { ITEMS } from '../data/items.js';
+import { skillText } from '../sim/describe.js';
 import { definition, rarityName } from '../sim/equipment.js';
-import { deathText, isTooDangerous, leavingText } from '../sim/nowText.js';
+import { deathText, leavingText, whatIsLeft } from '../sim/nowText.js';
 import { el } from './dom.js';
 import { isGood } from './gridView.js';
 import { PART_NAMES } from './parts.js';
@@ -15,7 +16,7 @@ function newsOf(events, { run, last }) {
   const latest = (type) => events.findLast((event) => event.type === type);
   const end = latest('finished');
   if (end) return { text: end.out ? 'Back safe.' : `Your runner died. ${deathText(last.death)}.`, repeats: true };
-  if (latest('leaving')) return { text: leavingText(latest('leaving').reason, isTooDangerous(run)), repeats: true };
+  if (latest('leaving')) return { text: leavingText(latest('leaving').reason, whatIsLeft(run)), repeats: true };
   if (latest('fight') && run.fight) return { text: run.now, repeats: true };
   const wound = events.findLast(({ type, injuries }) => type === 'hurt' && injuries.length);
   if (wound) {
@@ -23,7 +24,10 @@ function newsOf(events, { run, last }) {
     return { text: `Hurt: ${names}, ${PART_NAMES[wound.part].toLowerCase()}`, repeats: false };
   }
   const find = events.findLast(({ type, rarity }) => type === 'identified' && isGood(rarity));
-  if (!find) return null;
+  if (!find) {
+    const risen = latest('skill');
+    return risen ? { text: skillText(risen), repeats: false } : null;
+  }
   const { name } = ITEMS[find.id] ?? definition(find.id);
   return { text: `${rarityName(find.rarity)} find: ${name}${find.kept ? '' : ', left behind, no room'}`, repeats: true };
 }

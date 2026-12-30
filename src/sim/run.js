@@ -21,7 +21,7 @@ import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
 import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, nextSwap, rigStacks, RIG_TYPES, swapMag, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
-import { boost, handlingOf, train } from './skills.js';
+import { boost, handlingOf, liftedSlow, train } from './skills.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { findWay, follow, isAtExit, isQuiet, lengthOf, metOn, nearOf, staysFree, watching } from './wayOut.js';
 import { gainXp, levelOf } from './xp.js';
@@ -116,7 +116,7 @@ export function turnsBack(state, mapId, supplies) {
 export function willFindDanger(state) {
   const trial = structuredClone(state); // the run's randomness is in it, so this is what will happen
   while (trial.run && !trial.run.leaving && !trial.run.target) stepRun(trial);
-  return Boolean(trial.run) && (trial.run.leaving === 'worn' || text.isTooDangerous(trial.run));
+  return Boolean(trial.run) && (trial.run.leaving === 'worn' || text.whatIsLeft(trial.run).tooDangerous);
 }
 
 /** Advances the run by one tick and returns what happened, for the screen. */
@@ -202,7 +202,7 @@ const goalOf = (run) => (run.target === 'exit' ? MAPS[run.map].exit : spot(targe
 function speedOf(state) {
   const { stats } = state.run;
   const slow = stats.slow ?? 1; // not in runs saved before skills
-  const lifted = (1 - (1 - slow) * (1 - boost(state, 'strength', 'slow'))) / slow;
+  const lifted = liftedSlow(state, slow) / slow;
   return RULES.walk * stats.walk * (1 + boost(state, 'endurance', 'walk')) * lifted * penalties(state.body).walk;
 }
 
@@ -567,7 +567,7 @@ function wayOutText(run) {
   const near = !meets && avoidsGuards(run) && nearOf(run.pos, watching(run));
   if (near) return text.backingAwayText(near);
   const group = points.length > 1 && run.groups.find(({ id, done }) => id === round && !done);
-  return group ? text.goingRoundText(group) : text.leavingText(run.leaving, text.isTooDangerous(run));
+  return group ? text.goingRoundText(group) : text.leavingText(run.leaving, text.whatIsLeft(run));
 }
 
 /**
@@ -659,7 +659,9 @@ function award(state, n, events) {
 
 function trainOn(state, skill, points, events) {
   const level = train(state, skill, points);
-  if (level) events.push({ type: 'skill', id: skill, level });
+  if (!level) return;
+  (state.run.tally.skills ??= {})[skill] = level; // the levels reached, for the summary
+  events.push({ type: 'skill', id: skill, level });
 }
 
 const isForRig = ({ id, inst }) => !inst && RIG_TYPES.includes(ITEMS[id].type);
