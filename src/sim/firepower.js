@@ -89,13 +89,13 @@ export function killTime({ dps, ap, pierce, ramp }, guards, least = 0) {
 }
 
 /**
- * Seconds to bring the guards down on average with what is loaded, or Infinity if that is not enough. Each takes a
- * pull of the trigger at least.
+ * Seconds until the shot that brings the last guard down, on average with what is loaded, or Infinity if that is not
+ * enough. Each guard takes a pull of the trigger at least, and the first pull is at once.
  */
 export function finishTime(inst, guards, { stats, body, handling: handlingFor }) {
   const gun = gunStats(inst);
   const { rounds } = inst.loaded;
   const dps = damageOf(gun, stats, body, handlingFor(gun), rounds) / gun.rate;
   const time = killTime(poweredBy(gun, dps), guards, gun.rate);
-  return time <= pullsFrom(gun, rounds) * gun.rate + 1e-9 ? time : Infinity;
+  return time <= pullsFrom(gun, rounds) * gun.rate + 1e-9 ? Math.max(0, time - gun.rate) : Infinity;
 }

@@ -42,32 +42,14 @@ function countAll({ items, filled }) {
 }
 
 /**
- * What the guns may have held at the start of a run that was saved without it. Where that is not known, it is what
- * leaves the least to be found: shells never leave a gun but by firing, and of the magazines that fit, one full one of
- * the size there are more of now, or else of the size in the gun.
+ * What the runner has beyond what they set out with, also in their guns, since magazines go in and out of those. A run
+ * saved without what the guns held at the start leaves the guns out, so it may list a magazine that came out of one.
  */
-function guessLoads({ run, equipped }) {
-  const { brought: { pack, rig }, kitLoad } = run;
-  const now = unpack([...packItems(run.pack), ...rigStacks(run.rig), ...gunLoads(equipped)]).items;
-  const before = unpack([...pack, ...rig]).items;
-  return carriedGuns({ equipped }).filter(({ loaded }) => loaded).map((gun) => {
-    if (gun.kit) return loadStack(gun, kitLoad);
-    const own = loadStack(gun, gun.loaded);
-    if (!own.rounds) return own;
-    const { ammo } = GUNS[gun.id];
-    const extra = (id) => (now[id] ?? 0) - (before[id] ?? 0);
-    const id = [own.id, ...MAG_IDS.filter((mag) => ITEMS[mag].ammo === ammo)].reduce((a, b) => (extra(b) > extra(a) ? b : a));
-    add(before, id, 1);
-    return { id, n: 1, rounds: [ITEMS[id].rounds] };
-  });
-}
-
-/** What the runner has beyond what they set out with, also in their guns, since magazines go in and out of those. */
 function gained({ run, equipped }) {
-  const { brought, inGuns = guessLoads({ run, equipped }) } = run;
-  const before = countAll(unpack([...brought.pack, ...brought.rig, ...inGuns]));
-  const after = Object.entries(countAll(unpack([...packItems(run.pack), ...rigStacks(run.rig), ...gunLoads(equipped)])));
-  return Object.fromEntries(after.map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
+  const { brought, inGuns } = run;
+  const before = countAll(unpack([...brought.pack, ...brought.rig, ...inGuns ?? []]));
+  const after = countAll(unpack([...packItems(run.pack), ...rigStacks(run.rig), ...inGuns ? gunLoads(equipped) : []]));
+  return Object.fromEntries(Object.entries(after).map(([id, n]) => [id, n - (before[id] ?? 0)]).filter(([, n]) => n > 0));
 }
 
 /** Takes kit rounds that are no longer loose out of the player's own gun, which started the run empty. */

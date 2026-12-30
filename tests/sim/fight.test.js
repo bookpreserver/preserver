@@ -127,6 +127,8 @@ function dryRifle({ hp, rounds = 9, seed = 1, spares = [mags('m_light', 30, 30)]
 }
 
 const PISTOL_PULL = GUNS.pistol.dmg * GUNS.pistol.acc * (1 + GUNS.pistol.crit); // what a shot does on average
+/** The most health that the pistol takes on average before this many seconds are up. The first shot takes no time. */
+const pistolTakes = (seconds) => (1 + seconds / GUNS.pistol.rate) * PISTOL_PULL;
 
 test('a dry rifle is dropped for a loaded pistol when a guard is nearly beaten, then reloaded', () => {
   const orders = new Set();
@@ -157,7 +159,7 @@ test('against a fresh group a dry rifle is reloaded, however full the pistol is'
 test('the pistol is drawn if, with the draw, it should finish the guards sooner than the reload, with what is in it', () => {
   const first = (options) => runnerActions(play(dryRifle(options), (seen) => runnerActions(seen).length, 0.01))[0];
   const { reload } = GUNS.arifle;
-  const most = (seconds) => ((seconds - B.fight.switch) / GUNS.pistol.rate) * PISTOL_PULL;
+  const most = (seconds) => pistolTakes(seconds - B.fight.switch);
   assert.deepEqual([0.99, 1.01].map((share) => first({ hp: most(reload * 1.25) * share })), ['switch', 'reload']);
   const slow = { ...UNTOUCHABLE, reload: 2 };
   assert.deepEqual([0.99, 1.01].map((share) => first({ hp: most(reload * 2.5) * share, stats: slow })), ['switch', 'reload']);
@@ -171,7 +173,10 @@ test('the pistol is drawn if, with the draw, it should finish the guards sooner 
     return runnerActions(play(ctx, (seen) => runnerActions(seen).length, 0.01))[0];
   };
   assert.deepEqual([weak(1), weak(1, guard('drone', 5)), weak(2, guard('drone', 5)), weak(1, guard('drone', 0))], ['switch', 'reload', 'switch', 'switch']);
-  assert.equal(weak(9, guard('drone', 5), guard('drone', 5)), 'reload', 'three shots take longer than the reload');
+  // Each needs a shot, and the first is fired as soon as the pistol is out: three are done before the reload, five are not.
+  const drones = (n) => Array.from({ length: n }, () => guard('drone', 5));
+  assert.deepEqual([weak(9, ...drones(2)), weak(9, ...drones(4))], ['switch', 'reload']);
+  assert.equal(weak(9, ...drones(1), guard('drone', 0)), 'switch');
   assert.deepEqual([1, 2].map((seed) => first({ hp: 30, seed })), ['switch', 'switch'], 'no dice');
 });
 
@@ -182,7 +187,7 @@ test('a pump shotgun counts the shells it needs before it fires again, or those 
     group.guards[0].hp = hp;
     return runnerActions(play(ctx, (seen) => runnerActions(seen).length, 0.01))[0];
   };
-  const most = (shellsNeeded) => ((GUNS.pump.reload * shellsNeeded - B.fight.switch) / GUNS.pistol.rate) * PISTOL_PULL;
+  const most = (shellsNeeded) => pistolTakes(GUNS.pump.reload * shellsNeeded - B.fight.switch);
   const { minShells } = B.fight;
   assert.deepEqual([first(most(minShells) * 0.99), first(most(minShells) * 1.01)], ['switch', 'reload']);
   assert.equal(first(most(minShells) * 0.99, 1), 'reload', 'the only shell is in sooner');
@@ -215,7 +220,7 @@ test('the runner switches to a sidearm that first needs a reload', () => {
 test('with the sidearm out, the same question decides whether to go on with it', () => {
   const { reload } = GUNS.arifle;
   // The way back takes a draw too.
-  const most = ((B.fight.switch + reload * 1.25) / GUNS.pistol.rate) * PISTOL_PULL;
+  const most = pistolTakes(B.fight.switch + reload * 1.25);
   const next = (hp) => {
     const { ctx, group } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('arifle', 0), sidearm: gunOf('pistol', 99) });
     play(ctx, (seen) => byRunner(seen).length);

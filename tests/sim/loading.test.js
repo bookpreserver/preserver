@@ -724,31 +724,22 @@ test('a magazine or cell swapped out of a gun is not found, and what is found co
   assert.deepEqual(dead.last.items, {});
 });
 
-test('a run saved before it was noted what the guns held lists nothing that was not found', () => {
-  const start = () => {
-    const state = outWith(['arifle'], { arifle: 5 }, [{ id: 'm_light', n: 2, rounds: [30, 0] }]);
-    state.equipped.primary.loaded.size = ITEMS.m_light_x.rounds;
-    delete state.run.inGuns;
-    return state;
-  };
+test('a run saved before it was noted what the guns held ends with a sound summary and everything brought home', () => {
+  const start = () => outWith(['arifle'], { arifle: 5 }, [{ id: 'm_light', n: 2, rounds: [30, 0] }]);
   const add = (id, rounds) => ({ run, equipped }) => addToRig(run.rig, id, 1, [equipped.primary], [rounds]);
-  assert.deepEqual(foundAfter(start()), {});
-  assert.deepEqual(foundAfter(start(), add('m_light_x', 0)), { m_light_x: 1 });
-  assert.deepEqual(foundAfter(start(), add('m_pistol', 9)), { m_pistol: 1, r_pistol: 9 });
-
-  // Two guns that share magazines: the one that was in the SMG is in the rig, and the pistol still has its own.
-  const two = outWith(['smg', 'pistol'], { smg: 5, pistol: 18 }, [{ id: 'm_pistol', n: 1, rounds: [18] }]);
-  two.equipped.primary.loaded.size = ITEMS.m_pistol_x.rounds;
-  delete two.run.inGuns;
-  assert.deepEqual(foundAfter(two), {});
-
-  // What the kit gun held is known, so whatever else it has now was found.
-  const kit = outWith(['pistol'], { pistol: 18 }, []);
-  kit.equipped.sidearm.kit = true;
-  kit.run.kitLoad = { size: 18, rounds: 18 };
-  delete kit.run.inGuns;
-  assert.deepEqual(foundAfter(kit, ({ run, equipped: { sidearm } }) => {
-    addToRig(run.rig, 'm_pistol_x', 1, [sidearm], [36]);
-    swapMag(run.rig, sidearm);
-  }), { m_pistol_x: 1, r_pistol: 36 });
+  for (const change of [undefined, add('m_light_x', 0), add('m_pistol', 9)]) {
+    const [old, noted] = [start(), start()];
+    delete old.run.inGuns;
+    const found = foundAfter(old, change);
+    foundAfter(noted, change);
+    assert.ok(Object.values(found).every((n) => Number.isInteger(n) && n > 0), JSON.stringify(found));
+    assert.ok(old.last.value >= 0);
+    for (const key of ['items', 'filled', 'cells', 'equipped']) assert.deepEqual(old[key], noted[key], key);
+  }
+  const plain = start();
+  delete plain.run.inGuns;
+  const loaded = plain.equipped.primary.loaded.rounds;
+  foundAfter(plain);
+  assert.equal(plain.items.m_light, 2);
+  assert.equal(plain.filled.m_light.reduce((sum, n) => sum + n, 0) + plain.equipped.primary.loaded.rounds + plain.items.r_light, 30 + loaded + 1);
 });
