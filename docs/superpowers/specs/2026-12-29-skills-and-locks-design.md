@@ -59,7 +59,7 @@ Using something makes you a little better at it, as in Tarkov. Boosts are small:
   - Go works before it is done: magazines go along as full as they are and the rest of the rounds loose. A line beside Go says so. Run again waits until the loadout's magazines are full. **(call)**
   - Magazines keep their rounds in storage. Taking rounds out again is not needed. **(call)**
 - **Empty reloads are slower.** Running a gun dry takes about 25% longer to reload than swapping with a round still in the chamber. **(call)** So the runner swaps in a fuller magazine between fights.
-- **Drawing the sidearm.** If the gun runs dry mid-fight and a loaded sidearm is quicker than the reload, the runner draws it. **(call)**
+- **Drawing the sidearm.** If the gun runs dry mid-fight, the runner draws a loaded sidearm if what is in it should finish the guards sooner than the reload takes, drawing included, or if the gun cannot be reloaded. Otherwise they reload. **(call)**
 - **Recoil.** Fast-firing guns lose some aim over a long burst and get it back in a pause. The runner fires in shorter bursts at far or well-armored guards only if that proves better in testing. **(call)**
 - **Shotguns** still load shell by shell; the runner can stop loading to shoot. **Cells** still charge only at home.
 - The runner decides all of this by themselves.

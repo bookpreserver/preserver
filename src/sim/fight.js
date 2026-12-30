@@ -8,11 +8,11 @@ import { GUNS } from '../data/guns.js';
 import { GUARDS } from '../data/guards.js';
 import { chance, next } from './rng.js';
 import { gunStats } from './equipment.js';
+import { aimOf, canFire, finishTime, FISTS, reloadTimeNow } from './firepower.js';
 import { canReload, loadShell, swapMag } from './rig.js';
-import { deathCause, hit, penalties } from './body.js';
+import { deathCause, hit } from './body.js';
 
 const { fight: RULES, perk: PERK } = B;
-export const FISTS = { ...RULES.fists, ap: 0, crit: 0, recoil: 0, pellets: 1, burst: 1, use: 0, perks: new Set() };
 
 /** The fight's own state. The caller marks the group done when it is over. */
 export function startFight(group) {
@@ -89,37 +89,26 @@ function nextAction({ runner, timers }, { guards }) {
 
 // --- The runner ---
 
-const canFire = (gun) => Boolean(gun) && (gun.loaded?.rounds ?? 0) >= GUNS[gun.id].use;
-
-/** Seconds to reload a gun with these stats, from gunStats. `isEmpty`: it cannot fire. For a tube, seconds per shell. */
-export function reloadTime(gun, stats, body, handling, isEmpty) {
-  const slower = isEmpty && !gun.tube ? RULES.emptyReload : 1;
-  return gun.reload * slower * stats.reload * (1 - handling.reload) * penalties(body, gun.perks.has('steady')).reload;
-}
-
-/** The same for one of the runner's guns as it is now. */
-export function reloadTimeNow(inst, { stats, body, handling }) {
-  const gun = gunStats(inst);
-  return reloadTime(gun, stats, body, handling(gun), !canFire(inst));
-}
-
-/** The chance that a shot hits, with `kick` lost to recoil. */
-export function aimOf(gun, stats, body, handling, kick) {
-  const acc = gun.acc + stats.acc + handling.acc + penalties(body, gun.perks.has('steady')).acc - kick;
-  return Math.min(RULES.acc.max, Math.max(RULES.acc.min, acc));
+/**
+ * Whether the loaded sidearm should finish the guards sooner than the dry primary is reloaded, on average. Drawing
+ * either takes time too, so what is in hand stays there unless the other is clearly quicker.
+ */
+function isSidearmQuicker(ctx) {
+  const { guns, group, fight: { runner: { active } } } = ctx;
+  const draw = (slot) => (active && active !== slot ? RULES.switch : 0);
+  const shells = GUNS[guns.primary.id].tube ? RULES.minShells : 1;
+  return draw('sidearm') + finishTime(guns.sidearm, group.guards, ctx) < draw('primary') + shells * reloadTimeNow(guns.primary, ctx);
 }
 
 /**
  * Which gun to use now, and whether it has to be reloaded first. The primary comes first when it can fire. If it
- * ran dry, a loaded sidearm that is drawn faster than the primary is reloaded takes over until it is dry too.
+ * ran dry, a loaded sidearm takes over if that ends the fight sooner, or if the primary cannot be reloaded.
  */
 function chooseGun(ctx) {
-  const { guns, rig, fight } = ctx;
+  const { guns, rig } = ctx;
   if (canFire(guns.primary)) return { slot: 'primary', reload: false };
   const canLoad = (slot) => Boolean(guns[slot]) && canReload(rig, guns[slot]);
-  const isSidearmNext = () => fight.runner.active === 'sidearm' || !canLoad('primary')
-    || RULES.switch < reloadTimeNow(guns.primary, ctx);
-  if (canFire(guns.sidearm) && isSidearmNext()) return { slot: 'sidearm', reload: false };
+  if (canFire(guns.sidearm) && (!canLoad('primary') || isSidearmQuicker(ctx))) return { slot: 'sidearm', reload: false };
   const slot = ['primary', 'sidearm'].find(canLoad);
   return slot ? { slot, reload: true } : { slot: 'fists', reload: false };
 }

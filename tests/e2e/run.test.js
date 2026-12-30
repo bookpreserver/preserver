@@ -317,7 +317,7 @@ atBothSizes('death summary shows cause, part and hint, then offers the kit', () 
 atBothSizes('a death with no hint leaves it out, and offers Refill when a loadout is saved', () => {
   const state = anyRunning(({ run }) => run.fight && run.pack.stacks.length > 2, (home) => {
     equipped()(home);
-    home.loadout = { gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'm_light', n: 3 }], pack: [] };
+    home.loadout = { gear: { primary: { id: 'arifle', rarity: 2 } }, rig: [{ id: 'm_light', n: 3 }, { id: 'bandage', n: 2 }], pack: [] }; // so that bleeding out has no hint either
     home.items.m_light = 9;
     home.equipment.push(structuredClone({ ...home.equipped.primary, uid: 900 }));
   });

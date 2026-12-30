@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reloadTime, startFight, stepFight } from '../../src/sim/fight.js';
+import { startFight, stepFight } from '../../src/sim/fight.js';
+import { reloadTime } from '../../src/sim/firepower.js';
 import { newBody } from '../../src/sim/body.js';
 import { gunStats, runnerStats } from '../../src/sim/equipment.js';
 import { place } from '../../src/sim/grid.js';
@@ -110,42 +111,83 @@ test('a burst fires what is left', () => {
   assert.deepEqual(shots.map(({ t }) => t === shots[0].t), [true, true, true, false, false]);
 });
 
-test('a dry rifle is dropped for a loaded pistol, then reloaded', () => {
-  const { ctx } = setUp({
-    guards: [guard('riot', TANK)],
-    primary: gunOf('arifle', 1),
-    sidearm: gunOf('pistol', 1),
-    stacks: [mags('m_light', 1), mags('m_pistol', 1)],
+/**
+ * A fight whose first shot has just emptied the rifle, with a spare magazine for it, a pistol with these rounds, and one
+ * guard with this much health left.
+ */
+function dryRifle({ hp, rounds = 9, seed = 1, spares = [mags('m_light', 30, 30)], ...more }) {
+  const { ctx, group } = setUp({
+    guards: [guard('drone', TANK)], primary: gunOf('arifle', 1), sidearm: gunOf('pistol', rounds), stacks: spares, seed, ...more,
   });
-  const seen = [];
-  play(ctx, (events) => {
-    for (const type of runnerActions(events).slice(seen.length)) seen.push({ type, active: ctx.fight.runner.active, t: ctx.fight.t });
-    return seen.length === 11;
-  }, 0.01);
-  assert.deepEqual(seen.map(({ type, active }) => `${active} ${type}`), [
-    'primary shot', 'sidearm switch', 'sidearm shot',
-    'primary switch', 'primary reload', 'primary shot', // the rifle first, though the pistol has a spare too
-    'sidearm switch', 'sidearm reload', 'sidearm shot',
-    'fists shot', 'fists shot',
-  ]);
-  const { arifle, pistol } = GUNS;
-  // Aim, then: a shot's own time, 0.35 s to switch, reloads that take 25% longer from empty, and punches 0.7 s apart.
-  const waits = [0.3, arifle.rate, 0.35, pistol.rate, 0.35, arifle.reload * 1.25, arifle.rate, 0.35, pistol.reload * 1.25, pistol.rate, 0.7];
-  const times = waits.map((_, i) => waits.slice(0, i + 1).reduce((a, b) => a + b, 0));
-  seen.forEach(({ t }, i) => near(t, times[i], 0.011, `action ${i}`));
-  assert.deepEqual([ctx.guns.primary.loaded.rounds, ctx.guns.sidearm.loaded.rounds], [0, 0]);
+  play(ctx, (seen) => byRunner(seen).length, 0.01);
+  group.guards[0].hp = hp;
+  return ctx;
+}
+
+const PISTOL_PULL = GUNS.pistol.dmg * GUNS.pistol.acc * (1 + GUNS.pistol.crit); // what a shot does on average
+
+test('a dry rifle is dropped for a loaded pistol when a guard is nearly beaten, then reloaded', () => {
+  const orders = new Set();
+  for (let seed = 1; seed <= 400; seed++) {
+    const ctx = dryRifle({ hp: 2 * PISTOL_PULL - 1, rounds: 3, seed });
+    const events = play(ctx, (seen) => byRunner(seen).length === 4, 0.01);
+    orders.add(runnerActions(events).join(' '));
+    assert.equal(runnerActions(events)[0], 'switch');
+    if (!orders.has('switch shot shot switch reload shot shot')) continue;
+    // Two misses left one round, which is not enough for what two do on average.
+    assert.deepEqual([ctx.fight.runner.active, ctx.guns.sidearm.loaded.rounds], ['primary', 1]);
+    const { arifle, pistol } = GUNS;
+    const waits = [arifle.rate, 0.35, pistol.rate, pistol.rate, 0.35, arifle.reload * 1.25, arifle.rate];
+    const times = waits.map((_, n) => B.fight.firstShot + waits.slice(0, n + 1).reduce((a, b) => a + b, 0));
+    events.filter(({ type, from }) => from === 'runner' || ['reload', 'switch'].includes(type)).forEach(({ t }, n) => near(t, times[n], 0.011, `action ${n}`));
+    return;
+  }
+  assert.fail([...orders].join(', '));
 });
 
-test('a gun that reloads faster than a sidearm is drawn is reloaded', () => {
-  const actions = (reload) => {
-    const { ctx } = setUp({
-      guards: [guard('riot', TANK)], primary: gunOf('arifle', 1), sidearm: gunOf('pistol', 9), stacks: [mags('m_light', 1)],
-      stats: { ...UNTOUCHABLE, reload },
-    });
-    return runnerActions(play(ctx, (seen) => runnerActions(seen).length === 2))[1];
+test('against a fresh group a dry rifle is reloaded, however full the pistol is', () => {
+  const { ctx } = setUp({
+    guards: [guard('enforcer'), guard('riot')], primary: gunOf('arifle', 1), sidearm: gunOf('pistol', 99), stacks: [mags('m_light', 30)],
+  });
+  assert.deepEqual(runnerActions(play(ctx, (seen) => byRunner(seen).length === 3)), ['shot', 'reload', 'shot', 'shot']);
+});
+
+test('the pistol is drawn if, with the draw, it should finish the guards sooner than the reload, with what is in it', () => {
+  const first = (options) => runnerActions(play(dryRifle(options), (seen) => runnerActions(seen).length, 0.01))[0];
+  const { reload } = GUNS.arifle;
+  const most = (seconds) => ((seconds - B.fight.switch) / GUNS.pistol.rate) * PISTOL_PULL;
+  assert.deepEqual([0.99, 1.01].map((share) => first({ hp: most(reload * 1.25) * share })), ['switch', 'reload']);
+  const slow = { ...UNTOUCHABLE, reload: 2 };
+  assert.deepEqual([0.99, 1.01].map((share) => first({ hp: most(reload * 2.5) * share, stats: slow })), ['switch', 'reload']);
+  assert.deepEqual([2, 1].map((rounds) => first({ hp: 2 * PISTOL_PULL * 0.99, rounds })), ['switch', 'reload']);
+  assert.equal(first({ hp: TANK, spares: [] }), 'switch', 'nothing to reload the rifle with');
+  assert.deepEqual([1, 2].map((seed) => first({ hp: 30, seed })), ['switch', 'switch'], 'no dice');
+});
+
+test('a pump shotgun counts the shells it needs before it fires again', () => {
+  const first = (hp) => {
+    const { ctx, group } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('pump', 1), sidearm: gunOf('pistol', 9), stacks: [shells(9)] });
+    play(ctx, (seen) => byRunner(seen).length, 0.01);
+    group.guards[0].hp = hp;
+    return runnerActions(play(ctx, (seen) => runnerActions(seen).length, 0.01))[0];
   };
-  const even = B.fight.switch / (GUNS.arifle.reload * 1.25);
-  assert.deepEqual([actions(even * 0.99), actions(even * 1.01)], ['reload', 'switch']);
+  const most = ((GUNS.pump.reload * B.fight.minShells - B.fight.switch) / GUNS.pistol.rate) * PISTOL_PULL;
+  assert.deepEqual([first(most * 0.99), first(most * 1.01)], ['switch', 'reload']);
+});
+
+test('the runner never draws one gun only to put it away again', () => {
+  let switches = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const { ctx } = setUp({
+      guards: [guard('enforcer'), guard('medic'), guard('riot')], seed, primary: gunOf(['arifle', 'pump', 'smg'][seed % 3], 5),
+      sidearm: gunOf(seed % 2 ? 'pistol' : 'mpistol', 12), stacks: [mags('m_light', 30, 30, 30), mags('m_pistol', 18, 18, 9), shells(20)],
+      stats: seed % 4 ? UNTOUCHABLE : runnerStats({}),
+    });
+    const order = runnerActions(play(ctx)).join(' ');
+    assert.doesNotMatch(order, /switch switch/, `seed ${seed}`);
+    switches += order.split('switch').length - 1;
+  }
+  assert.ok(switches > 100, `only ${switches}`);
 });
 
 test('the runner switches to a sidearm that first needs a reload', () => {
@@ -157,22 +199,28 @@ test('the runner switches to a sidearm that first needs a reload', () => {
   assert.equal(ctx.fight.runner.active, 'sidearm');
 });
 
-test('the runner keeps a working sidearm even if the primary could be reloaded', () => {
-  const { ctx } = setUp({ guards: [guard('riot', TANK)], primary: gunOf('arifle', 0), sidearm: gunOf('pistol', 99) });
-  play(ctx, (seen) => byRunner(seen).length);
-  assert.ok(place(ctx.rig, mags('m_light', 30)));
-  const events = play(ctx, (seen) => byRunner(seen).length === 5);
-  assert.deepEqual(runnerActions(events), Array(5).fill('shot'));
-  assert.equal(ctx.fight.runner.active, 'sidearm');
+test('with the sidearm out, the same question decides whether to go on with it', () => {
+  const { reload } = GUNS.arifle;
+  // The way back takes a draw too.
+  const most = ((B.fight.switch + reload * 1.25) / GUNS.pistol.rate) * PISTOL_PULL;
+  const next = (hp) => {
+    const { ctx, group } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('arifle', 0), sidearm: gunOf('pistol', 99) });
+    play(ctx, (seen) => byRunner(seen).length);
+    assert.equal(ctx.fight.runner.active, 'sidearm');
+    assert.ok(place(ctx.rig, mags('m_light', 30)));
+    group.guards[0].hp = hp;
+    return runnerActions(play(ctx, (seen) => byRunner(seen).length)).join(' ');
+  };
+  assert.deepEqual([next(most * 0.99), next(most * 1.01)], ['shot', 'switch reload shot']);
 });
 
-test('a dry shotgun is loaded once the sidearm is dry too', () => {
+test('a shotgun loads its shells before the runner turns to a loaded sidearm', () => {
   const { ctx } = setUp({
     guards: [guard('riot', TANK)], primary: gunOf('pump', 0), sidearm: gunOf('pistol', 1), stacks: [shells(3)],
   });
   const events = play(ctx, () => ctx.fight.runner.active === 'fists');
   assert.deepEqual(runnerActions(events), [
-    'shot', 'switch', 'reload', 'reload', 'shot', 'shot', 'reload', 'shot', 'shot',
+    'reload', 'reload', 'shot', 'shot', 'reload', 'shot', 'switch', 'shot', 'shot',
   ]);
 });
 
