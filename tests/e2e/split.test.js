@@ -327,7 +327,7 @@ function visitsOf(state) {
 /** A game whose run goes through two rooms, for a while in each. */
 function throughTwoRooms() {
   for (let seed = 1; seed < 300; seed++) {
-    const state = running(({ run }) => run.t > 0, equipped(), seed);
+    const state = running(({ run }) => run.t > 0, equipped('sniper'), seed); // gets further than the rifle
     if (new Set(visitsOf(state).filter(({ room, ticks }) => room >= 0 && ticks > 100).map(({ room }) => room)).size > 1) return state;
   }
   throw new Error('no run is like that');

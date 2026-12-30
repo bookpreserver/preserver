@@ -12,7 +12,8 @@ import {
 } from '../../src/sim/home.js';
 import { loadAll, loadAtHome, loadingLeft, nextToLoad } from '../../src/sim/loading.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
-import { finishRun, stepRun, turnsBack } from '../../src/sim/run.js';
+import { rigStacks } from '../../src/sim/rig.js';
+import { beginRun, finishRun, stepRun, turnsBack, willFindDanger } from '../../src/sim/run.js';
 import { skillLevel } from '../../src/sim/skills.js';
 import { storeMag, takeMags } from '../../src/sim/storage.js';
 import { advance } from '../../src/state/clock.js';
@@ -532,3 +533,154 @@ test('time at home during a run loads nothing', () => {
   assert.deepEqual(state, before);
 });
 
+// --- The swap between fights ---
+
+/** Out alone with these guns, holding `rounds`, and exactly these magazines and loose rounds in the rig. */
+function outWith(worn, rounds, stacks, seed = 1) {
+  const state = home({ worn, rounds, items: { r_pistol: 1, r_light: 1, r_shell: 1 }, seed });
+  Object.assign(state, { loadout: { gear: {}, rig: [], pack: [] } });
+  beginRun(state, 'blocks', { rig: stacks, pack: [] });
+  Object.assign(state.run, { containers: [{ id: 1, area: 0, type: 'crate', x: 1000, y: 20, open: false }], groups: [], pos: [20, 20] });
+  return state;
+}
+
+/** Everything up to the first steps of walking on: the phases in order with the seconds each took. */
+function phasesOf(state) {
+  const seen = [];
+  for (let walked = 0; walked < 25; walked = state.run.phase === 'walk' ? walked + 1 : 0) { // 2.5 s, so that they look again
+    stepRun(state);
+    const { phase, now } = state.run;
+    if (phase === 'walk') continue;
+    if (seen.at(-1)?.phase !== phase) seen.push({ phase, now, ticks: 0 });
+    seen.at(-1).ticks += 1;
+  }
+  return seen;
+}
+
+const magsOf = ({ run }, id) => rigStacks(run.rig).filter((stack) => stack.id === id).flatMap(({ rounds }) => rounds).sort((a, b) => b - a);
+
+test('between fights a fuller magazine goes into the gun before rounds are loaded', () => {
+  for (const [rounds, factor] of [[5, 1], [0, B.fight.emptyReload]]) {
+    const state = outWith(['arifle'], { arifle: rounds }, [{ id: 'm_light', n: 2, rounds: [12, 28] }, { id: 'r_light', n: 3 }]);
+    const before = census(state);
+    const [swap, refill, ...more] = phasesOf(state);
+    assert.deepEqual([swap.phase, swap.now, refill.phase, more], ['swap', 'Swapping in a fuller magazine', 'refill', []]);
+    assert.ok(Math.abs(swap.ticks * B.tick - GUNS.arifle.reload * factor) <= B.tick, `${swap.ticks} ticks from ${rounds}`);
+    assert.equal(state.equipped.primary.loaded.rounds, 30);
+    assert.deepEqual(magsOf(state, 'm_light'), [13, rounds]); // the third round went into the fullest that is left
+    assert.deepEqual(census(state), before);
+    assert.equal(state.masteries.rifle, GUNS.arifle.reload, 'a finished reload, however fast it was');
+  }
+});
+
+test('a swap takes the time of a reload in a fight: gear, arms and mastery count', () => {
+  const ticks = (change) => {
+    const state = outWith(['arifle'], { arifle: 5 }, [{ id: 'm_light', n: 1, rounds: [30] }]);
+    change(state);
+    return phasesOf(state)[0].ticks * B.tick;
+  };
+  const { reload } = GUNS.arifle;
+  for (const [change, seconds] of [
+    [({ run }) => { run.stats.reload = 1.2; }, reload * 1.2],
+    [({ body }) => { Object.assign(body.parts.armL, { hp: 0, zero: true }); }, reload / 0.75],
+    [({ masteries }) => { masteries.rifle = 1e9; }, reload * 0.8],
+    [({ masteries }) => { masteries.smg = 1e9; }, reload],
+  ]) assert.ok(Math.abs(ticks(change) - seconds) <= B.tick, `${ticks(change)}, not ${seconds}`);
+});
+
+test('a wounded runner who stops loading early still swaps', () => {
+  for (const hurt of [bleeds, badlyHurt]) {
+    const state = outWith(['arifle'], { arifle: 8 }, [{ id: 'm_light', n: 1, rounds: [30] }, { id: 'r_light', n: 60 }]);
+    hurt(state.body.parts);
+    assert.deepEqual(phasesOf(state).map(({ phase }) => phase), ['swap']);
+    assert.equal(state.equipped.primary.loaded.rounds, 30);
+  }
+});
+
+test('each gun gets the fullest magazine or cell that is left, and shotguns none', () => {
+  const both = outWith(['smg', 'pistol'], { smg: 2, pistol: 1 }, [{ id: 'm_pistol', n: 2, rounds: [9, 15] }]);
+  assert.deepEqual(phasesOf(both).map(({ phase }) => phase), ['swap']);
+  assert.deepEqual([both.equipped.primary.loaded.rounds, both.equipped.sidearm.loaded.rounds, magsOf(both, 'm_pistol')], [15, 9, [2, 1]]);
+
+  const cell = outWith(['rail'], { rail: 0 }, [{ id: 'cell', n: 2, rounds: [1, 1] }]);
+  assert.deepEqual(phasesOf(cell), [], 'one charge is no use to a railgun');
+  cell.run.rig.stacks[0].rounds = [1, 6];
+  assert.equal(phasesOf(cell)[0].now, 'Swapping in a fuller cell');
+  assert.equal(cell.equipped.primary.loaded.rounds, 6);
+
+  const pump = outWith(['pump'], { pump: 0 }, [{ id: 'r_shell', n: 9 }]);
+  assert.deepEqual(phasesOf(pump).map(({ phase }) => phase), ['refill']);
+});
+
+test('swapping ends, and loses nothing, whatever is in the rig', () => {
+  const src = { rng: 5 };
+  let swaps = 0;
+  for (let n = 0; n < 400; n++) {
+    const mags = (id, most) => {
+      const rounds = Array.from({ length: int(src, 1, most) }, () => int(src, 0, ITEMS[id].rounds));
+      return { id, n: rounds.length, rounds };
+    };
+    const primary = pick(src, ['smg', 'arifle', 'rail']);
+    const ammo = GUNS[primary].ammo;
+    const stacks = ammo === 'cell' ? [mags('cell', 3), mags('m_pistol', 2)] : [mags(`m_${ammo}`, 3), mags(`m_${ammo}_x`, 2), mags('m_pistol', 2)];
+    if (chance(src, 0.7)) stacks.push({ id: 'r_pistol', n: int(src, 1, 40) });
+    const state = outWith([primary, 'pistol'], { [primary]: int(src, 0, 18), pistol: int(src, 0, 18) }, stacks, n + 1);
+    if (chance(src, 0.3)) bleeds(state.body.parts);
+    const before = census(state);
+    const guns = [state.equipped.primary, state.equipped.sidearm];
+    const inside = () => guns.map(({ loaded }) => loaded.rounds);
+    let last = inside();
+    let own = 0;
+    const steps = []; // swaps and loading, in turn
+    for (let ticks = 0, walked = 0; walked < 25; ticks++) {
+      assert.ok(ticks < 3000, `start ${n} never walks on`);
+      const { phase } = state.run;
+      stepRun(state);
+      walked = state.run.phase === 'walk' ? walked + 1 : 0;
+      const now = inside();
+      assert.ok(now.every((rounds, i) => rounds >= last[i]), `start ${n}: a gun got an emptier magazine`);
+      if (phase === 'swap' && String(now) !== String(last)) own += 1;
+      if (['swap', 'refill'].includes(phase) && steps.at(-1) !== phase) steps.push(phase);
+      last = now;
+    }
+    assert.ok(own <= 4 && steps.length <= 3, `start ${n}: ${own} swaps, ${steps}`);
+    swaps += own;
+    assert.deepEqual(census(state), before, `start ${n}`);
+    for (const gun of guns) {
+      const spares = rigStacks(state.run.rig).filter(({ id }) => ITEMS[id].type === 'mag' && ITEMS[id].ammo === GUNS[gun.id].ammo).flatMap(({ rounds }) => rounds);
+      assert.ok(spares.every((rounds) => rounds <= gun.loaded.rounds || rounds < GUNS[gun.id].use), `start ${n}: a fuller one is left`);
+    }
+  }
+  assert.ok(swaps > 300, `only ${swaps} swaps`);
+});
+
+test('an attack stops a swap, and no swap starts with guards close by on the way out', () => {
+  const start = () => outWith(['arifle'], { arifle: 5 }, [{ id: 'm_light', n: 1, rounds: [30] }]);
+  const drone = (x) => ({ id: 99, area: 0, x, y: 20, done: false, guards: [{ kind: 'drone', hp: 15 }] });
+  const state = start();
+  while (state.run.phase !== 'swap') stepRun(state);
+  state.run.groups = [drone(20)];
+  stepRun(state);
+  assert.deepEqual([state.run.phase, state.equipped.primary.loaded.rounds, state.masteries.rifle], ['fight', 5, 0]);
+
+  const leaving = start();
+  Object.assign(leaving.run, { leaving: 'pack', leftFrom: [20, 20], leftAt: 0, groups: [drone(20 - B.run.notice - 1)] });
+  for (let i = 0; i < 5; i++) stepRun(leaving);
+  assert.deepEqual([leaving.run.phase, leaving.equipped.primary.loaded.rounds], ['walk', 5]);
+});
+
+test('trying out a run swaps and trains nothing at home', () => {
+  const state = home({ worn: ['arifle'], rounds: { arifle: 5 }, items: { m_light: 1 }, filled: { m_light: [30] }, rig: { m_light: 1 } });
+  deepFreeze(state.equipped);
+  deepFreeze(state.masteries);
+  const supplies = { rig: [{ id: 'm_light', n: 1, rounds: [30] }], pack: [] };
+  const before = structuredClone(state);
+  assert.equal(turnsBack(state, 'blocks', supplies), null);
+  assert.deepEqual(state.equipped, before.equipped);
+  assert.deepEqual(state.masteries, before.masteries);
+
+  const out = outWith(['arifle'], { arifle: 5 }, supplies.rig);
+  const set = structuredClone(out);
+  willFindDanger(out);
+  assert.deepEqual(out, set);
+});

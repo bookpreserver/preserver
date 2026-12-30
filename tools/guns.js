@@ -6,15 +6,20 @@ import { GUARDS } from '../src/data/guards.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { MAPS } from '../src/data/maps.js';
+import { MASTERIES } from '../src/data/skills.js';
 import { applyTreatment, deathCause, newBody, nextTreatment, tickBody } from '../src/sim/body.js';
 import { makeGear, makeGun, runnerStats } from '../src/sim/equipment.js';
 import { startFight, stepFight } from '../src/sim/fight.js';
 import { addToRig, countRounds } from '../src/sim/rig.js';
 import { int, weighted } from '../src/sim/rng.js';
+import { handlingOf, newSkills } from '../src/sim/skills.js';
 
 const COST = { hp: 0.45, cellShot: 0.60, loss: 2000 };
 const SPARES = 6; // magazines, cells or stacks of shells: more than any fight here uses
 const NOISE = 3; // standard errors by which the cheapest gun must beat the next
+
+const UNTRAINED = handlingOf(newSkills());
+const MASTERED = handlingOf({ masteries: Object.fromEntries(Object.keys(MASTERIES).map((id) => [id, Infinity])) }); // the last level
 
 const roundCost = (ammo) => (ammo === 'cell' ? COST.cellShot : ITEMS[`r_${ammo}`].value);
 
@@ -55,7 +60,7 @@ function stopBleeding(body, stats) {
 }
 
 /** Fights one group with one gun and full health, then stops the bleeding. Returns what it cost. */
-function fightCost(src, gunId, stats, kinds) {
+function fightCost(src, gunId, stats, kinds, handling) {
   const { ammo, slot } = GUNS[gunId];
   const gun = makeGun(src, src, gunId, 0);
   const guns = { primary: null, sidearm: null, [slot]: gun };
@@ -68,7 +73,7 @@ function fightCost(src, gunId, stats, kinds) {
   const group = { id: 1, guards: kinds.map((kind) => ({ kind, hp: GUARDS[kind].hp })) };
   const fight = startFight(group);
   while (!fight.over) {
-    stepFight({ rng: src, fight, group, body, guns, rig, stats }, B.tick);
+    stepFight({ rng: src, fight, group, body, guns, rig, stats, handling }, B.tick);
     if (!fight.over) tickBody(body, B.tick, stats);
     if (deathCause(body)) fight.over = 'lost';
   }
@@ -78,7 +83,7 @@ function fightCost(src, gunId, stats, kinds) {
   return { cost: (hp - hpOf(body)) * COST.hp + used * roundCost(ammo) + lost, lost: lost > 0, seconds: fight.t };
 }
 
-function measure(gunId, gear, roll, fights, seed) {
+function measure(gunId, gear, roll, fights, seed, handling = UNTRAINED) {
   const src = { rng: seed >>> 0, uid: 1 };
   const worn = Object.fromEntries(gear.map((id) => [GEAR[id].slot, makeGear(src, src, id, 0)]));
   const stats = runnerStats(worn);
@@ -87,7 +92,7 @@ function measure(gunId, gear, roll, fights, seed) {
   let lost = 0;
   let seconds = 0;
   for (let n = 0; n < fights; n++) {
-    const result = fightCost(src, gunId, stats, roll(src));
+    const result = fightCost(src, gunId, stats, roll(src), handling);
     total += result.cost;
     squares += result.cost ** 2;
     lost += result.lost;
@@ -122,6 +127,41 @@ export function compareGuns(fights, seed) {
     }
   }
   return rows;
+}
+
+/** The average over these situations, with a standard error, of how a gun does: { cost, error, lost, lostError }. */
+function overall(gunId, gear, met, fights, seed, handling) {
+  const all = met.map(({ roll }, n) => measure(gunId, gear, roll, fights, seed + n * 1000, handling));
+  const average = (of) => all.reduce((sum, one) => sum + of(one), 0) / all.length;
+  const lost = average((one) => one.lost);
+  return {
+    cost: average(({ mean }) => mean),
+    error: Math.sqrt(average(({ error }) => error ** 2) / all.length),
+    lost,
+    lostError: Math.sqrt((lost * (1 - lost)) / (fights * all.length)),
+  };
+}
+
+/**
+ * Every gun with its mastery at the last level against the gun two further up in its slot's shop levels, with none:
+ * over all that is met by the better gun's level, in that level's gear. As { id, above, mastered, better, isCheaper,
+ * isSafer }, the last two for whether the mastered gun costs less or loses fewer fights by more than the noise.
+ */
+export function masteryAgainstBetter(fights, seed) {
+  return ['primary', 'sidearm'].flatMap((slot) => {
+    const guns = Object.values(GUNS).filter((gun) => gun.slot === slot).sort((a, b) => a.level - b.level);
+    return guns.slice(2).map(({ id: above, level }, n) => {
+      const { id } = guns[n];
+      const met = situations().filter((one) => one.level <= level);
+      const mastered = overall(id, gearAt(level), met, fights, seed, MASTERED);
+      const better = overall(above, gearAt(level), met, fights, seed, UNTRAINED);
+      return {
+        id, above, mastered, better,
+        isCheaper: better.cost - mastered.cost > NOISE * Math.hypot(better.error, mastered.error),
+        isSafer: better.lost - mastered.lost > NOISE * Math.hypot(better.lostError, mastered.lostError),
+      };
+    });
+  });
 }
 
 /** Where each gun is clearly the cheapest, as { gun: rows }. */

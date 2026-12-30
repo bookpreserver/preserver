@@ -20,6 +20,7 @@ test('gun stats read as plain words', () => {
     'Armor ignored': '25%',
     'Critical hits': '6%',
     Reload: '1.5 seconds',
+    Recoil: '−1.1% accuracy a shot',
     Holds: '30 rounds',
   });
   const pump = texts(item('pump'));

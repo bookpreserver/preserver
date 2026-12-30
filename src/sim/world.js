@@ -8,8 +8,8 @@ import { GEAR } from '../data/gear.js';
 import { ITEMS } from '../data/items.js';
 import { chance, int, next, pick, weighted } from './rng.js';
 import { carriedGuns, gunStats, makeGear, makeGun, runnerStats } from './equipment.js';
+import { aimOf, FISTS, reloadTime } from './fight.js';
 import { canReload, reloadSize } from './rig.js';
-import { penalties } from './body.js';
 
 const { loot: LOOT, world: PLACE, fight: FIGHT, danger: DANGER, perk: PERK, body: BODY } = B;
 
@@ -206,19 +206,30 @@ const through = (arm, ap) => 1 - Math.max(0, arm - ap);
 
 const hasRounds = (rig, gun) => (gun.loaded?.rounds ?? 0) >= GUNS[gun.id].use || canReload(rig, gun);
 
-/** Average damage per second before guard armor, over a full magazine and its reload. */
-function firepower(inst, body, stats) {
-  const gun = inst ? gunStats(inst) : { ...FIGHT.fists, ap: 0, crit: 0, pellets: 1, burst: 1, perks: new Set() };
-  const injured = penalties(body, gun.perks.has('steady'));
-  const acc = clamp(gun.acc + stats.acc + injured.acc, FIGHT.acc.min, FIGHT.acc.max);
-  const perPull = gun.dmg * gun.pellets * gun.burst * acc * (1 + gun.crit * (FIGHT.crit - 1));
+/** The aim lost to recoil on average over this many pulls in a row, as it climbs evenly to its limit. */
+function averageKick({ recoil, rate }, handling, pulls) {
+  const { max, recover } = FIGHT.recoil;
+  const climb = recoil * (1 - handling.recoil) - recover * rate; // from one pull to the next
+  const most = max - recover * rate;
+  if (climb <= 0) return 0;
+  const last = climb * (pulls - 1);
+  return last <= most ? last / 2 : most * (1 - most / last / 2);
+}
+
+/** Average damage per second before guard armor, over a full magazine and the reload once it is empty. */
+function firepower(inst, body, stats, handlingFor) {
+  const gun = inst ? gunStats(inst) : FISTS;
+  const handling = handlingFor(gun);
   let seconds = gun.rate;
+  let kick = 0;
   if (inst) {
     const size = reloadSize(inst);
-    const used = gun.use * gun.burst * (gun.perks.has('saver') ? 1 - PERK.saver : 1);
-    const reload = gun.reload * (gun.tube ? size : 1) * stats.reload * injured.reload;
-    seconds += reload / (size / used);
+    const pulls = size / (gun.use * gun.burst * (gun.perks.has('saver') ? 1 - PERK.saver : 1));
+    seconds += (reloadTime(gun, stats, body, handling, true) * (gun.tube ? size : 1)) / pulls;
+    kick = averageKick(gun, handling, pulls);
   }
+  const acc = aimOf(gun, stats, body, handling, kick);
+  const perPull = gun.dmg * gun.pellets * gun.burst * acc * (1 + gun.crit * (FIGHT.crit - 1));
   return { dps: perPull / seconds, ap: gun.ap, pierce: Boolean(gun.pierce) };
 }
 
@@ -242,13 +253,16 @@ function survivalTime(body, stats, guards) {
   }));
 }
 
-/** How a fight with the group would go: 1 is the limit, and higher is worse. Always finite and above 0. */
-export function danger(equipped, body, rig, group) {
+/**
+ * How a fight with the group would go: 1 is the limit, and higher is worse. Always finite and above 0. `handling` is
+ * from skills.js.
+ */
+export function danger(equipped, body, rig, group, handling) {
   const stats = runnerStats(equipped);
   const guards = group.guards.filter(({ hp }) => hp > 0);
   const guns = carriedGuns({ equipped }).filter((gun) => hasRounds(rig, gun));
   const options = guns.length ? guns : [null]; // null is bare hands
-  const toKill = Math.min(...options.map((gun) => killTime(firepower(gun, body, stats), guards)));
+  const toKill = Math.min(...options.map((gun) => killTime(firepower(gun, body, stats, handling), guards)));
   return clamp(DANGER.scale * toKill / survivalTime(body, stats, guards), DANGER.min, DANGER.max);
 }
 

@@ -37,3 +37,9 @@ export function train(state, id, points) {
   const level = levelIn(state, id);
   return level > before ? level : null;
 }
+
+/** What the masteries do for each gun, from its stats: { reload, acc, recoil } as in MASTERIES. Bare hands have none. */
+export const handlingOf = (state) => ({ type }) => {
+  const of = (key) => (type ? boost(state, type, key) : 0);
+  return { reload: of('reload'), acc: of('acc'), recoil: of('recoil') };
+};

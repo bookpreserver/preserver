@@ -2,12 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildWorld, danger, pathLength, pathPoint, rollContainer, rollDrops, wayPoints } from '../../src/sim/world.js';
 import { newBody } from '../../src/sim/body.js';
+import { runnerStats } from '../../src/sim/equipment.js';
+import { startFight, stepFight } from '../../src/sim/fight.js';
+import { handlingOf, newSkills } from '../../src/sim/skills.js';
 import B from '../../src/data/balance.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
 import { GUARDS } from '../../src/data/guards.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GEAR } from '../../src/data/gear.js';
 import { ITEMS } from '../../src/data/items.js';
+import { MASTERIES } from '../../src/data/skills.js';
 
 const AREAS = MAPS.blocks.areas;
 const [VALU, GALLERY, DEPOT, CULTURE] = AREAS;
@@ -297,11 +301,14 @@ const freeKit = () => ({
   tool: null,
 });
 const freeRig = () => ({ stacks: [{ id: 'bandage', n: 1 }, { id: 'r_pistol', n: 36 }], held: [] });
+const untrained = handlingOf(newSkills());
+/** How a runner handles guns who has every mastery at level 20. */
+const master = handlingOf({ masteries: Object.fromEntries(Object.keys(MASTERIES).map((id) => [id, 1e9])) });
 const squad = (...kinds) => ({ guards: kinds.map((kind) => ({ kind, hp: GUARDS[kind].hp })) });
 
 test('danger falls with better gear and rises with injuries and bigger groups', () => {
   const group = squad('enforcer', 'enforcer', 'riot');
-  const measure = (equipped, body = newBody(), rig = freeRig(), against = group) => danger(equipped, body, rig, against);
+  const measure = (equipped, body = newBody(), rig = freeRig(), against = group) => danger(equipped, body, rig, against, untrained);
   const base = measure(freeKit());
 
   assert.ok(measure({ ...freeKit(), armor: inst('armor2') }) < base);
@@ -321,7 +328,7 @@ test('danger falls with better gear and rises with injuries and bigger groups', 
 
 test('danger counts only guns with something to fire, and uses fists otherwise', () => {
   const group = squad('contractor', 'contractor');
-  const measure = (equipped, stacks = []) => danger(equipped, newBody(), { stacks, held: [] }, group);
+  const measure = (equipped, stacks = []) => danger(equipped, newBody(), { stacks, held: [] }, group, untrained);
   const fists = measure({});
   const dry = { primary: gun('arifle', 0), sidearm: null };
   assert.equal(measure(dry), fists);
@@ -332,13 +339,13 @@ test('danger counts only guns with something to fire, and uses fists otherwise',
 });
 
 test('a piercing shot is worth more against a group', () => {
-  const measure = (id, group) => danger({ primary: gun(id, 20) }, newBody(), { stacks: [], held: [] }, group);
+  const measure = (id, group) => danger({ primary: gun(id, 20) }, newBody(), { stacks: [], held: [] }, group, untrained);
   const growth = (id) => measure(id, squad('riot', 'riot', 'riot')) / measure(id, squad('riot'));
   assert.ok(growth('rail') < growth('lrifle') / 2);
 });
 
 test('only living guards count, at their current HP', () => {
-  const measure = (guards) => danger(freeKit(), newBody(), freeRig(), { guards });
+  const measure = (guards) => danger(freeKit(), newBody(), freeRig(), { guards }, untrained);
   const whole = measure([{ kind: 'riot', hp: 90 }]);
   assert.equal(measure([{ kind: 'riot', hp: 90 }, { kind: 'riot', hp: 0 }]), whole);
   assert.ok(measure([{ kind: 'riot', hp: 45 }]) < whole);
@@ -349,21 +356,62 @@ test('danger is finite and above 0 for any input', () => {
   for (const part of Object.values(dead.parts)) Object.assign(part, { hp: 0, zero: true, broken: true });
   const armor = { primary: gun('rail', 20), helmet: inst('helmet3', { rarity: 3 }), armor: inst('armor3', { rarity: 3, bonus: 'block' }) };
   const cases = [
-    danger({}, dead, freeRig(), squad('marksman', 'marksman', 'marksman', 'marksman')),
-    danger(armor, newBody(), freeRig(), squad('drone')),
-    danger(freeKit(), newBody(), freeRig(), { guards: [] }),
-    danger(freeKit(), dead, freeRig(), { guards: [{ kind: 'drone', hp: 0 }] }),
+    danger({}, dead, freeRig(), squad('marksman', 'marksman', 'marksman', 'marksman'), untrained),
+    danger(armor, newBody(), freeRig(), squad('drone'), untrained),
+    danger(freeKit(), newBody(), freeRig(), { guards: [] }, untrained),
+    danger(freeKit(), dead, freeRig(), { guards: [{ kind: 'drone', hp: 0 }] }, untrained),
   ];
   for (const value of cases) assert.ok(Number.isFinite(value) && value > 0, String(value));
 });
 
 test('a free kit runner finds ValuMart safe and the Depot too dangerous', () => {
-  const at = (...kinds) => danger(freeKit(), newBody(), freeRig(), squad(...kinds));
+  const at = (...kinds) => danger(freeKit(), newBody(), freeRig(), squad(...kinds), untrained);
   for (const kind of Object.keys(VALU.guards[4])) assert.ok(at(kind) < 1, `${kind}: ${at(kind)}`);
   const [, , smallest] = DEPOT.guards;
   for (const kind of Object.keys(DEPOT.guards[4])) {
     const group = Array(smallest).fill(kind);
     assert.ok(at(...group) > 1, `${group}: ${at(...group)}`);
+  }
+});
+
+test('danger falls with mastery of the gun that is carried, and not of another', () => {
+  const group = squad('enforcer', 'riot');
+  const pistols = handlingOf({ masteries: { ...newSkills().masteries, pistol: 1e9 } });
+  const measure = (id, handling) => danger({ [GUNS[id].slot]: gun(id, 9) }, newBody(), freeRig(), group, handling);
+  for (const id of Object.keys(GUNS)) assert.ok(measure(id, master) < measure(id, untrained), id);
+  assert.ok(measure('pistol', pistols) < measure('pistol', untrained));
+  assert.equal(measure('smg', pistols), measure('smg', untrained));
+  assert.equal(danger({}, newBody(), freeRig(), group, master), danger({}, newBody(), freeRig(), group, untrained), 'bare hands');
+});
+
+test('danger expects of each gun what it does in a long fight: with recoil, empty reloads and mastery', () => {
+  const TANK = 1e9;
+  const FIGHTS = 12;
+  const stats = { ...runnerStats({}), block: Object.fromEntries(Object.keys(newBody().parts).map((part) => [part, 9])) };
+  /** Damage a second over many full magazines. */
+  const dealt = (id, handling) => {
+    const mag = GUNS[id].ammo === 'cell' ? 'cell' : `m_${GUNS[id].ammo}`;
+    const { rounds } = ITEMS[mag];
+    let damage = 0;
+    for (let seed = 1; seed <= FIGHTS; seed++) {
+      const group = { id: 1, guards: [{ kind: 'drone', hp: TANK }] };
+      const rig = { w: 1, h: 1, stacks: [{ id: mag, n: 99, rounds: Array(99).fill(rounds) }], held: [] };
+      const guns = { primary: null, sidearm: null, [GUNS[id].slot]: gun(id, rounds) };
+      const ctx = { rng: { rng: seed * 7919 }, fight: startFight(group), group, body: newBody(), guns, rig, stats, handling };
+      while (!ctx.fight.over) stepFight(ctx, B.tick);
+      damage += TANK - group.guards[0].hp;
+    }
+    return damage / FIGHTS / B.fight.limit;
+  };
+  const expected = (id, handling) => danger({ [GUNS[id].slot]: gun(id, 9) }, newBody(), freeRig(), squad('drone'), handling);
+  // Not the sniper's first shot and the beam's climb, which danger leaves out, nor shotguns, which fire part-loaded.
+  const ids = ['pistol', 'mpistol', 'smg', 'hsmg', 'arifle', 'burst', 'lmg', 'hcannon', 'brifle', 'lpistol', 'lrifle'];
+  const same = expected('pistol', untrained) * dealt('pistol', untrained);
+  for (const id of ids) {
+    for (const [name, handling] of Object.entries({ untrained, master })) {
+      const share = (expected(id, handling) * dealt(id, handling)) / same;
+      assert.ok(Math.abs(share - 1) < 0.04, `${id}, ${name}: ${share}`);
+    }
   }
 });
 

@@ -22,8 +22,9 @@ export const SKILLS = {
   endurance: { name: 'Endurance', text: 'Walking', first: 50, max: { walk: 0.1, drain: 0.15 } },
 };
 
-// For guns of its type only. `reload`: less time. `acc`: added aim. `recoil`: less of it.
-const mastery = (name) => ({ name, text: 'Hits and reloads', first: 15, max: { reload: 0.2, acc: 0.05, recoil: 0.5 } });
+// For guns of its type only. `reload`: less time. `acc`: added aim. `recoil`: less of it. Points are the seconds of shots that
+// hit and of reloads: 18 to 29 in 3 minutes of open play with one type.
+const mastery = (name) => ({ name, text: 'Hits and reloads', first: 22, max: { reload: 0.2, acc: 0.05, recoil: 0.5 } });
 
 export const MASTERIES = {
   pistol: mastery('Pistols'),

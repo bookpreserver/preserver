@@ -26,7 +26,7 @@ function firstRun(seed) {
 
 /** The first seed of a new game that `check` accepts. */
 function findSeed(check) {
-  for (let seed = 1; seed < 500; seed++) if (check(seed)) return seed;
+  for (let seed = 1; seed < 3000; seed++) if (check(seed)) return seed;
   throw new Error('no such game');
 }
 

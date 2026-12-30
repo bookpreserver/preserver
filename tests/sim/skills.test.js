@@ -3,13 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
+import { GUNS } from '../../src/data/guns.js';
 import { CURVE, MASTERIES, MAX_LEVEL, SKILLS } from '../../src/data/skills.js';
-import { makeGear, runnerStats } from '../../src/sim/equipment.js';
+import { makeGear, makeGun, runnerStats } from '../../src/sim/equipment.js';
 import { place } from '../../src/sim/grid.js';
 import { checkGo, go } from '../../src/sim/home.js';
 import { beginRun, finishRun, stepRun, turnsBack } from '../../src/sim/run.js';
 import { identifyingTime, newSearch, openingTime, searchTime } from '../../src/sim/search.js';
-import { boost, skillLevel, train } from '../../src/sim/skills.js';
+import { boost, handlingOf, skillLevel, train } from '../../src/sim/skills.js';
 import { progress } from '../../src/sim/watch.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
 
@@ -245,6 +246,63 @@ test('a level reached in the middle of a run counts from the next step, and is a
   while (looter.run.search.next === 0) found.push(...stepRun(looter));
   assert.deepEqual(found.filter(({ type }) => type === 'skill'), [{ type: 'skill', id: 'loot', level: 1 }]);
   near(looter.run.timer, B.search.identify[0] * (1 - 0.25 / 20));
+});
+
+test('a fight trains the mastery of the gun in hand, tells of a new level, and shows nothing else of it', () => {
+  const state = newState(2, 0);
+  beginRun(state, 'blocks', kitSupplies());
+  const events = [];
+  while (!events.some(({ type }) => type === 'looted') && state.run) events.push(...stepRun(state));
+  const { pistol, ...others } = state.masteries;
+  assert.ok(pistol > 0);
+  assert.ok(Object.values(others).every((points) => points === 0));
+  assert.ok(!events.some(({ type }) => type === 'practice'));
+
+  setLevel(state, 'pistol', 1);
+  state.masteries.pistol -= 0.1;
+  while (state.run && !events.some(({ type }) => type === 'skill')) events.push(...stepRun(state));
+  assert.ok(events.some(({ type, id, level }) => type === 'skill' && id === 'pistol' && level === 1));
+});
+
+test('the mastery counts in the fights of a run', () => {
+  const kickAt = (level) => {
+    const state = withLevel('smg', level);
+    state.equipped.primary = makeGun(state, state, 'smg', 0);
+    beginRun(state, 'blocks', kitSupplies());
+    const { pos: [x, y] } = state.run;
+    state.run.pos = [x, y - 20];
+    state.run.groups = [{ id: 99, area: 0, x, y: y - 20, done: false, guards: [{ kind: 'riot', hp: 1e9 }] }];
+    while (!state.run.fight?.runner.kick) stepRun(state);
+    return state.run.fight.runner.kick;
+  };
+  near(kickAt(20), kickAt(0) / 2);
+});
+
+test('mastery makes the runner take on more danger', () => {
+  /** Why the runner stays out of an area with this much guard health in it. */
+  const skipped = (level, hp) => {
+    const state = withLevel('pistol', level);
+    beginRun(state, 'blocks', kitSupplies());
+    const { pos: [x, y] } = state.run;
+    Object.assign(state.run, {
+      containers: [{ id: 1, area: 0, type: 'crate', x: x + 50, y, open: false }],
+      groups: [{ id: 2, area: 0, x: x + 50, y, done: false, guards: [{ kind: 'contractor', hp }] }],
+    });
+    stepRun(state);
+    return state.run.skipped[0] ?? null;
+  };
+  let hp = 10;
+  while (!skipped(0, hp)) hp += 10;
+  assert.equal(skipped(0, hp), 'danger');
+  assert.equal(skipped(20, hp), null);
+});
+
+test('handling is what a mastery gives for its own guns, and nothing for bare hands', () => {
+  const { reload, acc, recoil } = MASTERIES.rifle.max;
+  const handling = handlingOf(withLevel('rifle', 10));
+  assert.deepEqual(handling(GUNS.arifle), { reload: reload / 2, acc: acc / 2, recoil: recoil / 2 });
+  assert.deepEqual(handling(GUNS.smg), { reload: 0, acc: 0, recoil: 0 });
+  assert.deepEqual(handling({}), { reload: 0, acc: 0, recoil: 0 });
 });
 
 test('death keeps skills', () => {

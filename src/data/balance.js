@@ -45,6 +45,9 @@ export default {
     crit: 2, // damage multiplier
     fists: { dmg: 4, rate: 0.7, acc: 0.8 },
     minShells: 2, // loaded before firing a shotgun that ran dry
+    emptyReload: 1.25, // reload time multiplier when the gun cannot fire, but for tubes
+    // The most aim that recoil takes, and how much of it comes back every second. Each gun has its own per pull.
+    recoil: { max: 0.1, recover: 0.1 },
     limit: 120, // guards still standing then withdraw
   },
   body: {

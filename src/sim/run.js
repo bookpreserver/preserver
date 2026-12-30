@@ -3,22 +3,23 @@
 
 import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
+import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
 import { HEAVY_PACK } from '../data/skills.js';
 import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody, total } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
-import { startFight, stepFight } from './fight.js';
+import { reloadTimeNow, startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun } from './finish.js';
 import { areaOf, bagWith, freeSquares, isFull } from './grid.js';
 import { roundTime } from './loading.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
-import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, rigStacks, RIG_TYPES, useMed } from './rig.js';
+import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, nextSwap, rigStacks, RIG_TYPES, swapMag, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
-import { boost, train } from './skills.js';
+import { boost, handlingOf, train } from './skills.js';
 import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { findWay, follow, isAtExit, isQuiet, lengthOf, metOn, nearOf, staysFree, watching } from './wayOut.js';
 import { gainXp, levelOf } from './xp.js';
@@ -52,7 +53,7 @@ function setOut(state, mapId, supplies, build) {
     map: mapId,
     rng: Math.floor(next(state) * 2 ** 32),
     t: 0,
-    phase: 'walk', // walk open identify fight treat refill eat
+    phase: 'walk', // walk open identify fight treat swap refill eat
     pos: [...MAPS[mapId].exit],
     target: null, // a container's id or 'exit'
     area: null, // the area being searched, as an index
@@ -145,6 +146,7 @@ export const PHASES = {
   identify: timed(identify, searchOn),
   fight,
   treat: timed(finishTreatment),
+  swap: timed(finishSwap),
   refill: timed(finishRefill),
   eat: timed(finishMeal),
 };
@@ -349,8 +351,12 @@ function fight(state, events) {
   const { run, body, equipped: { primary, sidearm } } = state;
   const group = run.groups.find(({ id }) => id === run.fight.group);
   const { rig, stats } = run;
-  const ctx = { rng: run, fight: run.fight, group, body, guns: { primary, sidearm }, rig, stats };
+  const ctx = { rng: run, fight: run.fight, group, body, guns: { primary, sidearm }, rig, stats, handling: handlingOf(state) };
   for (const event of stepFight(ctx, B.tick)) {
+    if (event.type === 'practice') {
+      trainOn(state, event.id, event.points, events);
+      continue;
+    }
     events.push(event);
     if (event.type === 'shot' && event.to === 'runner' && event.dmg > 0) run.tally.hurtBy = group.guards[event.from].kind;
     if (event.type === 'down') guardDown(state, group, group.guards[event.guard].kind, events);
@@ -374,12 +380,15 @@ function guardDown(state, group, kind, events) {
 
 // --- Deciding what is next ---
 
-/** In order: treat, refill magazines, eat or drink, search what is open, check reasons to leave, then walk on. */
+/**
+ * In order: treat, swap in fuller magazines, load rounds, eat or drink, search what is open, check reasons to leave,
+ * then walk on.
+ */
 function decide(state, events) {
   const { run } = state;
   if (isWary(run)) {
     if (isUnderWay(run.search)) endSearch(run.search);
-  } else if (startTreatment(state) || startRefill(state) || startMeal(state) || startIdentifying(state)) return;
+  } else if (startTreatment(state) || startReloading(state) || startMeal(state) || startIdentifying(state)) return;
   const reason = reasonToLeave(state);
   if (reason) leave(run, reason, events);
   // Wounded on the way out for another reason: straight to the exit, with no more stops.
@@ -415,6 +424,39 @@ function finishTreatment({ run, body }, events) {
   useMed(run.rig, med);
   applyTreatment(body, med, part);
   events.push({ type: 'treated', med, part });
+}
+
+const dueSwap = (state) => nextSwap(state.run.rig, carriedGuns(state));
+
+/** Seconds it takes to put a fuller magazine in a gun, or null if there is none. */
+export function swapTime(state) {
+  const gun = dueSwap(state);
+  return gun ? reloadTimeNow(gun, { stats: state.run.stats, body: state.body, handling: handlingOf(state) }) : null;
+}
+
+/** Whoever is wounded does this too: it is soon done, and what is in the gun decides how the next fight starts. */
+function startSwap(state) {
+  const time = swapTime(state);
+  if (time === null) return false;
+  startPhase(state.run, 'swap', text.swappingText(dueSwap(state)), time);
+  return true;
+}
+
+function finishSwap(state, events) {
+  const gun = dueSwap(state);
+  if (!gun) return; // a save can lose a magazine that this version does not know
+  swapMag(state.run.rig, gun);
+  trainOn(state, GUNS[gun.id].type, GUNS[gun.id].reload, events);
+}
+
+/**
+ * Swaps fuller magazines in and then loads rounds. Loading that has begun comes first, and leaves at most one more swap
+ * for each gun: else two magazines that are filled in turn would go in and out of it.
+ */
+function startReloading(state) {
+  const steps = [startSwap, startRefill];
+  if (state.run.phase === 'refill') steps.reverse();
+  return steps.some((start) => start(state));
 }
 
 /** Seconds it takes to load the next round, or null if there is none to load. */
@@ -501,7 +543,8 @@ function leave(run, reason, events) {
 const wayTo = (state, from, to) => {
   const { run, body, equipped } = state;
   const groups = avoidsGuards(run) ? watching(run) : [];
-  return findWay(run.map, from, to, groups, (group) => danger(equipped, body, run.rig, group));
+  const handling = handlingOf(state);
+  return findWay(run.map, from, to, groups, (group) => danger(equipped, body, run.rig, group, handling));
 };
 
 /** Settles the way to the target on the way out. One that is still free of guards is kept. */
@@ -555,10 +598,12 @@ function nextOnWayOut(state) {
 const closedIn = (run, area) => run.containers.filter((container) => container.area === area && !container.open);
 
 /** The average danger of the groups still standing in an area. */
-function areaDanger({ run, body, equipped }, area) {
+function areaDanger(state, area) {
+  const { run, body, equipped } = state;
   const groups = run.groups.filter((group) => group.area === area && !group.done);
   if (!groups.length) return 0;
-  return groups.reduce((sum, group) => sum + danger(equipped, body, run.rig, group), 0) / groups.length;
+  const handling = handlingOf(state);
+  return groups.reduce((sum, group) => sum + danger(equipped, body, run.rig, group, handling), 0) / groups.length;
 }
 
 /** The level that opens areas on this run. XP earned at home meanwhile does not count. */

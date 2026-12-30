@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
+import { GUNS } from '../../src/data/guns.js';
 import { MAPS } from '../../src/data/maps.js';
 import { makeGun } from '../../src/sim/equipment.js';
 import { startFight } from '../../src/sim/fight.js';
@@ -134,13 +135,16 @@ test('progress runs from 0 to 1 over a search, and is null while walking', () =>
   assert.ok(filled > 0);
 });
 
-test('progress covers treating, refilling, eating and waiting at the exit', () => {
+test('progress covers treating, refilling, swapping, eating and waiting at the exit', () => {
   const state = kitRun();
   const { run } = state;
   Object.assign(run, { phase: 'treat', doing: { med: 'medkit', part: 'chest' }, timer: (B.body.treatTime.medkit * run.stats.treat) / 2 });
   assert.equal(progress(state), 0.5);
   state.equipped.sidearm.loaded.rounds = 3;
   Object.assign(run, { phase: 'refill', timer: B.loadRound.pistol / 2 });
+  assert.equal(progress(state), 0.5);
+  run.rig.stacks.push({ id: 'm_pistol', n: 1, rounds: [18] });
+  Object.assign(run, { phase: 'swap', timer: GUNS.pistol.reload / 2 });
   assert.equal(progress(state), 0.5);
   Object.assign(run, { phase: 'eat', timer: B.run.eat / 4 });
   assert.equal(progress(state), 0.75);

@@ -142,7 +142,7 @@ test('a run can be saved and loaded at any moment, whatever the runner is doing'
       stepRun(state);
     }
   }
-  assert.deepEqual([...seen].sort(), ['eat', 'fight', 'identify', 'open', 'refill', 'treat', 'walk']);
+  assert.deepEqual([...seen].sort(), ['eat', 'fight', 'identify', 'open', 'refill', 'swap', 'treat', 'walk']);
 });
 
 /** A state as it comes out of a save, or null if the save is bad. */
@@ -556,6 +556,30 @@ test('a version 2 run goes on to its end from every phase, and trains', () => {
     }
     assert.ok(state.last && state.skills.endurance > 0, name);
     assert.deepEqual(reloaded(state), JSON.parse(JSON.stringify(state)), name);
+  }
+});
+
+test('a fight saved before recoil goes on, also while reloading, and trains', () => {
+  const fights = [];
+  for (let seed = 1; seed <= 10; seed++) {
+    const state = Object.assign(prepare(SCENARIOS.mid), { rng: seed });
+    assert.ok(go(state, 'blocks').ok);
+    for (; state.run; stepRun(state)) {
+      const runner = state.run.fight?.runner;
+      if (runner && (runner.reloading || fights.length < 3)) fights.push(JSON.parse(JSON.stringify(state)));
+    }
+  }
+  assert.ok(fights.filter(({ run }) => run.fight.runner.reloading).length > 5);
+  for (const old of fights) {
+    delete old.run.fight.runner.kick;
+    const state = reloaded(old);
+    assert.ok(state);
+    const points = state.masteries.rifle + state.masteries.pistol;
+    while (state.run?.fight) {
+      stepRun(state);
+      assertFinite(state, 'a fight');
+    }
+    assert.ok(state.masteries.rifle + state.masteries.pistol > points || !state.run);
   }
 });
 

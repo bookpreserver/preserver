@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startFight, stepFight } from '../../src/sim/fight.js';
+import { reloadTime, startFight, stepFight } from '../../src/sim/fight.js';
 import { newBody } from '../../src/sim/body.js';
-import { runnerStats } from '../../src/sim/equipment.js';
+import { gunStats, runnerStats } from '../../src/sim/equipment.js';
 import { place } from '../../src/sim/grid.js';
 import { countRounds } from '../../src/sim/rig.js';
+import { handlingOf, newSkills } from '../../src/sim/skills.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GUARDS } from '../../src/data/guards.js';
+import B from '../../src/data/balance.js';
 
 const DT = 0.1;
 const UNTOUCHABLE = { ...runnerStats({}), block: Object.fromEntries(Object.keys(newBody().parts).map((part) => [part, 9])) };
@@ -26,12 +28,19 @@ function rigWith(stacks) {
   return rig;
 }
 
-/** A fight with an unhurt runner nobody can hurt, unless told otherwise. */
-function setUp({ guards, primary = null, sidearm = null, stacks = [], seed = 1, body = newBody(), stats = UNTOUCHABLE }) {
+/** How well someone handles guns who has these masteries at level 20, and nothing else. */
+function masterOf(...types) {
+  const trained = newSkills();
+  for (const type of types) trained.masteries[type] = 1e9;
+  return handlingOf(trained);
+}
+
+/** A fight with an unhurt and untrained runner nobody can hurt, unless told otherwise. */
+function setUp({ guards, primary = null, sidearm = null, stacks = [], seed = 1, body = newBody(), stats = UNTOUCHABLE, handling = masterOf() }) {
   const group = groupOf(...guards);
   return {
     group,
-    ctx: { rng: { rng: seed }, fight: startFight(group), group, body, guns: { primary, sidearm }, rig: rigWith(stacks), stats },
+    ctx: { rng: { rng: seed }, fight: startFight(group), group, body, guns: { primary, sidearm }, rig: rigWith(stacks), stats, handling },
   };
 }
 
@@ -101,7 +110,7 @@ test('a burst fires what is left', () => {
   assert.deepEqual(shots.map(({ t }) => t === shots[0].t), [true, true, true, false, false]);
 });
 
-test('an empty gun swaps magazine, then switches gun, then falls back to fists', () => {
+test('a dry rifle is dropped for a loaded pistol, then reloaded', () => {
   const { ctx } = setUp({
     guards: [guard('riot', TANK)],
     primary: gunOf('arifle', 1),
@@ -110,23 +119,33 @@ test('an empty gun swaps magazine, then switches gun, then falls back to fists',
   });
   const seen = [];
   play(ctx, (events) => {
-    for (const type of runnerActions(events).slice(seen.length)) {
-      seen.push({ type, active: ctx.fight.runner.active, t: ctx.fight.t, sidearm: ctx.guns.sidearm.loaded.rounds });
-    }
-    return seen.length === 9;
+    for (const type of runnerActions(events).slice(seen.length)) seen.push({ type, active: ctx.fight.runner.active, t: ctx.fight.t });
+    return seen.length === 11;
   }, 0.01);
   assert.deepEqual(seen.map(({ type, active }) => `${active} ${type}`), [
-    'primary shot', 'primary reload', 'primary shot',
-    'sidearm switch', 'sidearm shot', 'sidearm reload', 'sidearm shot',
+    'primary shot', 'sidearm switch', 'sidearm shot',
+    'primary switch', 'primary reload', 'primary shot', // the rifle first, though the pistol has a spare too
+    'sidearm switch', 'sidearm reload', 'sidearm shot',
     'fists shot', 'fists shot',
   ]);
-  assert.ok(seen.slice(0, 4).every(({ sidearm }) => sidearm === 1), 'the sidearm waits while there is a spare');
   const { arifle, pistol } = GUNS;
-  // Aim, then: a shot's own time, a reload, a second shot's time, 0.35 s to switch, and punches 0.7 s apart.
-  const waits = [0.3, arifle.rate, arifle.reload, arifle.rate, 0.35, pistol.rate, pistol.reload, pistol.rate, 0.7];
+  // Aim, then: a shot's own time, 0.35 s to switch, reloads that take 25% longer from empty, and punches 0.7 s apart.
+  const waits = [0.3, arifle.rate, 0.35, pistol.rate, 0.35, arifle.reload * 1.25, arifle.rate, 0.35, pistol.reload * 1.25, pistol.rate, 0.7];
   const times = waits.map((_, i) => waits.slice(0, i + 1).reduce((a, b) => a + b, 0));
   seen.forEach(({ t }, i) => near(t, times[i], 0.011, `action ${i}`));
   assert.deepEqual([ctx.guns.primary.loaded.rounds, ctx.guns.sidearm.loaded.rounds], [0, 0]);
+});
+
+test('a gun that reloads faster than a sidearm is drawn is reloaded', () => {
+  const actions = (reload) => {
+    const { ctx } = setUp({
+      guards: [guard('riot', TANK)], primary: gunOf('arifle', 1), sidearm: gunOf('pistol', 9), stacks: [mags('m_light', 1)],
+      stats: { ...UNTOUCHABLE, reload },
+    });
+    return runnerActions(play(ctx, (seen) => runnerActions(seen).length === 2))[1];
+  };
+  const even = B.fight.switch / (GUNS.arifle.reload * 1.25);
+  assert.deepEqual([actions(even * 0.99), actions(even * 1.01)], ['reload', 'switch']);
 });
 
 test('the runner switches to a sidearm that first needs a reload', () => {
@@ -147,13 +166,13 @@ test('the runner keeps a working sidearm even if the primary could be reloaded',
   assert.equal(ctx.fight.runner.active, 'sidearm');
 });
 
-test('a shotgun loads its shells before the runner turns to a loaded sidearm', () => {
+test('a dry shotgun is loaded once the sidearm is dry too', () => {
   const { ctx } = setUp({
     guards: [guard('riot', TANK)], primary: gunOf('pump', 0), sidearm: gunOf('pistol', 1), stacks: [shells(3)],
   });
   const events = play(ctx, () => ctx.fight.runner.active === 'fists');
   assert.deepEqual(runnerActions(events), [
-    'reload', 'reload', 'shot', 'shot', 'reload', 'shot', 'switch', 'shot', 'shot',
+    'shot', 'switch', 'reload', 'reload', 'shot', 'shot', 'reload', 'shot', 'shot',
   ]);
 });
 
@@ -181,7 +200,7 @@ test('reloading is slowed by gear and hurt arms', () => {
     body, stats: { ...UNTOUCHABLE, reload: 1.2 },
   });
   const events = play(ctx, (seen) => byRunner(seen).length, 0.01);
-  near(byRunner(events)[0].t - ofType(events, 'reload')[0].t, (GUNS.arifle.reload * 1.2) / 0.75, 0.011);
+  near(byRunner(events)[0].t - ofType(events, 'reload')[0].t, (GUNS.arifle.reload * 1.25 * 1.2) / 0.75, 0.011);
 });
 
 test('shotgun loads shells one at a time and can fire part-loaded', () => {
@@ -414,6 +433,7 @@ test('a fight always ends within 120 seconds', () => {
 });
 
 test('a fight saved and reloaded at any tick ends identically', () => {
+  const SKILLED = masterOf('shotgun');
   const fresh = () => setUp({
     guards: [guard('riot'), guard('medic'), guard('marksman'), guard('enforcer')],
     primary: gunOf('pump', 3, ['saver', 'crowd']),
@@ -421,6 +441,7 @@ test('a fight saved and reloaded at any tick ends identically', () => {
     stacks: [shells(3), mags('m_pistol', 18, 4)],
     stats: { ...runnerStats({}), block: { ...UNTOUCHABLE.block, chest: 0.6, head: 0.9 } },
     seed: 11,
+    handling: SKILLED,
   });
   const straight = fresh();
   const events = play(straight.ctx);
@@ -431,7 +452,7 @@ test('a fight saved and reloaded at any tick ends identically', () => {
     const before = fresh();
     const seen = [];
     for (let i = 0; i < tick; i++) seen.push(...stepFight(before.ctx, DT));
-    const after = JSON.parse(JSON.stringify(before.ctx));
+    const after = { ...JSON.parse(JSON.stringify(before.ctx)), handling: before.ctx.handling };
     while (!after.fight.over) seen.push(...stepFight(after, DT));
     assert.deepEqual(after, straight.ctx, `saved at tick ${tick}`);
     assert.deepEqual(seen, events.map(({ t, ...event }) => event));
@@ -445,4 +466,133 @@ test('a fight with no living guards is won at once, without a shot', () => {
     assert.equal(ctx.fight.over, 'won');
     assert.equal(ctx.guns.primary.loaded.rounds, 18);
   }
+});
+
+// --- Handling guns ---
+
+const { recoil: RECOIL } = B.fight;
+
+test('running dry makes the reload 25% longer, but not for a tube', () => {
+  const seconds = (id, rounds, stacks, handling) => {
+    const { ctx } = setUp({ guards: [guard('riot', TANK)], [GUNS[id].slot]: gunOf(id, rounds), stacks, handling });
+    const events = play(ctx, (seen) => byRunner(seen).length, 0.01);
+    return byRunner(events)[0].t - ofType(events, 'reload')[0].t;
+  };
+  near(seconds('arifle', 0, [mags('m_light', 9)]), GUNS.arifle.reload * 1.25, 0.011);
+  // The railgun needs two charges for a shot, so with one left it is as good as dry.
+  near(seconds('rail', 1, [mags('cell', 9)]), GUNS.rail.reload * 1.25, 0.011);
+  near(seconds('pump', 0, [shells(1)]), GUNS.pump.reload, 0.011);
+
+  const plain = gunStats(gunOf('arifle', 30));
+  const none = masterOf()(plain);
+  near(reloadTime(plain, UNTOUCHABLE, newBody(), none, true), reloadTime(plain, UNTOUCHABLE, newBody(), none, false) * 1.25);
+  near(reloadTime(plain, UNTOUCHABLE, newBody(), none, false), GUNS.arifle.reload);
+});
+
+test('mastery helps its own type only: reloads, aim and recoil', () => {
+  const rifles = masterOf('rifle');
+  const time = (id) => {
+    const gun = gunStats(gunOf(id, 9));
+    return reloadTime(gun, UNTOUCHABLE, newBody(), rifles(gun), false);
+  };
+  near(time('arifle'), GUNS.arifle.reload * 0.8);
+  near(time('burst'), GUNS.burst.reload * 0.8);
+  near(time('smg'), GUNS.smg.reload);
+
+  /** The aim lost after one shot, and the share of single shots that hit. */
+  const shooting = (id, handling) => {
+    let hits = 0;
+    let kick = 0;
+    for (let seed = 1; seed <= 4000; seed++) {
+      const { ctx } = setUp({ guards: [guard('drone', TANK)], [GUNS[id].slot]: gunOf(id, 1), seed, handling });
+      const [shot] = byRunner(stepFight(ctx, B.fight.firstShot));
+      hits += shot.hit;
+      kick = ctx.fight.runner.kick;
+    }
+    return { kick, hits: hits / 4000 };
+  };
+  const [rifle, trained] = [shooting('arifle', masterOf()), shooting('arifle', rifles)];
+  near(rifle.kick, GUNS.arifle.recoil);
+  near(trained.kick, GUNS.arifle.recoil / 2);
+  near(rifle.hits, GUNS.arifle.acc, 0.015);
+  near(trained.hits, GUNS.arifle.acc + 0.05, 0.015);
+  assert.deepEqual(shooting('smg', rifles), shooting('smg', masterOf()));
+});
+
+test('a burst loses aim and a pause gives it back', () => {
+  const rates = { first: [], late: [], after: [] };
+  for (let seed = 1; seed <= 300; seed++) {
+    const { ctx } = setUp({ guards: [guard('drone', TANK)], primary: gunOf('lmg', 60), stacks: [mags('m_light', 60)], seed });
+    const shots = byRunner(play(ctx, (seen) => byRunner(seen).length >= 64)).map(({ hit }) => Number(hit));
+    rates.first.push(...shots.slice(0, 3));
+    rates.late.push(...shots.slice(40, 60));
+    rates.after.push(...shots.slice(60, 63)); // after the reload
+  }
+  const share = (hits) => hits.reduce((a, b) => a + b, 0) / hits.length;
+  near(share(rates.first), GUNS.lmg.acc - 0.01, 0.04);
+  near(share(rates.after), GUNS.lmg.acc - 0.01, 0.04);
+  near(share(rates.late), GUNS.lmg.acc - RECOIL.max + RECOIL.recover * GUNS.lmg.rate, 0.02);
+});
+
+test('recoil has a limit, wears off by the second, and is the same however time is split', () => {
+  const kickAfter = (dt) => {
+    const { ctx } = setUp({ guards: [guard('riot', TANK)], primary: gunOf('smg', 99) });
+    let most = 0;
+    play(ctx, () => {
+      most = Math.max(most, ctx.fight.runner.kick);
+      return ctx.fight.t > 5 - 1e-9;
+    }, dt);
+    assert.ok(most <= RECOIL.max);
+    return ctx.fight.runner.kick;
+  };
+  near(kickAfter(0.1), kickAfter(5));
+
+  const { ctx } = setUp({ guards: [guard('riot', TANK)], primary: gunOf('smg', 1) });
+  stepFight(ctx, B.fight.firstShot);
+  near(ctx.fight.runner.kick, GUNS.smg.recoil);
+  stepFight(ctx, 0.05);
+  near(ctx.fight.runner.kick, GUNS.smg.recoil - 0.05 * RECOIL.recover);
+  stepFight(ctx, 0.05 + GUNS.smg.recoil / RECOIL.recover);
+  assert.equal(ctx.fight.runner.kick, 0);
+});
+
+test('hits and finished reloads train the type of the gun, misses and fists nothing', () => {
+  const played = (options, seconds) => {
+    const { ctx } = setUp({ guards: [guard('drone', TANK), guard('drone', TANK)], ...options });
+    const events = play(ctx, () => ctx.fight.t > seconds);
+    return { events, practice: ofType(events, 'practice') };
+  };
+  const helped = { ...UNTOUCHABLE, reload: 0.5, acc: 9 }; // whatever helps or hinders changes no points
+  for (const [id, spare] of [['pistol', () => mags('m_pistol', 18)], ['burst', () => mags('m_light', 60, 60)], ['rail', () => mags('cell', 20)], ['pump', () => shells(99)]]) {
+    const { type, rate, reload, slot } = GUNS[id];
+    for (const stats of [UNTOUCHABLE, helped]) {
+      const { events, practice } = played({ [slot]: gunOf(id, 6, ['fast']), stacks: [spare()], stats }, 12);
+      const pulls = new Set(byRunner(events).filter(({ hit }) => hit).map(({ t }) => t)).size; // one a step at most
+      const isLoading = runnerActions(events).at(-1) === 'reload'; // the last one is not finished yet
+      const reloads = ofType(events, 'reload').length - Number(isLoading);
+      assert.ok(pulls && reloads, id);
+      assert.ok(practice.every((event) => event.id === type), id);
+      assert.deepEqual([practice.filter(({ points }) => points === rate).length, practice.filter(({ points }) => points === reload).length], [pulls, reloads], id);
+      assert.equal(practice.length, pulls + reloads, id);
+    }
+  }
+  const wild = played({ primary: gunOf('sniper', 30) }, 40);
+  assert.ok(byRunner(wild.events).some(({ hit }) => !hit));
+  assert.equal(wild.practice.length, new Set(byRunner(wild.events).filter(({ hit }) => hit).map(({ t }) => t)).size);
+  const fists = played({}, 10);
+  assert.ok(byRunner(fists.events).some(({ hit }) => hit));
+  assert.deepEqual(fists.practice, []);
+});
+
+test('a fight saved before recoil goes on', () => {
+  const { ctx } = setUp({ guards: [guard('riot')], primary: gunOf('arifle', 30), stacks: [mags('m_light', 30)] });
+  play(ctx, () => ctx.fight.t > 1);
+  delete ctx.fight.runner.kick;
+  const old = JSON.parse(JSON.stringify(ctx));
+  Object.assign(old, { handling: ctx.handling, stats: UNTOUCHABLE });
+  const events = play(old);
+  assert.equal(old.fight.over, 'won');
+  assert.equal(old.fight.withdrew, false);
+  assert.ok(byRunner(events).some(({ hit }) => hit));
+  assert.ok(Number.isFinite(old.fight.runner.kick));
 });

@@ -2,6 +2,7 @@
 
 import { CONTAINERS, MAPS } from '../data/maps.js';
 import { GUARDS } from '../data/guards.js';
+import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 
 const PART_NAMES = {
@@ -53,6 +54,7 @@ export const leftText = (reason, tooDangerous = false) => (
 );
 
 export const REFILLING = 'Refilling magazines';
+export const swappingText = ({ id }) => `Swapping in a fuller ${GUNS[id].ammo === 'cell' ? 'cell' : 'magazine'}`;
 export const treatingText = (med, part) => TREATING[med](PART_NAMES[part]);
 export const eatingText = (id) => `${ITEMS[id].type === 'drink' ? 'Drinking' : 'Eating'}: ${lower(ITEMS[id].name)}`;
 

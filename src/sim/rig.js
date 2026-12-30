@@ -131,6 +131,9 @@ export function canReload(rig, gun) {
   return spare > loaded && spare >= use;
 }
 
+/** The first of these guns that has a fuller magazine or cell in the rig, one it can fire with, or undefined. */
+export const nextSwap = (rig, guns) => guns.find((gun) => ammoOf(gun) !== 'shell' && canReload(rig, gun));
+
 /** Moves one loose shell into a shotgun. */
 export function loadShell(rig, gun) {
   const shells = smallestStack(rig, 'r_shell');

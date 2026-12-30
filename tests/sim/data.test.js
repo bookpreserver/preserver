@@ -6,6 +6,7 @@ import { GEAR, GEAR_PERKS } from '../../src/data/gear.js';
 import { GUARDS } from '../../src/data/guards.js';
 import { MAPS, CONTAINERS, DROPS } from '../../src/data/maps.js';
 import { SHAPES, shapeOf } from '../../src/data/shapes.js';
+import { MASTERIES } from '../../src/data/skills.js';
 import B from '../../src/data/balance.js';
 
 const SLOTS = ['helmet', 'armor', 'rig', 'backpack', 'boots', 'tool'];
@@ -111,6 +112,26 @@ test('every gun has a full set of stats', () => {
     }
     assert.ok(g.ap >= 0 && g.ap < 1, `${g.id} ap`);
   }
+});
+
+test('every gun has a mastery, and energy weapons no recoil', () => {
+  const by = {};
+  for (const { id, type } of Object.values(GUNS)) (by[type] ??= []).push(id);
+  assert.deepEqual(by, {
+    pistol: ['pistol', 'mpistol', 'hcannon'], smg: ['smg', 'hsmg'], rifle: ['arifle', 'burst'], marksman: ['brifle', 'sniper'],
+    shotgun: ['pump', 'ashotgun'], lmg: ['lmg'], energy: ['lpistol', 'lrifle', 'beam', 'rail'],
+  });
+  assert.deepEqual(Object.keys(by).sort(), Object.keys(MASTERIES).sort());
+  for (const { id, type, recoil } of Object.values(GUNS)) {
+    assert.ok(recoil >= 0, id);
+    if (type === 'energy' || id === 'pump' || id === 'sniper') assert.equal(recoil, 0, id);
+  }
+});
+
+test('a fast gun kicks more than wears off between shots, and a reload gives it all back', () => {
+  const { max, recover } = B.fight.recoil;
+  for (const id of ['mpistol', 'smg', 'hsmg', 'arifle', 'lmg', 'ashotgun']) assert.ok(GUNS[id].recoil > recover * GUNS[id].rate, id);
+  assert.ok(max / recover <= GUNS.arifle.reload);
 });
 
 test('only shotguns have tubes and several pellets, and only the special guns have special traits', () => {

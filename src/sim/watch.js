@@ -8,7 +8,7 @@ import { CONTAINERS, MAPS } from '../data/maps.js';
 import { freeSquares, placedShape } from './grid.js';
 import { rarityOf } from './pack.js';
 import { rigStacks } from './rig.js';
-import { refillTime, runLevel } from './run.js';
+import { refillTime, runLevel, swapTime } from './run.js';
 import { identifyingTime, openingTime, titleOf } from './search.js';
 import { isAtExit } from './wayOut.js';
 import { levelOf } from './xp.js';
@@ -81,6 +81,7 @@ function phaseTime(state) {
   if (run.phase === 'open') return openingTime(state);
   if (run.phase === 'identify') return identifyingTime(state);
   if (run.phase === 'treat') return B.body.treatTime[run.doing.med] * run.stats.treat;
+  if (run.phase === 'swap') return swapTime(state);
   if (run.phase === 'refill') return refillTime(state);
   if (run.phase === 'eat') return B.run.eat;
   return run.phase === 'walk' && isAtExit(run) ? B.run.exfil : null;
@@ -93,7 +94,7 @@ function phaseShare(state) {
 }
 
 /**
- * How far along the runner is with a whole search, a treatment, a refill, a meal or getting out, from 0 to 1,
+ * How far along the runner is with a whole search, a treatment, a swap, a refill, a meal or getting out, from 0 to 1,
  * or null. Every stack is an equal part of a search, since its real share would tell how rare it is.
  */
 export function progress(state) {

@@ -238,6 +238,7 @@ function wearTwoOfAKind(state, src) {
 }
 
 test('in short random lives, rounds only change by what is bought, sold, found, fired or lost', () => {
+  const all = (state) => census(state, { kitGuns: true }); // on a run the kit gun may take one of the player's magazines
   const started = { played: 0, out: 0, dead: 0 };
   for (let seed = 1; seed <= 2000; seed++) {
     const state = Object.assign(newState(seed, 0), { xp: 20000, cash: 3000 });
@@ -252,17 +253,17 @@ test('in short random lives, rounds only change by what is bought, sold, found, 
       else if (setOff(state, () => go(state, 'blocks').ok)) {
         const home = census({ ...state, run: null, equipped: {} });
         for (let n = int(src, 0, 60); n > 0 && state.run; n--) {
-          const before = census(state);
+          const before = all(state);
           const events = stepRun(state);
-          if (state.run && !events.some(({ type }) => type === 'identified' || type === 'shot')) assert.deepEqual(change(before, census(state)), {});
+          if (state.run && !events.some(({ type }) => type === 'identified' || type === 'shot')) assert.deepEqual(change(before, all(state)), {});
         }
         const isPlayed = seed % 40 === 0;
         if (isPlayed) playRun(state, src);
         else if (state.run) {
           const { kit } = state.run.brought;
-          const before = census(state);
+          const before = all(state);
           finishRun(state, chance(src, 0.8) ? 'out' : 'dead');
-          if (state.last.out && !kit) assert.deepEqual(change(before, census(state)), {});
+          if (state.last.out && !kit) assert.deepEqual(change(before, all(state)), {});
         }
         if (!state.last.out && !isPlayed) assert.deepEqual(census(state), home);
         started[isPlayed ? 'played' : state.last.out ? 'out' : 'dead'] += 1;

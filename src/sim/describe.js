@@ -37,7 +37,7 @@ function holdsText(ammo, size, use) {
 
 function gunLines(inst) {
   const stats = gunStats(inst);
-  const { dmg, rate, ap, crit, reload, pellets, burst, use, tube, ammo } = stats;
+  const { dmg, rate, ap, crit, reload, recoil, pellets, burst, use, tube, ammo } = stats;
   const acc = Math.min(stats.acc, B.fight.acc.max); // no more counts in a fight
   const size = reloadSize(inst);
   return [
@@ -48,6 +48,7 @@ function gunLines(inst) {
     line('ap', 'Armor ignored', percent(ap), ap),
     line('crit', 'Critical hits', percent(crit), crit),
     line('reload', 'Reload', `${count(reload, 'second')}${tube ? ' a shell' : ''}`, -reload * (tube ?? 1)),
+    line('recoil', 'Recoil', recoil ? `−${round(recoil * 100)}% accuracy a ${burst > 1 ? 'burst' : 'shot'}` : 'None', -recoil),
     line('holds', 'Holds', holdsText(ammo, size, use), size / use),
   ];
 }
