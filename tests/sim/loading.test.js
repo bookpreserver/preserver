@@ -254,6 +254,18 @@ test('loadingLeft is when the guns and the loadout are full, with levels gained 
   assert.equal(checkGo(state, 'blocks').loadingLeft, undefined);
 });
 
+test('where only shells are left to load, that is told apart, also by run again', () => {
+  const told = (state) => [checkGo(state, 'blocks').onlyShells, waitingFor(returned(state))];
+  const shells = { worn: ['pump'], rounds: { pump: 0 }, items: { r_shell: 30 }, rig: { r_shell: 10 } };
+  assert.deepEqual(told(home(shells)), [true, 'shells']);
+  const both = home({ ...shells, worn: ['pump', 'pistol'], items: { r_shell: 30, m_pistol: 1, r_pistol: 18 }, rig: { m_pistol: 1, r_shell: 10 } });
+  assert.deepEqual(told(both), [undefined, 'loading']);
+  const mags = home({ worn: ['arifle'], items: { m_light: 1, r_light: 30 }, rig: { m_light: 1 } });
+  assert.deepEqual(told(mags), [undefined, 'loading']);
+  loadAtHome(mags, LONG);
+  assert.deepEqual(told(mags), [undefined, null]);
+});
+
 test('asking and trying out change nothing', () => {
   const src = { rng: 9 };
   for (let i = 0; i < 60; i++) {

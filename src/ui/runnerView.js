@@ -34,7 +34,8 @@ function dock(ctx) {
     const said = check.why ?? check.warning;
     const isLoading = check.ok && check.loadingLeft;
     why.update(said);
-    setText(loading, isLoading ? stillLoadingText(timeLeft(check.loadingLeft)) : '');
+    setText(loading, isLoading ? stillLoadingText(timeLeft(check.loadingLeft), check.onlyShells) : '');
+    node.classList.toggle('with-loading', Boolean(isLoading));
     // Without a gun to go with, the kit takes the place of Go.
     show(goButton, check.ok || !offered);
     goButton.classList.toggle('blocked', !check.ok);

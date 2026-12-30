@@ -207,6 +207,76 @@ atAllSizes('nothing moves while magazines fill, nor when they are full', () => (
   assert.equal(await page.locator('.dock').getByText(/still loading/).filter({ visible: true }).count(), 0);
 });
 
+/** The rifle and its magazines are full, and there are loose rounds for more. */
+const loaded = (state) => {
+  loading(state);
+  state.filled = { m_light: [30, 30, 30] };
+};
+
+atAllSizes('at the end of the page nothing moves either when loading starts or is done', () => ({ state: game(loaded) }), async (page, { width }) => {
+  await seen(page.locator('.loadout'));
+  await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll('.home .panel, .orders *, .go, .again, .again-reason')].filter((node) => node.getClientRects().length);
+    const places = () => [`page ${document.documentElement.scrollHeight}, at ${scrollY}`, ...nodes.map((node) => {
+      const { top, height } = node.getBoundingClientRect();
+      return `${node.className} ${Math.round(top)} ${Math.round(height)}`;
+    })];
+    let start;
+    window.toEnd = () => {
+      scrollTo(0, 1e6);
+      start = places();
+    };
+    window.toEnd();
+    window.moved = new Set();
+    window.said = 0;
+    window.covered = 0;
+    window.watching = setInterval(() => {
+      places().forEach((place, i) => { if (place !== start[i]) window.moved.add(`${start[i]} to ${place}`); });
+      if (document.querySelector('.still-loading').textContent) window.said += 1;
+      const { bottom, right } = document.querySelector('.orders').getBoundingClientRect();
+      const dock = document.querySelector('.dock').getBoundingClientRect();
+      if (bottom > dock.top + 0.5 && right > dock.left && dock.right > document.querySelector('.orders').getBoundingClientRect().left) window.covered += 1;
+    }, 30);
+  });
+  const note = page.locator('.dock').getByText(/^Magazines still loading/);
+  await page.waitForTimeout(200);
+  assert.equal(await note.count(), 0);
+  // Magazines that hold a little more are the one way to have something to load without touching the page.
+  await page.evaluate(async () => { (await import('/src/data/items.js')).ITEMS.m_light.rounds = 33; });
+  await seen(note);
+  const box = await note.boundingBox();
+  assert.ok(box.height < 25, 'the note is on one line');
+  await page.evaluate(() => window.toEnd()); // the end can be further down now
+  await eventually(async () => await note.count() === 0, 'it is done', 200);
+  await page.waitForTimeout(200);
+  assert.ok(await page.evaluate(() => window.said) > 5);
+  assert.deepEqual(await page.evaluate(() => [...window.moved]), []);
+  if (width < 1000) assert.equal(await page.evaluate(() => window.covered), 0, 'the note covers nothing');
+});
+
+atAllSizes('a magazine that was tapped stays marked while it fills', () => ({ state: game(loading) }), async (page) => {
+  const mag = magsInRig(page);
+  await mag.click();
+  const looks = () => mag.evaluate((node) => [node.getAttribute('aria-label'), node.classList.contains('picked-item')]);
+  const [first, isMarked] = await looks();
+  assert.ok(isMarked);
+  await eventually(async () => (await looks())[0] !== first, 'another round is in');
+  assert.equal((await looks())[1], true);
+});
+
+atAllSizes('a shotgun that is being filled is told of shells, not of magazines', () => ({ state: game((state) => {
+  equipped('pump')(state);
+  state.equipped.primary.loaded.rounds = 0;
+  state.equipped.sidearm = null;
+  state.loadout = { gear: {}, rig: [{ id: 'r_shell', n: 10 }], pack: [{ id: 'water', n: 1 }] };
+  state.again = true;
+  state.last = { out: true, map: 'blocks' };
+}) }), async (page) => {
+  await seen(page.locator('.dock').getByText(/^Still loading shells: 0:\d\d\. Go takes what is loaded\.$/));
+  await seen(page.locator('.dock').getByText('Waiting for shells.'));
+  assert.doesNotMatch(await page.locator('.dock').textContent(), /magazine/i);
+});
+
 atAllSizes('run again waits for magazines and says so', () => ({ state: game((state) => {
   loading(state);
   state.again = true;
@@ -256,6 +326,22 @@ atAllSizes('on a run the count climbs round by round in the rig and on the gun c
   assert.ok(seenCounts.every(({ rig, card }) => rig === card), JSON.stringify(seenCounts));
   assert.ok(seenCounts.every(({ rig }, i) => !i || (rig > seenCounts[i - 1].rig && rig - seenCounts[i - 1].rig <= 2)), JSON.stringify(seenCounts));
   assert.equal(new Set(seenCounts.map(({ places }) => places)).size, 1, 'nothing moves');
+});
+
+atAllSizes('the count on the gun card is as wide whatever is loaded', () => ({ state: anyRunning(isLoading, equipped()) }), async (page) => {
+  await seen(runScreen(page));
+  const widths = await page.evaluate(async () => {
+    const { outOf } = await import('/src/ui/format.js');
+    const real = document.querySelector('.loaded');
+    return [1, 11, 28, 30].map((n) => {
+      const node = real.cloneNode();
+      node.textContent = outOf(n, 30);
+      node.style.position = 'absolute';
+      real.parentNode.append(node);
+      return node.getBoundingClientRect().width.toFixed(1);
+    });
+  });
+  assert.ok(Math.max(...widths) - Math.min(...widths) < 0.5, String(widths));
 });
 
 // --- Locks ---

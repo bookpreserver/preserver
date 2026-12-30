@@ -8,6 +8,7 @@ const WAITING = {
   health: 'Waiting until they have healed enough.',
   cells: 'Waiting for cells to charge.',
   loading: 'Waiting for magazines.',
+  shells: 'Waiting for shells.',
   supplies: 'Resting until they are less hungry and thirsty.',
 };
 

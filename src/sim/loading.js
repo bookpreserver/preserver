@@ -124,15 +124,18 @@ export function loadAll(home) {
 }
 
 /**
- * Seconds until the worn guns and the loadout's magazines are as full as the rounds allow, with the levels gained
- * on the way. 0 while the free kit is what goes along.
+ * What is left to load until the worn guns and the loadout's magazines are as full as the rounds allow: the `seconds`
+ * that takes, with the levels gained on the way, and whether it is `onlyShells`. Nothing while the free kit is what
+ * goes along.
  */
-export function loadingLeft(state) {
-  if (state.run || isKitRun(state)) return 0;
+export function leftToLoad(state) {
+  if (state.run || isKitRun(state)) return { seconds: 0, onlyShells: false };
   const trial = { ...draftOf(state), skills: { ...state.skills } };
   let left = 0;
+  let onlyShells = true;
   loadWhile(trial, ({ ammo, n, isNeeded, load }) => {
     if (!isNeeded) return false;
+    if (ammo !== 'shell') onlyShells = false;
     for (let i = 0; i < n; i++) {
       left += roundTime(trial, ammo);
       train(trial, 'mags', 1);
@@ -140,5 +143,7 @@ export function loadingLeft(state) {
     load(n);
     return true;
   });
-  return left && tidy(left - state.loading);
+  return { seconds: left && tidy(left - state.loading), onlyShells: left > 0 && onlyShells };
 }
+
+export const loadingLeft = (state) => leftToLoad(state).seconds;

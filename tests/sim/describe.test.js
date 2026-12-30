@@ -5,7 +5,7 @@ import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
 import { CURVE, MASTERIES, SKILLS } from '../../src/data/skills.js';
-import { compare, effectOf, gainedSkills, glance, outfitText, progressText, skillRows, statLines, traits } from '../../src/sim/describe.js';
+import { compare, effectOf, gainedSkills, glance, outfitText, progressText, skillRows, statLines, stillLoadingText, traits } from '../../src/sim/describe.js';
 import { rarityName } from '../../src/sim/equipment.js';
 import { newSkills } from '../../src/sim/skills.js';
 
@@ -165,8 +165,24 @@ test('a row says what comes at level 0, and what there is from then on', () => {
   assert.equal(now('mags', 5), '10% faster loading');
   assert.equal(now('strength', 20), '30% less slowdown from gear');
   assert.equal(now('endurance', 20), '10% faster walking and 15% less food and water used');
-  assert.equal(now('smg', 0), 'Up to 20% faster reloads, 5% better aim and 50% less recoil');
-  assert.equal(now('smg', 1), '1% faster reloads, 0.3% better aim and 2.5% less recoil');
+  assert.equal(now('smg', 0), 'Up to 20% faster reloads, +5% accuracy and 50% less recoil');
+  assert.deepEqual([1, 2, 4].map((level) => now('smg', level)), [
+    '1% faster reloads, +0.25% accuracy and 2.5% less recoil', '2% faster reloads, +0.5% accuracy and 5% less recoil',
+    '4% faster reloads, +1% accuracy and 10% less recoil',
+  ]);
+});
+
+test('less recoil is only promised where a gun of the type has any', () => {
+  assert.equal(rowOf({}, 'energy').now, 'Up to 20% faster reloads and +5% accuracy');
+  assert.equal(rowOf({ energy: 20 }, 'energy').now, '20% faster reloads and +5% accuracy');
+  for (const { id, now } of skillRows(newSkills()).filter(({ kind }) => kind === 'mastery')) {
+    assert.equal(now.includes('recoil'), Object.values(GUNS).some(({ type, recoil }) => type === id && recoil > 0), id);
+  }
+});
+
+test('what is still loading are magazines, or shells if there is nothing else', () => {
+  assert.equal(stillLoadingText('0:21', false), 'Magazines still loading: 0:21. Go takes them as they are.');
+  assert.equal(stillLoadingText('0:03', true), 'Still loading shells: 0:03. Go takes what is loaded.');
 });
 
 test('every level can be seen to add something', () => {

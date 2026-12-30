@@ -7,7 +7,7 @@ import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { kitEquipment, kitSupplies } from '../state/state.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
-import { loadAll, loadingLeft } from './loading.js';
+import { leftToLoad, loadAll, loadingLeft } from './loading.js';
 import { lower } from './nowText.js';
 import { addToRig, canLoad, canReload, reloadSize, RIG_TYPES } from './rig.js';
 import { beginRun, turnsBack, willFindDanger } from './run.js';
@@ -355,15 +355,16 @@ function planFor(before, mapId, complete) {
 /**
  * What go would say now, and the `supplies` it would pack, as { rig, pack } stacks. Changes nothing.
  * `turnsBack` and `warning` are there if the runner would turn straight back; the note leaves that out.
- * `loadingLeft` is there if they are still loading what goes along, in seconds.
+ * `loadingLeft` is there if they are still loading what goes along, in seconds, and `onlyShells` if that is all shells.
  * It cannot tell whether every area will be too dangerous, since the guards are not placed yet.
  */
 export function checkGo(state, mapId) {
   const { ok, why, note, missing = [], supplies, turnsBack: reason, warning } = planFor(state, mapId, false);
-  const left = loadingLeft(state);
+  const { seconds, onlyShells } = leftToLoad(state);
   return {
     ok, ...(why && { why }), ...(note && { note }), missing, ...(supplies && { supplies }),
-    ...(reason && { turnsBack: reason, warning }), ...(left && { loadingLeft: left }),
+    ...(reason && { turnsBack: reason, warning }), ...(seconds && { loadingLeft: seconds }),
+    ...(seconds && onlyShells && { onlyShells }),
   };
 }
 
@@ -391,7 +392,7 @@ export function waitingForCells(state) {
   return home.cells.length + inGuns.length >= missing[0].n;
 }
 
-/** Whether run again only has to wait for magazines to be filled. With anything missing it would not start then either. */
+/** Whether run again only has to wait for magazines and guns to be filled. With anything missing it would not start then either. */
 export const waitingForLoading = (state) => loadingLeft(state) > 0 && planRun(state, true).ok;
 
 // --- The free kit ---

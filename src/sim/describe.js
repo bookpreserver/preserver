@@ -216,30 +216,33 @@ export function effectOf(id) {
 
 const ALL_SKILLS = { ...SKILLS, ...MASTERIES };
 
+const share = (words) => (n) => `${round(n * 100)}% ${words}`;
+
 /** Each boost in words, by its name in the data. */
 const BOOSTS = {
-  search: 'faster searching',
-  load: 'faster loading',
-  slow: 'less slowdown from gear',
-  walk: 'faster walking',
-  drain: 'less food and water used',
-  reload: 'faster reloads',
-  acc: 'better aim',
-  recoil: 'less recoil',
+  search: share('faster searching'),
+  load: share('faster loading'),
+  slow: share('less slowdown from gear'),
+  walk: share('faster walking'),
+  drain: share('less food and water used'),
+  reload: share('faster reloads'),
+  acc: (n) => `+${Number((n * 100).toFixed(2))}% accuracy`, // a level adds only a quarter of a percent
+  recoil: share('less recoil'),
 };
 
-const boostsText = (boosts) => listOf(boosts.map(([key, share]) => `${round(share * 100)}% ${BOOSTS[key]}`));
+const boostsText = (boosts) => listOf(boosts.map(([key, n]) => BOOSTS[key](n)));
 
 function skillRow(state, id) {
   const { name, text, first, max } = ALL_SKILLS[id];
   const isSkill = id in SKILLS;
   const { level, into, need } = skillLevel((isSkill ? state.skills : state.masteries)[id], first);
-  const guns = Object.values(GUNS).filter(({ type }) => type === id).map((gun) => gun.name);
+  const guns = Object.values(GUNS).filter(({ type }) => type === id);
+  const boosts = Object.keys(max).filter((key) => key !== 'recoil' || guns.some(({ recoil }) => recoil > 0));
   return {
     id, kind: isSkill ? 'skill' : 'mastery', name, level,
     share: need ? into / need : 1,
-    now: level ? boostsText(Object.keys(max).map((key) => [key, boost(state, id, key)])) : `Up to ${boostsText(Object.entries(max))}`,
-    text: `Trained by ${lower(text)}${isSkill ? '' : ` with: ${guns.join(', ')}`}`,
+    now: level ? boostsText(boosts.map((key) => [key, boost(state, id, key)])) : `Up to ${boostsText(boosts.map((key) => [key, max[key]]))}`,
+    text: `Trained by ${lower(text)}${isSkill ? '' : ` with: ${guns.map((gun) => gun.name).join(', ')}`}`,
   };
 }
 
@@ -271,4 +274,5 @@ export const LOADOUT_LATER = 'As it will be once everything is loaded: your guns
 
 /** How long magazines are still being loaded, with the time in words. */
 export const loadingText = (time) => `Loading: ${time} left`;
-export const stillLoadingText = (time) => `Magazines still loading: ${time}. Go takes them as they are.`;
+export const stillLoadingText = (time, onlyShells = false) => (
+  onlyShells ? `Still loading shells: ${time}. Go takes what is loaded.` : `Magazines still loading: ${time}. Go takes them as they are.`);

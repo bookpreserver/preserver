@@ -6,7 +6,7 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { applyTreatment, consume, isWellDown, nextMeal, nextTreatment, recover, restNeeded, shouldLeave, total, treatable, treatments } from './body.js';
 import { carriedGuns, definition } from './equipment.js';
-import { loadAtHome } from './loading.js';
+import { leftToLoad, loadAtHome } from './loading.js';
 import { checkGo, go, waitingForCells, waitingForLoading } from './loadout.js';
 import { RIG_TYPES } from './rig.js';
 import { add, LOCKED, refuse, stow, take } from './storage.js';
@@ -277,12 +277,12 @@ function isStarved(state) {
   return low.some((meter) => !isPacked(meter)) || ['food', 'water', 'supplies'].includes(turnsBack);
 }
 
-/** What run again needs before the next run: 'go' (a first run by hand), 'health', 'cells', 'loading', 'supplies' or null. */
+/** What run again needs before the next run: 'go' (a first run by hand), 'health', 'cells', 'loading' or, if that is only shells, 'shells', 'supplies' or null. */
 export function waitingFor(state) {
   if (!state.last?.out) return 'go';
   if (isUnfit(state)) return 'health';
   if (waitingForCells(state)) return 'cells';
-  if (waitingForLoading(state)) return 'loading';
+  if (waitingForLoading(state)) return leftToLoad(state).onlyShells ? 'shells' : 'loading';
   return isStarved(state) ? 'supplies' : null;
 }
 

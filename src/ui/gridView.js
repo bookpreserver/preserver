@@ -76,6 +76,7 @@ function makeItem(stack) {
   const button = el('button', { type: 'button', class: 'grid-item', tabIndex: -1 });
   const node = el('li', {}, button);
   let drawn = null; // what the button shows, as text
+  let look = 'unknown'; // the class that goes with it
   let count;
   let scan;
   node.update = (next) => {
@@ -87,7 +88,9 @@ function makeItem(stack) {
       count = known && el('span', { class: 'count' });
       scan = null;
       button.replaceChildren(...(known ? [pictureOf(next), count] : [el('span', { class: 'mark' }, '?')]).filter(Boolean));
-      button.className = `grid-item ${next.isVacant ? 'vacant' : known ? `edge-${rarity}` : 'unknown'}`;
+      button.classList.remove(look); // and no other, since the picked one stays marked
+      look = next.isVacant ? 'vacant' : known ? `edge-${rarity}` : 'unknown';
+      button.classList.add(look);
     }
     button.classList.toggle('in-hand', Boolean(next.isInHand));
     if (count) setText(count, rounds ? roundsIn(rounds) : n > 1 ? number(n) : '');
