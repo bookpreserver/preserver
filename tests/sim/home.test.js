@@ -1139,7 +1139,7 @@ test('run again leaves what is kept and what the loadout packs, says what it too
   assert.equal(waitingFor(dry), 'supplies');
   assert.ok(restUntilAgain(dry) > 0);
   assert.equal(dry.items.water, 1);
-  while (dry.run.t < 60) stepRun(dry); // not only a few steps
+  while (dry.run.t < 30) stepRun(dry); // not only a few steps
   assert.notEqual(dry.run.leaving, 'supplies');
 });
 

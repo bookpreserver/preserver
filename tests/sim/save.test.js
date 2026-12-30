@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import B from '../../src/data/balance.js';
+import { GUNS } from '../../src/data/guns.js';
 import { checkGo, go, tryAgain } from '../../src/sim/home.js';
 import { finishRun, stepRun } from '../../src/sim/run.js';
+import { progress } from '../../src/sim/watch.js';
 import { advance } from '../../src/state/clock.js';
 import { load, MIGRATIONS, save } from '../../src/state/save.js';
 import { newSkills } from '../../src/sim/skills.js';
@@ -224,7 +227,7 @@ test('a run that makes no sense without what was unknown is unreadable', () => {
   const refill = during('refill');
   assert.ok(reloaded(refill));
   refill.run.rig.stacks = refill.run.rig.stacks.map((stack) => (stack.id.startsWith('r_') ? { ...stack, id: UNKNOWN } : stack));
-  assert.equal(reloaded(refill), null);
+  assertStopsLoading(reloaded(refill)); // with no rounds left
 
   const treat = during('treat');
   treat.run.doing.med = UNKNOWN;
@@ -388,6 +391,16 @@ function assertUpgraded(state, old, name = '') {
   assert.deepEqual(withoutRounds(state), withoutRounds({ ...renamed(old), version: 3, ...newSkills() }), name);
   assert.deepEqual(census(state, { kitGuns: true }), census(old, { kitGuns: true }), name);
   assertAllLoaded(state, name);
+}
+/** The runner is loading, but there is nothing to load: they do something else once the time is up. */
+function assertStopsLoading(state) {
+  assert.equal(state.run.phase, 'refill');
+  const before = census(state);
+  const share = progress(state);
+  assert.ok(share >= 0 && share <= 1, `${share}`);
+  for (let left = 2 / B.tick + 1; left > 0 && state.run.phase === 'refill'; left--) assert.deepEqual(stepRun(state).filter(({ type }) => type === 'loaded'), []);
+  assert.notEqual(state.run.phase, 'refill');
+  assert.deepEqual(census(state), before);
 }
 function assertAllLoaded(state, name) {
   assert.equal(state.loading, 0, name);
@@ -570,6 +583,17 @@ test('stored magazines of version 2 are filled as go did until now: guns, then t
   assert.deepEqual([note, state.equipped.primary.loaded.rounds, state.loading], [null, 30, 0]);
   assert.deepEqual(state.filled, { m_light: [30, 30, 30, 30, 2], m_pistol: [18, 7] });
   assert.deepEqual(state.items, { r_light: 60, m_light: 5, m_light_x: 1, m_pistol: 2 });
+});
+
+test('a version 2 run that was filling a magazine for no carried gun goes on without it', () => {
+  const { save: old } = VERSION_2.find(({ save: { run } }) => run?.phase === 'refill');
+  const guns = [old.equipped.primary, old.equipped.sidearm].filter(Boolean).map(({ id }) => GUNS[id].ammo);
+  assert.ok(!guns.includes('heavy'));
+  const other = structuredClone(old);
+  other.run.rig = { w: 3, h: 2, held: [], stacks: [{ id: 'm_heavy', n: 1, rounds: [2], x: 0, y: 0 }, { id: 'r_heavy', n: 9, x: 1, y: 0 }] };
+  const { state, note } = loadOld(other);
+  assert.equal(note, null);
+  assertStopsLoading(state);
 });
 
 test('while a version 2 run goes on, stored magazines are filled but its guns are left alone', () => {

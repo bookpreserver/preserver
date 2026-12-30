@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import B from '../../src/data/balance.js';
 import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
@@ -90,18 +91,24 @@ test('many small steps give the same as one big one', () => {
   assert.ok(long.loading > 0, 'and a round was under way');
 });
 
-/** A random home with all kinds of magazines, guns, bags, and a loadout or not. */
+/** A random home with all kinds of magazines, guns, bags, and a loadout or not. Often both guns use the same ammo. */
 function anyHome(src) {
-  const pickOf = (slot) => pick(src, Object.values(GUNS).filter((gun) => gun.slot === slot)).id;
-  const worn = [chance(src, 0.8) && pickOf('primary'), chance(src, 0.6) && pickOf('sidearm'), chance(src, 0.5) && pick(src, ['rig1', 'rig2', 'rig3'])].filter(Boolean);
+  const pickOf = (slot, ammo) => pick(src, Object.values(GUNS).filter((gun) => gun.slot === slot && (!ammo || gun.ammo === ammo))).id;
+  const guns = chance(src, 0.4) ? [pickOf('primary', 'pistol'), pickOf('sidearm', 'pistol')]
+    : [chance(src, 0.8) && pickOf('primary'), chance(src, 0.6) && pickOf('sidearm')];
+  const worn = [...guns, chance(src, 0.5) && pick(src, ['rig1', 'rig2', 'rig3'])].filter(Boolean);
   const state = home({ worn, seed: int(src, 1, 1e6) });
+  for (const gun of [state.equipped.primary, state.equipped.sidearm]) {
+    const extended = gun && ITEMS[`m_${GUNS[gun.id].ammo}_x`];
+    if (extended && chance(src, 0.5)) gun.loaded.size = extended.rounds;
+  }
   for (const gun of [state.equipped.primary, state.equipped.sidearm]) {
     if (!gun) continue;
     if (chance(src, 0.2) && !GUNS[gun.id].tube && GUNS[gun.id].ammo !== 'cell') gun.loaded = null;
     else gun.loaded.rounds = int(src, 0, gun.loaded.size);
   }
   for (const [id, { type, ammo }] of Object.entries(ITEMS)) {
-    if (type === 'ammo' && chance(src, 0.7)) state.items[id] = int(src, 1, 150);
+    if (type === 'ammo' && chance(src, 0.7)) state.items[id] = int(src, 1, chance(src, 0.5) ? 40 : 150);
     if (type === 'mag') {
       for (let n = int(src, 0, 3); n > 0; n--) {
         if (ammo === 'cell') state.items.cell = (state.items.cell ?? 0) + 1;
@@ -277,6 +284,31 @@ test('go before it is done takes part-full magazines and loose rounds', () => {
   assert.deepEqual(census(state), before);
 });
 
+test('go makes no rounds when a gun would get another magazine once all is loaded', () => {
+  const state = home({
+    worn: ['smg', 'pistol'], rounds: { smg: 0, pistol: 2 }, items: { r_pistol: 30, m_pistol: 1 }, filled: { m_pistol: [16] }, rig: { r_pistol: 30 },
+  });
+  state.equipped.primary.loaded.size = state.equipped.sidearm.loaded.size = 36;
+  const before = census(state);
+  assert.equal(before.r_pistol, 48);
+  assert.ok(go(state, 'blocks').ok);
+  assert.deepEqual(census(state), before);
+});
+
+test('go makes and loses no rounds from any start, at any time while loading', () => {
+  const src = { rng: 11 };
+  let went = 0;
+  for (let i = 0; i < 1500; i++) {
+    const state = anyHome(src);
+    const before = census(state);
+    loadAtHome(state, chance(src, 0.4) ? 0 : int(src, 1, 300) / 10);
+    if (!go(state, 'blocks').ok) continue;
+    went += 1;
+    assert.deepEqual(census(state), before, `start ${i}`);
+  }
+  assert.ok(went > 800, `${went}`);
+});
+
 test('rounds still to be loaded stay at home if the rig has no room, and an empty gun can go with them', () => {
   const full = home({ worn: ['arifle'], items: { m_light: 6, r_light: 300, bandage: 12 }, rig: { m_light: 6, bandage: 12 } });
   const before = census(full);
@@ -394,6 +426,70 @@ test('the skill makes loading on a run faster by as much as at home', () => {
   const from = state.run.t;
   while (state.run.phase === 'refill') stepRun(state);
   assert.ok(Math.abs(state.run.t - from - 18 * 0.18) < 0.11, `${state.run.t - from} seconds`);
+});
+
+/** Out with a gun that holds `rounds`, one empty magazine if it takes any, loose rounds, and a body like this. */
+function wounded(id, rounds, hurt, more = {}) {
+  const { ammo } = GUNS[id];
+  const mag = ITEMS[`m_${ammo}`] ? { [`m_${ammo}`]: 1 } : {};
+  const state = home({ worn: [id], rounds: { [id]: rounds }, items: { ...mag, [`r_${ammo}`]: 40, ...more }, rig: { ...mag, [`r_${ammo}`]: 20, ...more } });
+  assert.ok(go(state, 'blocks').ok);
+  Object.assign(state.run, { containers: [], groups: [] });
+  hurt(state.body.parts);
+  return state;
+}
+
+/** How many rounds they load before they walk on, once they have started to decide. */
+function loadsBeforeWalking(state) {
+  let loaded = 0;
+  for (let ticks = 0; state.run && (ticks < 12 || state.run.phase !== 'walk'); ticks++) loaded += stepRun(state).filter(({ type }) => type === 'loaded').length;
+  return loaded;
+}
+
+const bleeds = ({ armL }) => { armL.bleed = 1; };
+const badlyHurt = ({ chest }) => { chest.hp = chest.max * 0.2; };
+
+test('bleeding with nothing for it, or badly hurt, the runner only loads until a gun can fight', () => {
+  for (const hurt of [bleeds, badlyHurt]) {
+    assert.equal(loadsBeforeWalking(wounded('pistol', 0, hurt)), 1);
+    assert.equal(loadsBeforeWalking(wounded('pistol', 5, hurt)), 0);
+    assert.equal(loadsBeforeWalking(wounded('pump', 0, hurt)), 2); // as many shells as they want before they shoot
+    assert.equal(loadsBeforeWalking(wounded('pump', 3, hurt)), 0);
+  }
+  assert.equal(loadsBeforeWalking(wounded('pistol', 5, () => {})), 13 + 18);
+  assert.equal(loadsBeforeWalking(wounded('pistol', 5, bleeds, { bandage: 1 })), 13 + 18, 'a bandage first, then everything');
+});
+
+test('a full spare magazine or another gun that is ready will do for a wounded runner', () => {
+  const spare = wounded('pistol', 0, bleeds);
+  spare.run.rig.stacks.find(({ id }) => id === 'm_pistol').rounds = [18];
+  assert.equal(loadsBeforeWalking(spare), 0);
+
+  const two = home({ worn: ['arifle', 'pistol'], rounds: { arifle: 0 }, items: { r_light: 40 }, rig: { r_light: 20 } });
+  assert.ok(go(two, 'blocks').ok);
+  Object.assign(two.run, { containers: [], groups: [] });
+  bleeds(two.body.parts);
+  assert.equal(loadsBeforeWalking(two), 0);
+});
+
+test('a runner who starts to bleed while loading stops after that round', () => {
+  const state = refilling();
+  while (magIn(state) < 5) stepRun(state);
+  bleeds(state.body.parts);
+  assert.equal(loadsBeforeWalking(state), 1);
+  assert.equal(magIn(state), 6);
+});
+
+test('guards who come close on the way out stop loading', () => {
+  const state = refilling();
+  Object.assign(state.run, { leaving: 'pack', leftFrom: [...state.run.pos], leftAt: state.run.t });
+  while (magIn(state) < 5) stepRun(state);
+  const before = census(state);
+  const [x, y] = state.run.pos;
+  state.run.groups = [{ id: 99, area: 0, x: x - B.run.notice - 1, y, done: false, guards: [{ kind: 'drone', hp: 15 }] }];
+  state.run.skipped = {};
+  assert.deepEqual(stepRun(state), []);
+  assert.deepEqual([state.run.phase, magIn(state), census(state)], ['walk', 5, before]);
 });
 
 test('on a run an attack stops loading and keeps what is loaded', () => {

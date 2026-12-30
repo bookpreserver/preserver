@@ -8,7 +8,7 @@ import { MAPS } from '../data/maps.js';
 import { MASTERIES, SKILLS } from '../data/skills.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
-import { canRefill, PHASES } from '../sim/run.js';
+import { PHASES } from '../sim/run.js';
 import { isUnderWay } from '../sim/search.js';
 import { isCount, MAG_IDS } from '../sim/storage.js';
 
@@ -194,9 +194,8 @@ export function isOnMap({ map, pos, containers, groups }) {
     && [...containers, ...groups].every(({ x, y, area }) => areas[area] && isWithin([x, y], areas[area].rect));
 }
 
-/** Whether the run can go on with the guns and rounds that are left: the gun in hand, or something to refill. */
+/** Whether the run can go on with the guns that are left: in a fight, with the one in hand. */
 export function canGoOn(state) {
   const { run, equipped } = state;
-  if (run?.phase === 'fight') return [null, 'fists'].includes(run.fight.runner.active) || Boolean(equipped[run.fight.runner.active]);
-  return run?.phase !== 'refill' || canRefill(state);
+  return run?.phase !== 'fight' || [null, 'fists'].includes(run.fight.runner.active) || Boolean(equipped[run.fight.runner.active]);
 }

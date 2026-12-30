@@ -12,6 +12,7 @@ import {
 import { isValid } from '../../src/sim/grid.js';
 import { finishRun, stepRun } from '../../src/sim/run.js';
 import { chance, int, pick } from '../../src/sim/rng.js';
+import { storeMag } from '../../src/sim/storage.js';
 import { newState } from '../../src/state/state.js';
 import { addLoaded, census, change } from './census.js';
 
@@ -223,13 +224,27 @@ test('random careers never create or lose magazines or rounds, go negative, or r
   assert.ok(deaths > 5, `only ${deaths} deaths`);
 });
 
+/** Puts on two guns for the same ammo, with magazines of both sizes that are partly full. */
+function wearTwoOfAKind(state, src) {
+  for (const id of ['smg', 'pistol']) {
+    assert.ok(buy(state, id, 1).ok);
+    const { uid, loaded } = state.equipment.at(-1);
+    loaded.size = chance(src, 0.6) ? ITEMS.m_pistol_x.rounds : loaded.size;
+    loaded.rounds = int(src, 0, loaded.size);
+    assert.ok(equip(state, uid).ok);
+  }
+  for (const id of ['m_pistol', 'm_pistol_x']) for (let n = int(src, 0, 2); n > 0; n--) storeMag(state, id, int(src, 0, ITEMS[id].rounds));
+  if (chance(src, 0.6)) sellItem(state, 'r_pistol', state.items.r_pistol - int(src, 0, 40));
+}
+
 test('in short random lives, rounds only change by what is bought, sold, found, fired or lost', () => {
   const started = { played: 0, out: 0, dead: 0 };
   for (let seed = 1; seed <= 2000; seed++) {
     const state = Object.assign(newState(seed, 0), { xp: 20000, cash: 3000 });
     const src = { rng: seed * 77 };
     for (const id of ['r_light', 'r_pistol', 'm_light', 'm_pistol_x']) buy(state, id, int(src, 1, 90) % 40 + 1);
-    if (chance(src, 0.7)) buy(state, 'arifle', 1);
+    if (chance(src, 0.5)) wearTwoOfAKind(state, src);
+    else if (chance(src, 0.7)) buy(state, 'arifle', 1);
     for (let i = 0; i < 14; i++) {
       const what = pick(src, ['buy', 'sellItem', 'sellEquipment', 'equip', 'saveLoadout', 'refill', 'rest', 'go']);
       if (what === 'rest') rest(state, int(src, 0, 600) / 10);

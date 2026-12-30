@@ -9,7 +9,7 @@ import { kitEquipment, kitSupplies } from '../state/state.js';
 import { carriedGuns, label, runnerStats } from './equipment.js';
 import { loadAll, loadingLeft } from './loading.js';
 import { lower } from './nowText.js';
-import { addToRig, canLoad, canReload, countRounds, reloadSize, RIG_TYPES } from './rig.js';
+import { addToRig, canLoad, canReload, reloadSize, RIG_TYPES } from './rig.js';
 import { beginRun, turnsBack, willFindDanger } from './run.js';
 import { itemPrice } from './shop.js';
 import { add, armGuns, isCount, loadGun, loadGuns, LOCKED, ownGuns, refuse, roundsInMags, roundsStored, stow, take, takeMags } from './storage.js';
@@ -123,11 +123,13 @@ function packSupplies(home, lists, missing) {
   return { supplies: { rig: rig.stacks, pack: pack.stacks }, notes };
 }
 
-/** Loads everything at `home` at once, the worn guns first. Returns what those are short of, as item counts. */
+/**
+ * Loads everything at `home` at once. Returns what the worn guns are still short of, as item counts, and in
+ * `along` how many loose rounds of each ammo went into them and the loadout's magazines.
+ */
 function loadUp(home) {
-  const missing = loadGuns(home);
-  loadAll(home);
-  return missing;
+  const along = loadAll(home);
+  return { missing: loadGuns(home), along };
 }
 
 /**
@@ -212,7 +214,7 @@ export function refill(state) {
   const notOwned = lackingGear(state, { kitToo: true }).filter((gear) => !bestSpare(state, gear));
   armGuns(state);
   const loaded = draftOf(state);
-  const missing = loadUp(loaded);
+  const { missing } = loadUp(loaded);
   for (const [id, n] of Object.entries(unused)) add(missing, id, n);
   const { notes: noRoom } = packSupplies(loaded, state.loadout, missing);
   return success([...notOwned, ...asList(missing)], [...notes, ...noRoom]);
@@ -265,17 +267,22 @@ function usedToHeal({ healedWith = {} }, short) {
   return texts.filter(Boolean).join(' ') || null;
 }
 
-/** Adds the rounds that are still to be loaded to the rig, loose, as far as there is room. `loaded` has them loaded. */
-function addUnloaded(home, rig, loaded) {
+/**
+ * Adds the rounds that are still to be loaded to the rig, loose, as far as there is room: those `along` that loadUp
+ * took from the loose ones. `loadedRig` is the rig as it would be then. The loose rounds in it come out of what
+ * loading left, so both together are never more than there are.
+ */
+function addUnloaded(home, rig, loadedRig, along) {
   const { rigGrid: [w, h] } = runnerStats(home.equipped);
   const bag = { w, h, stacks: rig, held: [] };
-  const now = countRounds(bag, carriedGuns(home));
-  const later = countRounds({ stacks: loaded.rig, held: [] }, carriedGuns(loaded.home));
-  for (const [ammo, n] of Object.entries(later)) {
+  for (const [ammo, n] of Object.entries(along)) {
     const id = `r_${ammo}`;
-    if (n > now[ammo]) take(home.items, id, addToRig(bag, id, n - now[ammo], [])); // useful to no gun, so nothing makes room
+    const more = n + looseIn(loadedRig, id) - looseIn(rig, id);
+    if (more > 0) take(home.items, id, addToRig(bag, id, more, [])); // useful to no gun, so nothing makes room
   }
 }
+
+const looseIn = (stacks, id) => stacks.reduce((sum, stack) => sum + (stack.id === id ? stack.n : 0), 0);
 
 /**
  * Packs on a copy. Magazines go as full as they are, and what is still to be loaded goes loose. Returns
@@ -295,7 +302,7 @@ function planRun(state, complete) {
   const kitRun = isKitRun(home);
   armGuns(home);
   const loaded = draftOf(home);
-  const missing = loadUp(loaded);
+  const { missing, along } = loadUp(loaded);
 
   if (kitRun) {
     if (complete && own.length) return { ...refuse(whyEmpty(own[0], home.items)), missing: asList(missing), home };
@@ -310,7 +317,7 @@ function planRun(state, complete) {
   // The default is only what there is, so it cannot be short.
   const { supplies: { rig } } = packSupplies(loaded, lists, state.loadout ? missing : {});
   const { supplies, notes } = packSupplies(home, lists, {});
-  addUnloaded(home, supplies.rig, { home: loaded, rig });
+  addUnloaded(home, supplies.rig, rig, along);
 
   const isEmpty = (gun) => !canFire(gun) && !canReload({ stacks: rig, held: [] }, gun);
   const empty = ownGuns(loaded).filter(isEmpty).map((gun) => whyEmpty(gun, left));

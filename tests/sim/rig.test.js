@@ -170,9 +170,11 @@ test('loadRound includes the magazine in the gun', () => {
   assert.deepEqual(inside(rig), [mags('m_light', 30), loose('r_light', 13)]);
 });
 
-test('loadRound passes over a magazine with no matching loose rounds', () => {
+test('loadRound passes over magazines with no loose rounds, and those for guns that are not carried', () => {
   const rig = rigOf(mags('m_heavy', 9), mags('m_pistol_x', 3), loose('r_pistol', 60));
-  assert.equal(fillOne(rig), 33);
+  const [rifle, pistol, laser] = [gunOf('arifle', 30, 30), gunOf('pistol', 18, 18), gunOf('lrifle', 3, 20)];
+  assert.equal(loadRound(rig, [rifle, laser]), null);
+  assert.equal(fillOne(rig, pistol), 33);
   assert.deepEqual(inside(rig), [mags('m_heavy', 9), mags('m_pistol_x', 36), loose('r_pistol', 27)]);
 });
 

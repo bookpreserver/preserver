@@ -141,25 +141,23 @@ export function loadShell(rig, gun) {
   return true;
 }
 
-// Every magazine that can be filled by hand, the one in the gun first. Cells cannot.
+// A gun's tube, or every magazine for it, the one inside first. Cells cannot be filled by hand.
 function refillable(rig, gun) {
-  const spares = rigStacks(rig)
-    .filter(({ id }) => ITEMS[id].type === 'mag' && ITEMS[id].ammo !== 'cell')
-    .flatMap((stack) => stack.rounds.map((rounds, index) => ({
-      ammo: ITEMS[stack.id].ammo, size: ITEMS[stack.id].rounds, rounds, load: () => { stack.rounds[index] += 1; },
-    })));
-  return gun.loaded && ammoOf(gun) !== 'cell' ? [inGun(gun), ...spares] : spares;
+  const ammo = ammoOf(gun);
+  if (ammo === 'cell') return [];
+  const spares = rigStacks(rig).filter(({ id }) => holds(id, ammo)).flatMap((stack) => stack.rounds.map((rounds, index) => (
+    { ammo, size: ITEMS[stack.id].rounds, rounds, load: () => { stack.rounds[index] += 1; } }
+  )));
+  return gun.loaded ? [{ ammo, ...gun.loaded, load: () => { gun.loaded.rounds += 1; } }, ...spares] : spares;
 }
-
-const inGun = (gun) => ({ ammo: ammoOf(gun), ...gun.loaded, load: () => { gun.loaded.rounds += 1; } });
 
 /**
  * Where the next loose round goes between fights, or undefined: for the first gun with something to load, its tube,
- * or the fullest magazine that is not full. As { ammo, size, rounds, load }.
+ * or the fullest of its magazines that is not full. As { ammo, size, rounds, load }.
  */
 export function nextRefill(rig, guns) {
   for (const gun of guns) {
-    const [mag] = (GUNS[gun.id].tube ? [inGun(gun)] : refillable(rig, gun))
+    const [mag] = refillable(rig, gun)
       .filter(({ ammo, size, rounds }) => rounds < size && smallestStack(rig, `r_${ammo}`))
       .sort((a, b) => b.rounds - a.rounds);
     if (mag) return mag;
@@ -208,6 +206,13 @@ export function reloadSize(gun) {
 /** True when no carried gun has a full reload left, counting only what that gun can use. Also true with no guns. */
 export function lowAmmo(rig, guns) {
   return guns.every((gun) => countRounds(rig, [gun])[ammoOf(gun)] < reloadSize(gun));
+}
+
+/** Whether a gun can be used in a fight without more loading: what is in it or in a spare fires, or enough shells to begin with. */
+export function canFight(rig, gun) {
+  const { tube, use } = GUNS[gun.id];
+  const loaded = gun.loaded?.rounds ?? 0;
+  return tube ? loaded >= B.fight.minShells : loaded >= use || canReload(rig, gun);
 }
 
 /** Whether home storage, { items, filled }, can arm the gun, or it can already fire. */

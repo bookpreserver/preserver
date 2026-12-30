@@ -15,7 +15,7 @@ import { roundTime } from './loading.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
-import { addToRig, loadRound, lowAmmo, nextRefill, rigStacks, RIG_TYPES, useMed } from './rig.js';
+import { addToRig, canFight, loadRound, lowAmmo, nextRefill, rigStacks, RIG_TYPES, useMed } from './rig.js';
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { boost, train } from './skills.js';
@@ -417,24 +417,31 @@ function finishTreatment({ run, body }, events) {
   events.push({ type: 'treated', med, part });
 }
 
-/** Whether there are loose rounds in the rig, and room for them in a gun or magazine. */
-export const canRefill = (state) => Boolean(nextRefill(state.run.rig, carriedGuns(state)));
+/** Seconds it takes to load the next round, or null if there is none to load. */
+export function refillTime(state) {
+  const mag = nextRefill(state.run.rig, carriedGuns(state));
+  return mag ? roundTime(state, mag.ammo) : null;
+}
 
-/** Seconds it takes to load the next round. */
-export const refillTime = (state) => roundTime(state, nextRefill(state.run.rig, carriedGuns(state)).ammo);
+/** Whether wounds leave no time to load more than it takes to fight. Only asked once all that can be treated is. */
+const isPressed = ({ run, body, orders }) => (
+  run.leaving === 'hurt' || shouldLeave(body, orders.leaveAt) || Object.values(body.parts).some(({ bleed }) => bleed));
 
 /** Loads one round, and after it the next for as long as nothing more urgent comes up. */
 function startRefill(state) {
   const { run } = state;
-  if (!canRefill(state)) return false;
+  const time = refillTime(state);
+  if (time === null || (isPressed(state) && carriedGuns(state).some((gun) => canFight(run.rig, gun)))) return false;
   // What the last round took less than its whole ticks goes to this one, or a little more speed would do nothing.
   const over = run.phase === 'refill' ? Math.min(0, run.timer) : 0;
-  startPhase(run, 'refill', text.REFILLING, refillTime(state) + over);
+  startPhase(run, 'refill', text.REFILLING, time + over);
   return true;
 }
 
 function finishRefill(state, events) {
-  events.push({ type: 'loaded', ...loadRound(state.run.rig, carriedGuns(state)) });
+  const loaded = loadRound(state.run.rig, carriedGuns(state));
+  if (!loaded) return; // in older saves, from when magazines for other guns were filled too
+  events.push({ type: 'loaded', ...loaded });
   trainOn(state, 'mags', 1, events);
 }
 

@@ -83,9 +83,9 @@ export function nextToLoad(state, wanted = () => wantedOf(state)) {
 
 /** Calls `visit` with what nextToLoad gives, with the best magazines in the guns, until it returns false or nothing is left. */
 function loadWhile(state, visit) {
-  let known = null; // loading changes nothing about what is wanted, but another magazine in a gun can
+  let known = null; // only asked for once the guns can take no more, and from then on nothing changes it
   for (;;) {
-    if (!state.run && swapMags(state)) known = null;
+    if (!state.run) swapMags(state);
     const next = nextToLoad(state, () => known ??= wantedOf(state));
     if (!next) return true;
     if (!visit(next)) return false;
@@ -107,12 +107,18 @@ export function loadAtHome(state, seconds) {
   state.loading = isDone ? 0 : time;
 }
 
-/** Loads everything there is to load at once. For what it would come to, and for saves from before it took time. */
+/**
+ * Loads everything there is to load at once. For what it would come to, and for saves from before it took time.
+ * Returns how many loose rounds of each ammo went into what goes along on the next run.
+ */
 export function loadAll(home) {
-  loadWhile(home, ({ n, load }) => {
+  const along = {};
+  loadWhile(home, ({ ammo, n, isNeeded, load }) => {
+    if (isNeeded) along[ammo] = (along[ammo] ?? 0) + n;
     load(n);
     return true;
   });
+  return along;
 }
 
 /**
