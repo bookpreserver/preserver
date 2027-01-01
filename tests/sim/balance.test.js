@@ -1,8 +1,10 @@
-// The balance targets from the spec, measured by playing the real rules. Slow: `npm run test:balance`.
+// The balance targets from the spec, measured by playing the real rules. Slow: `npm run test:balance`. With
+// --test-name-pattern only what those targets need is measured, and less of it, so that it takes under 3 minutes: for a
+// look while tuning. Only the whole suite says whether a target is met.
 
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { measureAll, targets, wrongFigures, wrongMisses } from '../../tools/targets.js';
+import { FULL, judgeAll, measurer, QUICK, TARGETS, wrongFigures, wrongMisses } from '../../tools/targets.js';
 
 /** What was measured where a target is missed. These are still to do; the rest has to hold. */
 const MISSED = {
@@ -31,12 +33,21 @@ const TOO_CLOSE = {
 };
 const todo = { ...MISSED, ...TOO_CLOSE };
 
-const list = targets(await measureAll(1, 5000));
+const isPart = process.execArgv.some((arg) => arg.startsWith('--test-name-pattern'));
+const measure = measurer(1, isPart ? QUICK : FULL);
 
-for (const { name, wanted, measured, met, show } of list) {
-  test(name, { todo: name in todo && `measured ${show(todo[name])}` }, () => assert.ok(met, `${measured}, wanted ${wanted}`));
-}
+// All at once, so that everything they need is measured side by side.
+describe('the targets', { concurrency: true }, () => {
+  for (const { name, needs, judge } of TARGETS) {
+    test(name, { todo: name in todo && `listed with ${todo[name]}` }, async (t) => {
+      const { wanted, measured, met } = judge(await measure(needs));
+      if (isPart) t.diagnostic(`${name}: ${measured}, wanted ${wanted}`);
+      assert.ok(met, `${measured}, wanted ${wanted}`);
+    });
+  }
 
-test('every target listed as missed is missed by about as much as listed', () => {
-  assert.deepEqual([...wrongMisses(MISSED, list), ...wrongFigures(TOO_CLOSE, list)], []);
+  test('every target listed as missed is missed by about as much as listed', async () => {
+    const list = await judgeAll(measure);
+    assert.deepEqual([...wrongMisses(MISSED, list), ...wrongFigures(TOO_CLOSE, list)], []);
+  });
 });

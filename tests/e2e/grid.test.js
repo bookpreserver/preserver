@@ -11,7 +11,7 @@ import { beginRun, stepRun } from '../../src/sim/run.js';
 import { newSearch } from '../../src/sim/search.js';
 import { kitSupplies } from '../../src/state/state.js';
 import { equipped, game } from './games.js';
-import { atBothSizes, eventually, open, runScreen, seen, snapshot } from './helpers.js';
+import { atBothSizes, eventually, holdableTime, open, runScreen, seen, snapshot } from './helpers.js';
 
 const stacksOf = (list) => list.map((item) => (typeof item === 'string' ? { id: item, n: 1 } : item));
 
@@ -704,13 +704,17 @@ for (const [width, height] of [...SHORT, [375, 812]]) {
       const { search } = state.run;
       Object.assign(search.stacks[0], { known: true, fate: 'left', n: 3 });
       search.next = 1;
-      await onPage({ width, height, state }, async (page) => {
+      // The container closes soon after its last item, so time stops in the page itself the moment that is found.
+      const stopAtFind = () => new MutationObserver((_, observer) => {
+        if (!document.querySelector('[aria-label="Latest find"]')?.textContent.includes('smartphone')) return;
+        window.holdTime();
+        observer.disconnect();
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+      await onPage({ width, height, state, init: [holdableTime, stopAtFind] }, async (page) => {
         await seen(findLine(page).getByText(/smartphone/));
         const places = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.run *:not(.picked, .picked *, .grid-item *, .rays)')]
           .filter((node) => !node.closest('.map-frame, .fx')).map((node) => { const { x, y, width: w, height: h } = node.getBoundingClientRect(); return [x, y, w, h].map(Math.round); })));
         await settled(page);
-        // The container closes soon, so time stops here.
-        await page.evaluate(() => { for (const clock of [Date, performance]) { const at = clock.now(); clock.now = () => at; } });
         const before = await places();
         const at = `backpack ${packGrid.join('×')}`;
         const line = page.locator('.run .picked');

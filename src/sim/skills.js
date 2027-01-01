@@ -13,7 +13,9 @@ export const newSkills = () => ({ skills: noPoints(SKILLS), masteries: noPoints(
 /** The part of the state that holds the points of a skill or mastery. */
 const holderOf = (state, id) => (id in SKILLS ? state.skills : state.masteries);
 
-const pointsAt = (level, first) => first * level ** CURVE;
+const SHARES = Array.from({ length: MAX_LEVEL + 1 }, (_, level) => level ** CURVE); // worked out once: runs ask at every step
+
+const pointsAt = (level, first) => first * SHARES[level];
 
 /** The level these points give, how many count towards the next, and how many that needs: null at the last level. */
 export function skillLevel(points, first) {

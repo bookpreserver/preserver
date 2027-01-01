@@ -277,6 +277,13 @@
   display: none;
 }
 
+/* Hours and minutes fit too. */
+@media (max-width: 359.98px) {
+  .still-loading {
+    font-stretch: 70%;
+  }
+}
+
 .dock-row {
   display: flex;
   gap: 8px;

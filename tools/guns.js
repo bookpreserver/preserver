@@ -142,26 +142,26 @@ function overall(gunId, gear, met, fights, seed, handling) {
   };
 }
 
+/** Every gun with the one two further up in its slot's shop levels, as { id, above, level }, where `level` is the better one's. */
+export const TWO_APART = ['primary', 'sidearm'].flatMap((slot) => {
+  const guns = Object.values(GUNS).filter((gun) => gun.slot === slot).sort((a, b) => a.level - b.level);
+  return guns.slice(2).map(({ id: above, level }, n) => ({ id: guns[n].id, above, level }));
+});
+
 /**
- * Every gun with its mastery at the last level against the gun two further up in its slot's shop levels, with none:
- * over all that is met by the better gun's level, in that level's gear. As { id, above, mastered, better, isCheaper,
- * isSafer }, the last two for whether the mastered gun costs less or loses fewer fights by more than the noise.
+ * One of those guns with its mastery at the last level against the better one with none: over all that is met by the
+ * better gun's level, in that level's gear. As { mastered, better, isCheaper, isSafer }, the last two for whether the
+ * mastered gun costs less or loses fewer fights by more than the noise.
  */
-export function masteryAgainstBetter(fights, seed) {
-  return ['primary', 'sidearm'].flatMap((slot) => {
-    const guns = Object.values(GUNS).filter((gun) => gun.slot === slot).sort((a, b) => a.level - b.level);
-    return guns.slice(2).map(({ id: above, level }, n) => {
-      const { id } = guns[n];
-      const met = situations().filter((one) => one.level <= level);
-      const mastered = overall(id, gearAt(level), met, fights, seed, MASTERED);
-      const better = overall(above, gearAt(level), met, fights, seed, UNTRAINED);
-      return {
-        id, above, mastered, better,
-        isCheaper: better.cost - mastered.cost > NOISE * Math.hypot(better.error, mastered.error),
-        isSafer: better.lost - mastered.lost > NOISE * Math.hypot(better.lostError, mastered.lostError),
-      };
-    });
-  });
+export function masteryAgainstBetter({ id, above, level }, fights, seed) {
+  const met = situations().filter((one) => one.level <= level);
+  const mastered = overall(id, gearAt(level), met, fights, seed, MASTERED);
+  const better = overall(above, gearAt(level), met, fights, seed, UNTRAINED);
+  return {
+    mastered, better,
+    isCheaper: better.cost - mastered.cost > NOISE * Math.hypot(better.error, mastered.error),
+    isSafer: better.lost - mastered.lost > NOISE * Math.hypot(better.lostError, mastered.lostError),
+  };
 }
 
 /** Where each gun is clearly the cheapest, as { gun: rows }. */

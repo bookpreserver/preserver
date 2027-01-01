@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hours, percent, signed, wrongFigures, wrongMisses } from '../../tools/targets.js';
+import { GROUPS, hours, measurer, percent, signed, sizes, TARGETS, wrongFigures, wrongMisses } from '../../tools/targets.js';
 
 const target = (name, value, met, show = String) => ({ name, value, met, show, measured: show(value) });
 const MISSED = { survival: 0.865, 'level 12': 6.12, money: -0.153, guns: 14 };
@@ -34,4 +34,28 @@ test('a figure written down for a target that is just met is only wrong once it 
   assert.deepEqual(wrongFigures({ money: 0.149 }, [target('money', 0.14, true, signed)]), []);
   assert.deepEqual(wrongFigures({ money: 0.149 }, [target('money', 0.12, true, signed)]), ['money: +12.0% by now, not +14.9%']);
   assert.deepEqual(wrongFigures({ luck: 1 }, measured()), ['luck: no such target']);
+});
+
+test('each target has its own name, and only needs what can be measured', () => {
+  assert.equal(new Set(TARGETS.map(({ name }) => name)).size, TARGETS.length);
+  for (const { name, needs } of TARGETS) assert.ok(needs.length && needs.every((group) => GROUPS.includes(group)), name);
+});
+
+test('only what is asked for is measured, once, and every sample grows with the runs', async () => {
+  const jobs = [];
+  const measure = measurer(7, sizes(5000), async (...job) => {
+    jobs.push(job);
+    return { minutes: job.at(-1) };
+  });
+  const [one] = TARGETS.filter(({ name }) => name === 'run length, kit');
+  const figures = await measure(one.needs);
+  assert.deepEqual(jobs, [['simulate', 'kit', 5000, 7]]);
+  assert.deepEqual(one.judge(figures), { name: 'run length, kit', wanted: '2.50 min to 4.00 min', measured: '7.00 min', value: 7, show: one.judge(figures).show, met: false });
+
+  await Promise.all([measure(['kit', 'careers']), measure(['careers'])]);
+  assert.deepEqual(jobs.slice(1), [['careers', 200, 7], ['careers', 200, 8], ['careers', 200, 9]], 'each set of careers once');
+  assert.deepEqual(await measure(['careers']), { careers: { minutes: 8 } }, 'the average of the sets');
+
+  const [all, fifth] = [sizes(5000), sizes(1000)];
+  for (const [key, count] of Object.entries(all)) assert.ok(Math.abs(fifth[key] - count / 5) < 1 && fifth[key] >= 1, key);
 });

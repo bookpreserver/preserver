@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"tests/sim/!(balance*).test.js\"",
-    "test:balance": "node --test \"tests/sim/balance*.test.js\"",
+    "test:balance": "node tools/testBalance.js",
     "e2e": "node --test \"tests/e2e/*.test.js\"",
     "simulate": "node tools/report.js"
   }

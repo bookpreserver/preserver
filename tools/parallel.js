@@ -1,11 +1,11 @@
 // Runs the slow measurements side by side, each in its own thread. The numbers are the same as without.
 
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { careers, firstLevels } from './careers.js';
+import { careers, firstLevels, practice } from './careers.js';
 import { compareGuns } from './guns.js';
 import { simulate } from './simulate.js';
 
-const JOBS = { simulate, careers, firstLevels, compareGuns };
+const JOBS = { careers, firstLevels, compareGuns, simulate, practice }; // those that take longest first
 const AT_ONCE = 4;
 
 const waiting = [];
@@ -14,7 +14,10 @@ let busy = 0;
 function startNext() {
   if (busy === AT_ONCE || !waiting.length) return;
   busy += 1;
-  const { job, args, resolve, reject } = waiting.shift();
+  const order = Object.keys(JOBS);
+  const [next] = [...waiting].sort((a, b) => order.indexOf(a.job) - order.indexOf(b.job));
+  waiting.splice(waiting.indexOf(next), 1);
+  const { job, args, resolve, reject } = next;
   const worker = new Worker(new URL(import.meta.url), { workerData: { job, args } });
   worker.once('message', resolve);
   worker.once('error', reject);
@@ -30,7 +33,7 @@ function startNext() {
 export function inThread(job, ...args) {
   return new Promise((resolve, reject) => {
     waiting.push({ job, args, resolve, reject });
-    startNext();
+    setImmediate(startNext); // once all that is asked for together is here, so that the longest can go first
   });
 }
 

@@ -180,6 +180,24 @@ atAllSizes('magazines fill in the loadout with the time left, and go takes them 
   assert.ok(rounds[0] > 0 && rounds.at(-1) < 30, `left with ${rounds}`);
 });
 
+test('how long magazines still load fits on one line at 320 px', async () => {
+  const { page, close, problems } = await open({ width: 320, height: 640, state: game(loading) });
+  try {
+    await page.evaluate(() => document.fonts.ready);
+    const note = page.locator('.still-loading');
+    for (const text of ['Magazines still loading: 1 h 12 min. Go takes them as they are.', 'Still loading shells: 12 min. Go takes what is loaded.']) {
+      const [wide, room] = await note.evaluate((node, said) => {
+        node.textContent = said;
+        return [node.scrollWidth, node.clientWidth];
+      }, text);
+      assert.ok(wide <= room, `${text} needs ${wide} px of ${room}`);
+    }
+    assert.deepEqual(problems, []);
+  } finally {
+    await close();
+  }
+});
+
 atAllSizes('the loadout says that it is as full as now, and its editor as full as it will be', () => ({ state: game(loading) }), async (page) => {
   await seen(page.locator('.loadout').getByText(/as full as it is now/));
   assert.doesNotMatch(await magsInRig(page).getAttribute('aria-label'), /90 of 90/);

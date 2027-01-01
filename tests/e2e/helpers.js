@@ -35,7 +35,7 @@ async function serve() {
 
 /**
  * Opens the game. `state` is a save to start from, as an object or as text; it is only put in storage
- * when there is none yet, so it survives reloads and further tabs. `init` runs in every page first.
+ * when there is none yet, so it survives reloads and further tabs. `init`, a function or several, runs in every page first.
  * `problems` collects console errors, failed loads and requests to other sites.
  */
 export async function open({ width, height, state, query = '', init, scale = 1, reducedMotion }) {
@@ -56,7 +56,7 @@ export async function open({ width, height, state, query = '', init, scale = 1, 
       if (location.protocol !== 'about:' && localStorage.getItem(key) === null) localStorage.setItem(key, text);
     }, { key: KEY, text: save });
   }
-  if (init) await context.addInitScript(init);
+  for (const script of [init ?? []].flat()) await context.addInitScript(script);
 
   const page = await context.newPage();
   await page.goto(`${origin}/${query}`);
@@ -66,6 +66,23 @@ export async function open({ width, height, state, query = '', init, scale = 1, 
     await new Promise((resolve) => { server.close(resolve); });
   };
   return { page, close, problems };
+}
+
+/**
+ * For `init`: gives the page holdTime() and letTimeGo(), which stop the clocks that the game goes by and start them again
+ * from where they were. What a test looks at can then not be over before it looks.
+ */
+export function holdableTime() {
+  const clocks = [Date, performance].map((clock) => {
+    const real = clock.now.bind(clock);
+    const one = { real, held: null, behind: 0 };
+    clock.now = () => one.held ?? real() - one.behind;
+    return one;
+  });
+  window.holdTime = () => { for (const one of clocks) one.held ??= one.real() - one.behind; };
+  window.letTimeGo = () => {
+    for (const one of clocks) if (one.held !== null) Object.assign(one, { behind: one.real() - one.held, held: null });
+  };
 }
 
 /** What is in the save right now. */

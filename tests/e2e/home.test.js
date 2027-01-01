@@ -13,7 +13,7 @@ import { xpToNext } from '../../src/sim/xp.js';
 import { load } from '../../src/state/save.js';
 import { newState } from '../../src/state/state.js';
 import { running } from './games.js';
-import { atBothSizes, button, eventually, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab } from './helpers.js';
+import { atBothSizes, button, eventually, holdableTime, KEY, open, runScreen, saved, seen, SIZES, snapshot, summary, tab } from './helpers.js';
 
 const ELSEWHERE = 'Preserver is open in another tab. Tap to play here.';
 const NOT_SAVING = "This browser isn't saving your progress.";
@@ -902,13 +902,15 @@ for (const [width, height] of [[320, 640], [360, 640], [375, 812], [1000, 700], 
 
 for (const where of ['Runner', 'Storage']) {
   atBothSizes(`with run again on, a note says what was used before setting out (${where})`, () => ({
-    init: () => {
+    // The runner sets out after a second, so time only starts once the tab is open.
+    init: [holdableTime, () => {
+      window.holdTime();
       window.notes = [];
       new MutationObserver(() => {
         const text = document.querySelector('#note')?.textContent;
         if (text) window.notes.push(text);
       }).observe(document, { childList: true, subtree: true });
-    },
+    }],
     state: game((state) => {
       state.again = true;
       state.last = { out: true, map: 'blocks' };
@@ -917,7 +919,8 @@ for (const where of ['Runner', 'Storage']) {
     }),
   }), async (page) => {
     if (where === 'Storage') await tab(page, 'Storage');
-    await page.evaluate(() => { window.notes.length = 0; });
+    assert.deepEqual((await page.evaluate(() => window.notes)).filter((text) => text.includes('painkillers')), []);
+    await page.evaluate(() => window.letTimeGo());
     await eventually(async () => (await page.evaluate(() => window.notes)).some((text) => text.includes('painkillers')), 'the note is shown');
     const { run } = await snapshot(page);
     assert.deepEqual(run.usedBefore, { painkiller: 1 });

@@ -5,6 +5,7 @@ import B from '../src/data/balance.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { CONTAINERS, MAPS } from '../src/data/maps.js';
+import { CURVE, MASTERIES, SKILLS } from '../src/data/skills.js';
 import { penalties } from '../src/sim/body.js';
 import { buy, equip, go, saveLoadout, unequip } from '../src/sim/home.js';
 import { loadAll } from '../src/sim/loading.js';
@@ -25,19 +26,29 @@ const MID_AMMO = { m_light: 3, r_light: 60, m_pistol: 1 }; // magazines are pack
 const MID_MEDS = { medkit: 2, bandage: 3, tourniquet: 1 }; // with the ammo, 11 of a small rig's 12 squares
 const MID_PACK = { water: 2, beans: 2 };
 
-/** Runs to measure. Without `gear`, the runner has the free kit. */
+const MID_LEVELS = { loot: 2, mags: 2, strength: 2, endurance: 2, pistol: 1, shotgun: 1 };
+const MID = { level: 4, levels: MID_LEVELS, gear: ['arifle', 'pistol', ...MID_GEAR], rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK };
+
+/** Runs to measure. Without `gear`, the runner has the free kit. `levels` are the skills that careers have by then. */
 export const SCENARIOS = {
   kit: { level: 1 },
-  mid: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK },
+  mid: MID,
   // The same runner with a backpack that a level 4 player can buy.
-  midMedium: {
-    level: 4, gear: ['arifle', 'pistol', ...MID_GEAR.map((id) => (id === 'backpack1' ? 'backpack2' : id))],
-    rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK,
-  },
-  midNoMeds: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: MID_AMMO, pack: MID_PACK },
+  midMedium: { ...MID, gear: MID.gear.map((id) => (id === 'backpack1' ? 'backpack2' : id)) },
+  midNoMeds: { ...MID, rig: MID_AMMO },
+  // Sent out by run again, as soon as they are fit for it.
+  midAgain: { ...MID, health: B.againHealth },
   // Only the magazine in each gun, and no spare rounds.
-  midOneMag: { level: 4, gear: ['arifle', 'pistol', ...MID_GEAR], rig: MID_MEDS, pack: MID_PACK },
+  midOneMag: { ...MID, rig: MID_MEDS },
 };
+
+/** The points at which a skill or mastery reaches a level. */
+export const pointsFor = (id, level) => ({ ...SKILLS, ...MASTERIES })[id].first * level ** CURVE;
+
+/** Gives skills and masteries these levels, as { id: level }. */
+export function teach(state, levels) {
+  for (const [id, level] of Object.entries(levels)) (id in SKILLS ? state.skills : state.masteries)[id] = pointsFor(id, level) + 1e-6;
+}
 
 const asList = (counts) => Object.entries(counts).map(([id, n]) => ({ id, n }));
 
@@ -47,7 +58,7 @@ function must(result) {
 }
 
 /** The XP at which a level starts. */
-function xpAt(level) {
+export function xpAt(level) {
   let xp = 0;
   for (let n = 1; n < level; n++) xp += xpToNext(n);
   return xp;
@@ -63,10 +74,12 @@ export function stockFor(supplies) {
   return stock;
 }
 
-/** A runner at home who has bought, packed and loaded what the scenario lists. */
-export function prepare({ level, gear = [], rig = {}, pack = {} }) {
+/** A runner at home who has bought, packed and loaded what the scenario lists, with these skill `levels` and share of `health`. */
+export function prepare({ level, gear = [], rig = {}, pack = {}, levels = {}, health = 1 }) {
   const state = newState(1, 0);
   state.xp = xpAt(level);
+  teach(state, levels);
+  for (const part of Object.values(state.body.parts)) part.hp *= health;
   if (!gear.length) return state;
   for (const slot of Object.keys(state.equipped)) if (state.equipped[slot]) must(unequip(state, slot)); // the kit
   state.cash = 1e6;
@@ -192,7 +205,8 @@ const FULL = [3, 6]; // how many things a container normally holds
 
 /**
  * What a set of runs brought and found, by the summaries from playRun. `value` is the loot and cash brought
- * home, so nothing after a death. The rates are per hour of running, over everything that was found, also what
+ * home, so nothing after a death. `leaving` is the share of all runs for each reason to leave, with `none` for
+ * dying before one came up. The rates are per hour of running, over everything that was found, also what
  * was left or lost. `waitShare` is the share of open time spent at home before these runs, by their `waited`
  * seconds; only careers have that.
  */
@@ -221,6 +235,7 @@ export function measure(results) {
     full: holding((n) => n >= FULL[0] && n <= FULL[1]),
     sparse: holding((n) => n < FULL[0]),
     finds: B.search.identify.map((_, rarity) => total(({ notes }) => notes.finds[rarity]) / hours),
+    leaving: shares(results.map(({ leaving }) => leaving ?? 'none')),
     guns: total(({ notes }) => notes.guns) / hours,
     gear: total(({ notes }) => notes.gear) / hours,
     gunsLeft: offers ? total(({ notes }) => notes.offers.left) / offers : 0,
@@ -228,8 +243,7 @@ export function measure(results) {
 }
 
 /**
- * Averages over many runs from the same start, with what `measure` gives. `leaving` is the share of all runs,
- * with `none` for dying before a reason came up; `deaths` is the share of deaths.
+ * Averages over many runs from the same start, with what `measure` gives. `deaths` is the share of deaths.
  */
 export function simulate(scenario, runs, seed) {
   const home = prepare(typeof scenario === 'string' ? SCENARIOS[scenario] : scenario);
@@ -245,7 +259,6 @@ export function simulate(scenario, runs, seed) {
     survival: 1 - dead.length / runs,
     medianMinutes: median(results.map(({ seconds }) => seconds / 60)),
     coins: mean(results.map(({ out, coins }) => (out ? coins : 0))),
-    leaving: { ammo: 0, pack: 0, ...shares(results.map(({ leaving }) => leaving ?? 'none')) },
     deaths: shares(dead.map(({ death }) => death.cause)),
     killers: shares(dead.filter(({ death }) => death.by).map(({ death }) => death.by)),
     areas: Object.fromEntries(AREAS.map(({ place }, index) => [place, mean(results.map(({ areas }) => Number(areas[index])))])),
@@ -255,24 +268,25 @@ export function simulate(scenario, runs, seed) {
 }
 
 /**
- * What the containers of each area hold, over many of every type: how many things, the share that had more than
- * fits, and the share of each rarity and the average worth, both of loot, guns and gear.
+ * What the containers of each area hold, over many of every type, unlocked and locked: how many things, the share that had
+ * more than fits, and the share of each rarity and the average worth, both of loot, guns and gear.
  */
 export function contents(rolls, seed) {
   const src = { rng: seedOf(seed, 0) };
-  return AREAS.map((area) => {
-    const all = Object.entries(area.containers).flatMap(([type, count]) => Array.from({ length: rolls * count }, () => {
-      const found = rollContainer(src, { uid: 1, equipped: {} }, { type }, area, 0);
+  return AREAS.flatMap((area) => [false, true].map((locked) => {
+    const kinds = Object.entries(area.containers).filter(([type]) => !locked || CONTAINERS[type].lock);
+    const all = kinds.flatMap(([type, count]) => Array.from({ length: rolls * count }, () => {
+      const found = rollContainer(src, { uid: 1, equipped: {} }, { type, ...(locked && { locked }) }, area, 0);
       const { stacks } = newSearch({ from: 1, group: null }, found, CONTAINERS[type].grid);
       return { stacks, isCut: stacks.length < found.items.length + found.equipment.length };
     }));
     const loot = all.flatMap(({ stacks }) => stacks).filter(({ id, inst }) => inst || !RIG_TYPES.includes(ITEMS[id].type));
     return {
-      name: area.name,
+      name: `${area.name}${locked ? ', locked' : ''}`,
       things: mean(all.map(({ stacks }) => stacks.length)),
       cut: mean(all.map(({ isCut }) => Number(isCut))),
       rarities: B.search.identify.map((_, rarity) => loot.filter((stack) => rarityOf(stack) === rarity).length / loot.length),
       value: sum(loot.map(valueOf)) / all.length,
     };
-  });
+  }));
 }
