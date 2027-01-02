@@ -3,6 +3,7 @@
 import B from '../data/balance.js';
 import { ITEMS } from '../data/items.js';
 import { applyTreatment, nextTreatment, total } from './body.js';
+import { packItems } from './pack.js';
 import { rigStacks, useMed } from './rig.js';
 
 const { worn: WORN } = B.run;
@@ -32,3 +33,9 @@ const isMedkit = ({ id }) => id === 'medkit';
  */
 export const isWorn = ({ run, body, orders }) => orders.leaveAt > 0 && total(body) < WORN.health
   && run.brought.rig.some(isMedkit) && !rigStacks(run.rig).some(isMedkit);
+
+/** What is in the pack that raises food or water. */
+export const refillsFor = ({ pack }, meter) => packItems(pack).map(({ id }) => ITEMS[id]).filter((item) => item[meter]);
+
+/** Whether food or water is at 0, which costs health, with nothing in the pack that raises it. */
+export const isStarving = ({ run, body }) => ['food', 'water'].some((meter) => body[meter] <= 0 && !refillsFor(run, meter).length);

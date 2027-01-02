@@ -44,10 +44,10 @@ function placeOf(mapId, { type, area, room }) {
   return `${withArticle(lower(CONTAINERS[type].name))} in ${room ? theRoom(mapId, room) : MAPS[mapId].areas[area].place}`;
 }
 
-/** Why a door stays closed that the runner has every piece for, from what verdict says: "too hurt". */
-export const skippedText = (why) => SKIPPING[why];
+/** Why a door stays closed that the runner has every piece for, from what verdict says and the runner's `body`: "too hurt". */
+export const skippedText = (why, { water }) => (why === 'supplies' ? `out of ${water <= 0 ? 'water' : 'food'}` : SKIPPING[why]);
 export const headingText = (mapId, room) => `Heading for ${theRoom(mapId, room)}`;
-export const skippingText = (mapId, { room, why }) => `Skipping ${theRoom(mapId, room)}: ${skippedText(why)}`;
+export const skippingText = (mapId, { room, why }, body) => `Skipping ${theRoom(mapId, room)}: ${skippedText(why, body)}`;
 
 export const walkingText = (mapId, container) => `Walking to ${placeOf(mapId, container)}`;
 export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, container)}`;

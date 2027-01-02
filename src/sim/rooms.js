@@ -3,7 +3,9 @@
 //
 // run.rooms lists them as { id, area, open }. Once judged, `why` is the reason to skip its door, or null. An open one
 // has `finds`, what was taken there: { items: { id: n }, equipment: [uid], cash, coins }. Runs saved before rooms have
-// none. run.pieces counts the pieces found, by room, and run.room is the one the runner is in, or null.
+// none. run.pieces counts the pieces found, by room, and run.room is the one the runner is in, or null. run.cleared is the
+// one they opened last, which is cleared unless they are in it or left it hurt. run.skipping lists the doors that the Now
+// line still has to say are skipped, as { room, why, left: seconds }.
 
 import B from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
@@ -11,8 +13,8 @@ import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { shouldLeave, total } from './body.js';
 import { carriedGuns } from './equipment.js';
-import { isWorn, onceTreated } from './fitness.js';
-import { countRounds, loadRound, reloadSize } from './rig.js';
+import { isStarving, isWorn, onceTreated } from './fitness.js';
+import { loadRound, reloadSize, usableRounds } from './rig.js';
 import { handlingOf } from './skills.js';
 import { danger, hasRounds } from './world.js';
 
@@ -65,28 +67,33 @@ function onceReady(state) {
   return { ...state, body, equipped, run: { ...state.run, rig } };
 }
 
-/** Whether every gun has a full reload, counting loose rounds: those are loaded first. */
+/** Whether every gun has a full reload of its own, counting the loose rounds that can be loaded: that is done first. */
 function hasFullReloads({ equipped, run: { rig } }) {
   const guns = carriedGuns({ equipped });
-  return guns.length > 0 && guns.every((gun) => countRounds(rig, [gun])[GUNS[gun.id].ammo] >= reloadSize(gun));
+  const need = {};
+  for (const gun of guns) need[GUNS[gun.id].ammo] = (need[GUNS[gun.id].ammo] ?? 0) + reloadSize(gun);
+  return guns.length > 0 && Object.entries(need).every(([ammo, n]) => usableRounds(rig, guns, ammo) >= n);
 }
 
 /**
- * Whether the runner goes into a room: 'go', or why not: 'done', 'never', 'missing' pieces, 'hurt', 'ammo' or 'danger'.
- * Judged as they will be after treating and loading, so that nobody does those first only to find they can't go in.
+ * Whether the runner goes into a room: 'go', or why not: 'done', 'never', 'missing' pieces, 'hurt', 'supplies', 'ammo' or
+ * 'danger'. Judged as they will be after treating, loading and eating, so that nobody does those first only to find they
+ * can't go in.
  */
 export function verdict(state, id) {
   const { run, orders } = state;
   if (roomIn(run, id).open) return 'done';
   if (orders.deeper === 'never') return 'never';
   if (missing(run, id)) return 'missing';
-  if (run.leaving in NO_WAY_BACK) return NO_WAY_BACK[run.leaving];
+  const reason = run.leaving ?? run.turnedBack;
+  if (reason in NO_WAY_BACK) return NO_WAY_BACK[reason];
   const ready = onceReady(state);
   const { body, equipped } = ready;
   if (shouldLeave(body, orders.leaveAt)) return 'hurt';
   if (orders.deeper === 'always') return 'go';
   const isBleeding = Object.values(body.parts).some(({ bleed }) => bleed);
   if (isBleeding || total(body) < DEEPER.health || isWorn(ready)) return 'hurt';
+  if (isStarving(state)) return 'supplies';
   if (!hasFullReloads(ready)) return 'ammo';
   const group = run.groups.find(({ room, done }) => room === id && !done);
   const risk = group ? danger(equipped, body, ready.run.rig, group, handlingOf(state)) : 0;
@@ -104,12 +111,15 @@ export function judgeRooms(state, events) {
     const before = room.why ?? null;
     room.why = why;
     if (why === before) continue;
-    if (run.skipping?.room === room.id) run.skipping = null;
+    run.skipping = run.skipping.filter((each) => each.room !== room.id);
     if (!why) continue;
-    run.skipping = { room: room.id, why, left: DEEPER.tell };
+    run.skipping.push({ room: room.id, why, left: DEEPER.tell });
     events.push({ type: 'skippedRoom', room: room.id, why });
   }
 }
+
+/** Whether the runner would go into some room now. */
+export const wouldGoDeeper = (state) => state.run.rooms.some(({ id }) => verdict(state, id) === 'go');
 
 /** The closed room to go to now, as judged last, or null. One behind the room the runner is in comes first. */
 export function nextRoom(run) {

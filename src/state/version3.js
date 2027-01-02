@@ -7,6 +7,6 @@ import { dropUnknown, isState } from './checks.js';
 export function fromVersion3(old) {
   if (!isState(old)) throw new Error('Not a version 3 save');
   dropUnknown(old);
-  const run = old.run && { ...old.run, rooms: [], pieces: {}, room: null, turnedBack: null, skipping: null };
+  const run = old.run && { ...old.run, rooms: [], pieces: {}, room: null, cleared: null, turnedBack: null, skipping: [] };
   return { ...old, orders: { ...old.orders, deeper: B.start.deeper }, run };
 }

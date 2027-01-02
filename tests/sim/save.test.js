@@ -389,7 +389,7 @@ function withoutRounds({ items, filled, loading, ...rest }) {
   return JSON.parse(JSON.stringify({ items: others, ...rest }, (key, value) => (key === 'loaded' ? undefined : value)));
 }
 /** What a run from before there were rooms gets. */
-const NO_ROOMS = { rooms: [], pieces: {}, room: null, turnedBack: null, skipping: null };
+const NO_ROOMS = { rooms: [], pieces: {}, room: null, cleared: null, turnedBack: null, skipping: [] };
 /** A save goes on as it was, but for new skills and the magazines, which are filled from the rounds there were. */
 function assertUpgraded(state, old, name = '') {
   const { orders, run, ...rest } = renamed(old);
@@ -709,7 +709,7 @@ test('from version 4 on, a save without "Go deeper" or with rooms that make no s
   for (const change of [
     { rooms: undefined }, { rooms: [null] }, { rooms: [{ ...room, open: 1 }, ...others] }, { rooms: [{ ...room, open: true }, ...others] },
     { pieces: undefined }, { pieces: { office: '1' } }, { pieces: { office: -1 } }, { room: undefined }, { room: 'attic' }, { turnedBack: 3 },
-    { skipping: undefined }, { skipping: { room: 'attic', why: 'hurt', left: 1 } }, { skipping: { room: 'office', why: 'hurt' } }, { target: 'attic' }, { leaving: 'room' },
+    { skipping: undefined }, { skipping: null }, { skipping: [{ room: 'attic', why: 'hurt', left: 1 }] }, { skipping: [{ room: 'office', why: 'hurt' }] }, { cleared: 'attic' }, { turnedBack: 'room' }, { target: 'attic' }, { leaving: 'room' },
   ]) assertBad(JSON.stringify({ ...state, run: { ...run, ...change } }));
 });
 
@@ -722,6 +722,63 @@ test('unknown items and rooms in the last summary are dropped', () => {
   dirty.last.rooms[0].finds.equipment.push({ uid: 9, id: UNKNOWN, rarity: 0 });
   dirty.last.rooms.push({ id: 'attic', finds });
   assert.deepEqual(reloaded(dirty), state);
+});
+
+/** A version 4 game with the runner in the Armory, as it is saved. */
+function inArmory() {
+  const state = prepare(SCENARIOS.late);
+  state.orders.deeper = 'always';
+  assert.ok(go(state, 'blocks').ok);
+  Object.assign(state.run, { pos: [20, 80], area: 2, pieces: { armory: 3 } });
+  for (const { room, guards } of state.run.groups) if (room) for (const guard of guards) guard.hp = 1;
+  while (!state.run.room || state.run.phase !== 'walk') stepRun(state);
+  return JSON.parse(JSON.stringify(state));
+}
+
+test('a damaged save from inside or before a room is refused, comes home, or goes on to the end', () => {
+  const damage = {
+    'in a room that is closed': ({ run }) => { Object.assign(run.rooms.find(({ id }) => id === 'armory'), { open: false }); },
+    'a piece for a room the run lacks': ({ run }) => {
+      run.rooms = run.rooms.filter(({ id }) => id !== 'office');
+      const { id } = run.containers[0];
+      Object.assign(run, { phase: 'identify', timer: 0, search: { from: id, group: null, w: 2, h: 1, next: 0, stacks: [{ id: 'halfcard', n: 1, x: 0, y: 0, known: false, fate: null }] } });
+    },
+    'the same with more to identify': ({ run }) => {
+      run.rooms = run.rooms.filter(({ id }) => id !== 'office');
+      const { id } = run.containers[0];
+      Object.assign(run, { phase: 'identify', timer: 0, search: { from: id, group: null, w: 2, h: 1, next: 0, stacks: ['halfcard', 'beans'].map((item, x) => ({ id: item, n: 1, x, y: 0, known: false, fate: null })) } });
+    },
+    'a way without points to a door': ({ run }) => {
+      Object.assign(run.rooms.find(({ id }) => id === 'armory'), { open: false });
+      Object.assign(run, { room: null, pos: [20, 80], target: 'armory', way: { to: 'armory', points: [], meets: 0, round: null } });
+    },
+    'inside, but in no room': ({ run }) => { Object.assign(run, { room: null, pos: [28, 94] }); },
+  };
+  const notes = {};
+  for (const [name, change] of Object.entries(damage)) {
+    const old = inArmory();
+    change(old);
+    const { state, note } = load(memory({ [KEY]: JSON.stringify(old) }), LATER);
+    notes[name] = note;
+    for (let n = 0; state.run; n++) {
+      assert.ok(n < 60 * 6 * 10, `${name}: the run never ended`);
+      stepRun(state);
+    }
+  }
+  assert.deepEqual(Object.values(notes), ['home', 'home', null, null, 'home']);
+});
+
+test('a bad record of rooms in the last summary costs only that record', () => {
+  const finds = { items: { beans: 1 }, equipment: [], cash: 3, coins: 0 };
+  const good = { id: 'office', finds };
+  for (const [rooms, left] of [
+    [null, []], [7, []], [{}, []], [[null, good], [good]], [[{ id: 'office' }, good], [good]], [[good, { id: 'armory', finds: { ...finds, items: null } }], [good]],
+    [[{ id: 'office', finds: { ...finds, items: { beans: 'many' }, equipment: [null] } }], [{ id: 'office', finds: { ...finds, items: {} } }]],
+  ]) {
+    const state = Object.assign(newState(7, NOW), { cash: 99, last: { map: 'blocks', out: true, items: {}, equipment: [], lost: [], rooms } });
+    const back = load(memory({ [KEY]: JSON.stringify(state) }), NOW);
+    assert.deepEqual([back.note, back.state.cash, back.state.last.rooms], [null, 99, left], JSON.stringify(rooms));
+  }
 });
 
 test('a save from a newer version is kept, not overwritten', () => {

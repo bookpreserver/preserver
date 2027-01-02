@@ -267,16 +267,19 @@ const CONDITIONS = {
   bleeding: (state) => { takeMeds(state); state.body.parts.armL.bleed = 1; },
   weak: (state) => { takeMeds(state); state.run.brought.rig = []; setHealth(state, B.deeper.health - 0.01); },
   worn: (state) => { takeMeds(state); setHealth(state, B.run.worn.health - 0.01); },
+  dry: ({ run, body }) => { run.pack.stacks = []; body.water = 0; },
+  starved: ({ run, body }) => { run.pack.stacks = []; body.food = 0; },
   ammo: (state) => setAmmo(state, 0.9),
+  shortInOne: (state) => { setAmmo(state, 1); state.equipped.sidearm.loaded.rounds -= 1; },
   danger: ({ run }) => { run.groups.find(({ room }) => room === 'armory').guards = Array(4).fill({ kind: 'warden', hp: 950 }); },
 };
-const WHY = { hurt: 'hurt', bleeding: 'hurt', weak: 'hurt', worn: 'hurt', ammo: 'ammo', danger: 'danger' };
+const WHY = { hurt: 'hurt', bleeding: 'hurt', weak: 'hurt', worn: 'hurt', dry: 'supplies', starved: 'supplies', ammo: 'ammo', shortInOne: 'ammo', danger: 'danger' };
 
 test('each setting goes in, or stays out, for the stated reason', () => {
   for (const deeper of ['always', 'healthy', 'never']) {
     for (const [name, change] of Object.entries(CONDITIONS)) {
       const expected = deeper === 'never' ? 'never' : name === 'fit' || (deeper === 'always' && name !== 'hurt') ? 'go' : WHY[name];
-      const state = out({ deeper, pieces: { armory: 3 }, containers: [{ x: 50, y: 60 }], change });
+      const state = out({ deeper, pieces: { armory: 3 }, change });
       assert.equal(verdict(state, 'armory'), expected, `${deeper}, ${name}`);
       const events = play(state, ({ run }, all) => run.target === 'exit' || doors(all).length);
       const isOut = expected !== 'go';
@@ -287,6 +290,41 @@ test('each setting goes in, or stays out, for the stated reason', () => {
       assert.deepEqual([status, why], isOut ? ['skipped', expected] : ['open', null], `${deeper}, ${name}`);
     }
   }
+});
+
+test('food and water only keep a runner out once one is at 0 with nothing to take for it, and they say which', () => {
+  for (const [meter, item] of [['water', 'water'], ['food', 'beans']]) {
+    const at = (value, stacks = []) => out({
+      pieces: { armory: 3 },
+      change: ({ run, body }) => { run.pack.stacks = []; for (const stack of stacks) place(run.pack, stack); body[meter] = value; },
+    });
+    assert.equal(verdict(at(5), 'armory'), 'go', 'low');
+    const supplied = at(0, [{ id: item, n: 1 }]);
+    assert.equal(verdict(supplied, 'armory'), 'go', 'they eat or drink first');
+    assert.deepEqual(doors(play(supplied, (_, all) => doors(all).length)), ['armory']);
+    const state = at(0);
+    const texts = new Set();
+    const events = play(state, () => false, ({ run }) => texts.add(run.now));
+    assert.deepEqual([doors(events), skips(events), leaving(events)], [[], ['armory supplies'], ['supplies']]);
+    assert.ok(texts.has(`Skipping the Armory: out of ${meter}`), [...texts].join(', '));
+  }
+});
+
+test('a full reload for every gun: two with the same ammo need two, and loose rounds need a place in a magazine', () => {
+  const { rounds } = ITEMS.m_pistol;
+  const armed = (primary, sidearm, rig) => {
+    const state = out({ pieces: { armory: 3 }, change: (each) => setAmmo(each, 1) });
+    Object.assign(state.equipped.primary, { id: 'smg', loaded: primary });
+    Object.assign(state.equipped.sidearm, { id: 'pistol', loaded: sidearm });
+    for (const stack of rig) assert.ok(place(state.run.rig, stack));
+    return verdict(state, 'armory');
+  };
+  const part = () => ({ size: rounds, rounds: 5 });
+  assert.equal(armed(part(), part(), [{ id: 'm_pistol', n: 1, rounds: [rounds] }]), 'ammo', 'one spare for both');
+  assert.equal(armed(part(), part(), [{ id: 'm_pistol', n: 2, rounds: [rounds, rounds] }]), 'go');
+  assert.equal(armed(part(), part(), [{ id: 'r_pistol', n: 2 * rounds }]), 'go', 'loaded into the magazines they have');
+  assert.equal(armed(part(), null, [{ id: 'r_pistol', n: 2 * rounds }]), 'ammo', 'no magazine for the second');
+  assert.equal(armed(null, null, [{ id: 'r_pistol', n: 2 * rounds }]), 'ammo');
 });
 
 test('verdict: missing pieces and rooms that are done', () => {
@@ -343,7 +381,7 @@ test('the Now line says why a door is skipped for a while, then goes on, and say
     const shown = seconds[`Skipping the Armory: ${why}`];
     assert.ok(shown >= B.deeper.tell - 0.2 && shown <= B.deeper.tell + 1.2, `${why}: ${shown}`);
   }
-  for (const why of ['hurt', 'ammo', 'danger', 'never']) assert.equal(typeof skippedText(why), 'string');
+  for (const why of ['hurt', 'supplies', 'ammo', 'danger', 'never']) assert.equal(typeof skippedText(why, state.body), 'string');
 });
 
 test('a door that was skipped is opened once the reason is gone', () => {
@@ -417,6 +455,214 @@ test('guards in a room notice only who is inside, and those outside nobody who i
   assert.deepEqual(ofType(events, 'fight'), []);
 });
 
+// --- Turning back, turning down and what the runner says ---
+
+/** Leaves nothing and nobody in a room. */
+const clearRoom = (run, id) => { for (const key of ['containers', 'groups']) run[key] = run[key].filter(({ room }) => room !== id); };
+const group = (run, x, y, extra = {}) => run.groups.push({ id: 980 + run.groups.length, area: 2, x, y, post: { x, y, from: 0 }, done: false, guards: [{ ...PUSHOVER }], ...extra });
+/** A container being searched, with these things in it, each in a place of its own. */
+function searching(state, ids) {
+  const { run } = state;
+  Object.assign(run.containers[0], { open: true, pieces: 0 });
+  const stacks = ids.map((item, x) => ({ n: 1, known: false, fate: null, x, y: 0, ...(typeof item === 'string' ? { id: item } : item) }));
+  run.search = { from: run.containers[0].id, group: null, w: ids.length, h: 1, stacks, next: 0 };
+  Object.assign(run, { phase: 'identify', timer: 0, pos: [run.containers[0].x, run.containers[0].y] });
+}
+
+test('who turned back after clearing a room and is wounded again still heads out for that room, saved or not', () => {
+  const data = {};
+  const store = { getItem: (key) => data[key] ?? null, setItem: (key, value) => { data[key] = value; } };
+  let state = out({ area: 3, pos: [100, 70], pieces: { evidence: 3, archive: 1 }, containers: [{ x: 88, y: 86 }, { x: 110, y: 60 }], change: ({ run }) => clearRoom(run, 'evidence') });
+  const events = [];
+  const texts = new Set();
+  const on = (until) => {
+    for (let n = 0; state.run && !until(state.run); n++) {
+      assert.ok(n < LIMIT * 10);
+      events.push(...stepRun(state));
+      if (state.run) texts.add(state.run.now);
+      save(store, state);
+      const back = load(store, 0);
+      assert.equal(back.note, null);
+      state = back.state;
+    }
+  };
+  on((run) => run.room === 'evidence');
+  takeMeds(state);
+  state.body.parts.armL.bleed = 1;
+  on((run) => run.leaving && !run.room);
+  assert.ok(place(state.run.rig, { id: 'bandage', n: 1 }));
+  on((run) => run.turnedBack && run.phase === 'walk');
+  assert.deepEqual([state.run.turnedBack, state.run.target], ['room', 'archive']);
+  state.body.parts.armR.bleed = 1;
+  on(() => false);
+  assert.deepEqual([doors(events), leaving(events), skips(events)], [['evidence'], ['room', 'room'], ['archive hurt', 'archive hurt']]);
+  assert.ok(texts.has('Heading out: cleared the Evidence room'));
+  assert.equal(state.last.out, true);
+  assert.equal(leftText(state.last.leaving, state.last), 'Headed out: cleared the Evidence room');
+});
+
+test('guards near during a search on the way out do not send anyone to a door they would not go through', () => {
+  for (const deeper of ['healthy', 'always']) {
+    for (const why of ['ammo', 'worn']) {
+      const state = out({
+        deeper, containers: [{ x: 30, y: 70 }], pieces: { armory: 2 },
+        change: ({ run }) => Object.assign(run, { leaving: why, leftFrom: [30, 70], leftAt: 0 }),
+      });
+      const { run } = state;
+      searching(state, ['fuse', 'cloth', 'cloth']);
+      stepRun(state);
+      assert.deepEqual([run.phase, run.pieces.armory], ['identify', 3]);
+      group(run, 39.8, 70);
+      const events = stepRun(state);
+      assert.deepEqual([run.leaving, run.turnedBack, run.target], [why, null, 'exit'], `${deeper}, ${why}`);
+      events.push(...play(state));
+      assert.deepEqual([doors(events), skips(events), state.last.leaving], [[], [`armory ${why === 'ammo' ? 'ammo' : 'hurt'}`], why]);
+    }
+  }
+  const state = out({ deeper: 'always', pieces: { armory: 3 } });
+  state.run.turnedBack = 'ammo';
+  assert.equal(verdict(state, 'armory'), 'ammo', 'also once they have turned back');
+});
+
+test('wounds that end a search are weighed for the door at once', () => {
+  const state = out({ containers: [{ x: 30, y: 70 }], pieces: { armory: 2 } });
+  searching(state, ['fuse', 'cloth', 'cloth']);
+  stepRun(state);
+  takeMeds(state);
+  group(state.run, 35, 70);
+  play(state, ({ run }) => run.fight);
+  state.body.parts.chest.hp = 5;
+  play(state, ({ run }) => run.phase === 'walk');
+  const { status, why } = roomsView(state).find(({ id }) => id === 'armory');
+  assert.deepEqual([state.run.leaving, status, why], ['hurt', 'skipped', 'hurt']);
+});
+
+test('doors are only judged once the search is over: what is needed may be right there', () => {
+  const state = out({ containers: [{ x: 30, y: 70 }], pieces: { armory: 2 }, change: takeMeds });
+  state.body.parts.armL.bleed = 1;
+  searching(state, ['fuse', 'cloth', { id: 'bandage', n: 3 }]);
+  const events = stepRun(state);
+  group(state.run, 35, 70);
+  events.push(...play(state, (_, all) => doors(all).length));
+  assert.equal(ofType(events, 'fight').length, 1);
+  assert.deepEqual([skips(events), doors(events)], [[], ['armory']]);
+});
+
+test('a filling backpack is no reason to head out while the runner will go into a room', () => {
+  const state = out({ containers: [{ x: 21, y: 70 }, { x: 50, y: 60 }], pieces: { armory: 2 }, change: fillPack });
+  searching(state, ['fuse', 'oil', 'gel']);
+  const events = play(state);
+  assert.deepEqual([doors(events), leaving(events)], [['armory'], ['pack']]);
+
+  // Turned down after all, they still leave for it.
+  const wounded = out({ containers: [{ x: 21, y: 70 }, { x: 50, y: 60 }], pieces: { armory: 2 }, change: fillPack });
+  searching(wounded, ['fuse', 'sunflower']); // too large for what is left, though the pack may not be full
+  const first = play(wounded, ({ run }) => run.target === 'armory');
+  assert.deepEqual(leaving(first), []);
+  takeMeds(wounded);
+  wounded.body.parts.armL.bleed = 1;
+  const rest = play(wounded);
+  assert.deepEqual([doors(rest), leaving(rest), ofType(rest, 'opened')], [[], ['pack'], []]);
+});
+
+test('after a cleared room the runner heads out, also when a second one is then turned down', () => {
+  for (const change of [({ run }) => { run.pack.stacks = []; }, fillPack]) {
+    const state = out({ containers: [{ x: 21, y: 70 }, { x: 50, y: 60 }], pieces: { armory: 3, evidence: 3 }, change });
+    clearRoom(state.run, 'armory');
+    const reason = isFull(state.run.pack) ? 'pack' : 'room';
+    const events = play(state, ({ run }) => run.target === 'evidence' && !run.room);
+    assert.deepEqual([doors(events), leaving(events)], [['armory'], []]);
+    takeMeds(state);
+    state.body.parts.armL.bleed = 1;
+    events.push(...play(state));
+    assert.deepEqual([doors(events), skips(events), leaving(events), ofType(events, 'opened')], [['armory'], ['evidence hurt'], [reason], []]);
+    assert.equal(leftText(state.last.leaving, state.last), reason === 'pack' ? 'Headed out: backpack full' : 'Headed out: cleared the Armory');
+  }
+});
+
+test('rounds in magazines found in a room count for that room, like in the summary', () => {
+  const state = out({ pieces: { armory: 3 } });
+  const { run } = state;
+  play(state, () => run.room);
+  run.rig.stacks = run.rig.stacks.filter(({ id }) => ITEMS[id].type === 'med');
+  const box = run.containers.find(({ room }) => room === 'armory');
+  run.containers = [box, ...run.containers.filter(({ room }) => room !== 'armory')];
+  searching(state, [{ id: 'm_heavy', n: 2, rounds: [12, 7] }]);
+  play(state);
+  const [{ finds }] = state.last.rooms;
+  assert.deepEqual([finds.items.m_heavy, finds.items.r_heavy], [2, 19]);
+  assert.ok(state.last.items.r_heavy >= 19);
+});
+
+test('of two doors skipped at the same moment the Now line names both, in turn', () => {
+  const tough = ({ run }) => { for (const each of run.groups) if (each.room) each.guards = Array(4).fill({ kind: 'warden', hp: 950 }); };
+  const state = out({ pieces: { armory: 3, evidence: 3 }, containers: [{ x: 58, y: 56 }, { x: 8, y: 56 }], change: tough });
+  const shown = [];
+  const seconds = {};
+  play(state, () => false, ({ run }) => {
+    seconds[run.now] = (seconds[run.now] ?? 0) + B.tick;
+    if (run.now.startsWith('Skipping') && shown.at(-1) !== run.now) shown.push(run.now);
+  });
+  assert.deepEqual(shown.sort(), ['Skipping the Armory: too dangerous inside', 'Skipping the Evidence room: too dangerous inside']);
+  for (const text of shown) assert.ok(seconds[text] >= B.deeper.tell - 1.2 && seconds[text] <= B.deeper.tell + 1.2, `${text}: ${seconds[text]}`);
+});
+
+test('of two rooms to go to, the one behind the room they are in comes first', () => {
+  const state = out({ area: 3, pos: [100, 70], pieces: { evidence: 3, archive: 1 } });
+  const events = play(state, (_, all) => doors(all).length);
+  state.run.pieces.armory = 3;
+  events.push(...play(state));
+  assert.deepEqual(doors(events), ['evidence', 'archive', 'armory']);
+});
+
+test('guards in a room notice whoever comes in from anywhere in it', () => {
+  const { door, spots } = ROOMS.armory;
+  const [x, y] = spots.toSorted((a, b) => Math.hypot(b[0] - door[0], b[1] - door[1]) - Math.hypot(a[0] - door[0], a[1] - door[1]))[0];
+  assert.ok(Math.hypot(x - door[0], y - door[1]) > B.run.notice);
+  const state = out({ pieces: { armory: 3 }, change: ({ run }) => Object.assign(run.groups.find(({ room }) => room === 'armory'), { x, y }) });
+  const events = play(state, (_, all) => doors(all).length);
+  assert.equal(events.at(-1).type, 'door');
+  assert.equal(stepRun(state)[0].type, 'fight');
+});
+
+test('guards on the other side of the wall do not keep a runner in a room from treating wounds', () => {
+  const state = out({ pieces: { armory: 3 }, change: ({ run }) => clearRoom(run, 'armory') });
+  play(state, ({ run }) => run.room && run.leaving);
+  const { run } = state;
+  group(run, run.pos[0], 79);
+  state.body.parts.armL.bleed = 1;
+  const phases = new Set();
+  play(state, () => !run.room, () => { if (run.room) phases.add(run.phase); });
+  assert.ok(phases.has('treat'));
+});
+
+test('the way out starts at the door, however long it took inside', () => {
+  const state = out({ pieces: { armory: 3 }, change: ({ run }) => clearRoom(run, 'armory') });
+  play(state, ({ run }) => run.room && run.leaving);
+  const { run } = state;
+  run.leftAt = run.t - B.run.wayOut.limit - 1; // as if they had been loading magazines
+  group(run, 50, 84);
+  const events = play(state);
+  assert.deepEqual(ofType(events, 'fight'), [], 'they still go round guards');
+});
+
+test('who comes out of a door steps away from the wall before turning', () => {
+  const state = out({ pieces: { armory: 3 }, change: ({ run }) => clearRoom(run, 'armory') });
+  const { run } = state;
+  play(state, () => run.leaving && !run.room);
+  const { door } = ROOMS.armory;
+  play(state, () => run.pos[0] !== door[0]);
+  assert.ok(door[1] - run.pos[1] >= B.doors.step - 0.01, `turned at ${run.pos}`);
+});
+
+test('on the way out of a room the runner opens what is near the way from its door', () => {
+  const state = out({ area: 3, pos: [100, 70], pieces: { evidence: 3 }, containers: [{ x: 88, y: 86, area: 3 }], change: ({ run }) => clearRoom(run, 'evidence') });
+  const { run } = state;
+  play(state, () => run.room && run.leaving);
+  run.leftFrom = [89, 99]; // where they searched last, from where it is too far off the way
+  assert.deepEqual(ofType(play(state), 'opened').map(({ container }) => container), [900]);
+});
+
 // --- Whole runs ---
 
 const inRoom = ([x, y], { rect: [left, top, width, height] }) => (
@@ -474,7 +720,7 @@ test('no run gets stuck or circles, in 3,000 varied runs', () => {
       if (isLeft && state.last.out) assert.ok(each.why, `${name}: walked past the ${each.id} without a reason`);
       const given = ofType(events, 'skippedRoom').filter((event) => event.room === each.id);
       if (isLeft && state.last.out) assert.equal(given.at(-1).why, each.why);
-      given.forEach(({ why }) => assert.ok(WHY[why] === why, why));
+      given.forEach(({ why }) => assert.ok(Object.values(WHY).includes(why), why));
     }
     const pieces = ofType(events, 'piece').map(({ room: id, have }) => `${id} ${have}`);
     assert.equal(new Set(pieces).size, pieces.length);
@@ -518,7 +764,7 @@ test('saving and reloading at every step gives the same result', () => {
       if (run.room) phases.add(run.phase);
       seen.room += Boolean(run.room);
       seen.turnedBack += Boolean(run.turnedBack);
-      seen.skipping += Boolean(run.skipping);
+      seen.skipping += run.skipping.length > 0;
       seen.archive += run.room === 'archive';
     }
     assert.deepEqual(copy(other), copy(state), `seed ${seed}`);

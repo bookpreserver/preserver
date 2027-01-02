@@ -8,7 +8,7 @@ import { MAPS } from '../data/maps.js';
 import { MASTERIES, SKILLS } from '../data/skills.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
-import { DEEPER_CHOICES, roomData } from '../sim/rooms.js';
+import { DEEPER_CHOICES, isPiece, roomData } from '../sim/rooms.js';
 import { PHASES } from '../sim/run.js';
 import { isUnderWay } from '../sim/search.js';
 import { isCount, MAG_IDS } from '../sim/storage.js';
@@ -98,8 +98,8 @@ const hasRooms = ({ rooms, pieces, room, turnedBack, skipping, leaving, cleared 
   && rooms.every((each) => isObject(each) && typeof each.open === 'boolean' && (!each.open || areFinds(each.finds)))
   && isObject(pieces) && areCounts(pieces, Object.keys(pieces))
   && (room === null || hasId(rooms, room)) && isNameOrNull(turnedBack)
-  && (leaving !== 'room' || hasId(rooms, cleared))
-  && (skipping === null || (isObject(skipping) && hasId(rooms, skipping.room) && areNumbers(skipping, ['left'])));
+  && (cleared === null ? ![leaving, turnedBack].includes('room') : hasId(rooms, cleared))
+  && Array.isArray(skipping) && skipping.every((each) => isObject(each) && hasId(rooms, each.room) && areNumbers(each, ['left']));
 
 /** Whether the fields the game cannot do without are there. Items inside them are not checked. */
 export function isState(state, isRunOk = isRun) {
@@ -144,19 +144,23 @@ function firstUnknown({ stacks }) {
   return index === -1 ? null : index;
 }
 
+/** Whether a piece is for a room that the run has. */
+const opensRoom = ({ map, rooms = [] }, { id: piece }) => rooms.some(({ id }) => roomData({ map }, id)?.piece === piece);
+
 /** Takes out every item, gun, piece of gear and skill with an unknown id, which the screens cannot show. */
 export function dropUnknown({ items, filled, seen, equipped, equipment, loadout, orders, last, run, skills, masteries }) {
   const isInst = ({ id }) => isEquipment(id);
   const isStack = ({ id, inst }) => (inst ? inst.id === id && isInst(inst) : isItem(id));
+  if (last && 'rooms' in last && !Array.isArray(last.rooms)) last.rooms = [];
   for (const counts of [items, seen, last?.items, run?.brought.kit]) dropKeys(counts, isItem);
   dropKeys(filled, (id) => MAG_IDS.includes(id));
   dropKeys(skills, (id) => Object.hasOwn(SKILLS, id));
   dropKeys(masteries, (id) => Object.hasOwn(MASTERIES, id));
   for (const levels of [last?.skills, run?.tally.skills]) dropKeys(levels, (id) => Object.hasOwn(SKILLS, id) || Object.hasOwn(MASTERIES, id));
-  dropFrom(last?.rooms, ({ id }) => Object.hasOwn(MAPS, last.map) && roomData(last, id));
+  dropFrom(last?.rooms, (room) => isObject(room) && areFinds(room.finds) && Object.hasOwn(MAPS, last.map) && roomData(last, room.id));
   for (const { finds } of last?.rooms ?? []) {
-    dropKeys(finds.items, isItem);
-    dropFrom(finds.equipment, isInst);
+    dropKeys(finds.items, (id, n) => isItem(id) && isCount(n));
+    dropFrom(finds.equipment, (inst) => isObject(inst) && isInst(inst));
   }
   const stacks = [
     loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig, run?.inGuns,
@@ -164,7 +168,7 @@ export function dropUnknown({ items, filled, seen, equipped, equipment, loadout,
   for (const list of stacks) dropFrom(list, isStack);
   for (const list of [equipment, last?.equipment, last?.lost]) dropFrom(list, isInst);
   for (const search of searchesOf(run)) {
-    dropFrom(search.stacks, isStack);
+    dropFrom(search.stacks, (stack) => isStack(stack) && (!isPiece(stack) || opensRoom(run, stack)));
     if (search.next !== null) search.next = firstUnknown(search);
   }
   dropFrom(orders.keep.ids, isItem);
@@ -210,17 +214,21 @@ export const hasSoundStacks = (run) => (
 export const isPacked = (run) => [run.pack, run.rig, ...searchesOf(run)].every(isValid)
   && (run.phase !== 'identify' || isUnderWay(run.search));
 
+const EDGE = 0.01; // map units
+const inset = ([left, top, width, height]) => [left + EDGE, top + EDGE, width - 2 * EDGE, height - 2 * EDGE];
 const isWithin = ([x, y], [left, top, width, height]) => x >= left && x <= left + width && y >= top && y <= top + height;
 
 /**
  * Whether the runner is on the map, and in the room they are in, and every container and guard group in its area or
- * inner room. A map can change between versions.
+ * inner room. A map can change between versions. Who is in no room is not behind the walls of one, give or take a door.
  */
 export function isOnMap({ map, pos, containers, groups, rooms = [], room: inside = null }) {
   const { bounds, areas } = MAPS[map];
   return isWithin(pos, bounds)
     && rooms.every(({ id }) => roomData({ map }, id))
-    && (inside === null || isWithin(pos, roomData({ map }, inside).rect))
+    && (inside === null
+      ? !rooms.some(({ id }) => isWithin(pos, inset(roomData({ map }, id).rect)))
+      : rooms.find(({ id }) => id === inside).open && isWithin(pos, roomData({ map }, inside).rect))
     && [...containers, ...groups].every(({ x, y, area, room }) => {
       const place = room === undefined ? areas[area] : areas[area]?.rooms.find(({ id }) => id === room);
       return place && isWithin([x, y], place.rect);

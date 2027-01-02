@@ -70,6 +70,7 @@ A setting at home, "Go deeper": **Always**, **When healthy** (default) or **Neve
 
 - **When healthy** means: no open wounds, health above half, not hurt with all packed medkits used up (below 85% health, see [grid looting](2026-12-28-grid-looting-design.md) §7), a full reload for every gun, and a fight inside that isn't rated too dangerous. **(call)**
 - **Always** skips those checks, except for being badly hurt. **(call)**
+- **Out of food or water** (added while building, 2027-01-02): with "When healthy", a runner whose food or water is at 0, so that it costs them health, and who has nothing in the backpack for it, stays out: "Skipping the Armory: out of water" or "out of food". Running low alone keeps nobody out. "Always" ignores it.
 - With all the pieces but not healthy enough, the runner treats and reloads first, then decides. **(call)**
 - After the Evidence room, the same rules decide about the Black archive.
 - The "Now" line always gives the reason: "Heading for the Armory", "Skipping the Armory: too hurt".

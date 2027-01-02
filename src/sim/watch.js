@@ -61,7 +61,8 @@ export function areaStatus({ xp, run }) {
  * The inner rooms of the run's map: { id, name, area, have, need, piece, status, why }. `area` is an index and `piece` the
  * id of the item, of which the runner has `have`, never more than they `need`. `status` is 'closed' while some are
  * missing, 'ready' while the runner goes there, 'skipped' if they don't, 'open', or 'cleared' once nothing is left
- * inside. `why` is for a skipped one what verdict in rooms.js says, and else null. skippedText has the words for it.
+ * inside. `why` is for a skipped one what verdict in rooms.js says, and else null. skippedText in
+ * nowText.js has the words for it.
  * Empty at home, and on runs from before there were rooms.
  */
 export function roomsView({ run, orders }) {

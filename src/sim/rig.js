@@ -200,6 +200,19 @@ export function countRounds(rig, guns) {
   return total;
 }
 
+/**
+ * The rounds of one kind that the carried guns can come to fire: those in them and in spare magazines and cells, and as
+ * many loose ones as there is still room for in there.
+ */
+export function usableRounds(rig, guns, ammo) {
+  const spares = rigStacks(rig).filter(({ id }) => holds(id, ammo))
+    .flatMap(({ id, rounds }) => rounds.map((count) => ({ size: ITEMS[id].rounds, rounds: count })));
+  const loads = [...guns.filter((gun) => ammoOf(gun) === ammo).flatMap(({ loaded }) => loaded ?? []), ...spares];
+  const loose = rigStacks(rig).filter(({ id }) => id === `r_${ammo}`).reduce((sum, { n }) => sum + n, 0);
+  const [inside, space] = [loads.reduce((sum, { rounds }) => sum + rounds, 0), loads.reduce((sum, { size, rounds }) => sum + size - rounds, 0)];
+  return inside + Math.min(loose, space);
+}
+
 /** A tube, or the magazine in the gun, or a standard one if there is none. */
 export function reloadSize(gun) {
   const { tube, ammo } = GUNS[gun.id];
