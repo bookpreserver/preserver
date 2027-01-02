@@ -182,7 +182,7 @@ const look = (page, spots) => page.evaluate(async (places) => {
     return {
       port, hud, isWhole, scale, size: [width, height],
       areas: areas.map(({ rect: [left, top, w, h] }) => [...at([left, top]), ...at([left + w, top + h])]),
-      runner: at(fx.runner), exit: at(exit), containers: run.containers.map((box) => at([box.x, box.y])),
+      runner: at(fx.runner), exit: at(exit), containers: run.containers.filter(({ room }) => !room).map((box) => at([box.x, box.y])),
     };
   });
 }, spots);
@@ -447,7 +447,7 @@ atBothSizes('no name of an area covers a container, a guard or the exit', () => 
     let steps = [];
     x.fillRect = (...box) => { if (x.fillStyle === 'rgba(7, 9, 10, 0.78)') steps.push({ box }); fillRect.apply(x, box); };
     x.translate = (...at) => { steps.push({ at: at.join() }); translate.apply(x, at); };
-    const things = [[...exit], ...run.containers.map((box) => [box.x, box.y])];
+    const things = [[...exit], ...run.containers.filter(({ room }) => !room).map((box) => [box.x, box.y])]; // inner rooms are not drawn yet
     const report = { covered: [], names: 0 };
     for (let px = 2; px < w; px += 10) {
       for (let py = 2; py < h; py += 9) {

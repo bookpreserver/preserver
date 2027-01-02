@@ -4,6 +4,7 @@ import { buildWorld, danger, pathLength, pathPoint, rollContainer, rollDrops, wa
 import { newBody } from '../../src/sim/body.js';
 import { runnerStats } from '../../src/sim/equipment.js';
 import { startFight, stepFight } from '../../src/sim/fight.js';
+import { isOutside } from '../../src/sim/rooms.js';
 import { handlingOf, newSkills } from '../../src/sim/skills.js';
 import B from '../../src/data/balance.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
@@ -36,7 +37,9 @@ const isDrink = ({ id }) => ITEMS[id].type === 'drink';
 const near = (actual, expected, slack) => (
   assert.ok(Math.abs(actual - expected) <= slack, `${actual} is not within ${slack} of ${expected}`)
 );
-const worlds = (n) => Array.from({ length: n }, (_, seed) => buildWorld({ rng: seed }, 'blocks'));
+/** The containers and groups outside inner rooms, which have tests of their own in rooms.test.js. */
+const outside = ({ containers, groups }) => ({ containers: containers.filter(isOutside), groups: groups.filter(isOutside) });
+const worlds = (n) => Array.from({ length: n }, (_, seed) => outside(buildWorld({ rng: seed }, 'blocks')));
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const closest = (points) => Math.min(...points.flatMap((a, i) => points.slice(i + 1).map((b) => gap(a, b))));
 
@@ -72,7 +75,7 @@ test('containers and groups start closed and unbeaten, with unique ids, and are 
 });
 
 test('container counts are 14, 10, 12, 13', () => {
-  const { containers } = buildWorld({ rng: 1 }, 'blocks');
+  const { containers } = outside(buildWorld({ rng: 1 }, 'blocks'));
   assert.deepEqual(AREAS.map((_, i) => containers.filter((c) => c.area === i).length), [14, 10, 12, 13]);
   AREAS.forEach((area, i) => {
     for (const [type, n] of Object.entries(area.containers)) {

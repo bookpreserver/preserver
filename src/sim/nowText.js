@@ -5,6 +5,7 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { isToOpen } from './locks.js';
+import { isOutside } from './rooms.js';
 
 const PART_NAMES = {
   head: 'head', chest: 'chest', stomach: 'stomach',
@@ -46,7 +47,7 @@ export const SEARCHING_DROPS = 'Searching what guards dropped';
  * could open where it is too dangerous, 'locks', or null if there is more to open or nothing left.
  */
 export function heldBackBy(run) {
-  const closed = run.containers.filter(({ open }) => !open);
+  const closed = run.containers.filter((box) => isOutside(box) && !box.open);
   const here = closed.filter(({ area }) => !run.skipped[area]);
   if (here.some((box) => isToOpen(run, box))) return null;
   if (closed.some((box) => run.skipped[box.area] === 'danger' && isToOpen(run, box))) return 'danger';

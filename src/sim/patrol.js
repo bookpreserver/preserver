@@ -4,6 +4,7 @@
 
 import B from '../data/balance.js';
 import { MAPS } from '../data/maps.js';
+import { roomData } from './rooms.js';
 
 const { patrol: PATROL } = B;
 
@@ -17,12 +18,12 @@ function chanceOf({ x, y }, n) {
 
 const between = (n, min, max) => Math.min(max, Math.max(min, n));
 
-/** The group's `n`th stop, from 0 for its post. */
-function stopOf({ post }, [left, top, width, height], n) {
+/** The group's `n`th stop, from 0 for its post, within a rectangle and that far from its `edge`. */
+function stopOf({ post }, { rect: [left, top, width, height], edge }, n) {
   if (n <= 0) return post;
   const angle = chanceOf(post, 2 * n) * 2 * Math.PI;
   const far = Math.sqrt(chanceOf(post, 2 * n + 1)) * PATROL.roam;
-  const inside = (value, at, start, length) => between(value, Math.min(at, start + PATROL.edge), Math.max(at, start + length - PATROL.edge));
+  const inside = (value, at, start, length) => between(value, Math.min(at, start + edge), Math.max(at, start + length - edge));
   return {
     x: inside(post.x + Math.cos(angle) * far, post.x, left, width),
     y: inside(post.y + Math.sin(angle) * far, post.y, top, height),
@@ -39,10 +40,12 @@ function legAt(group, mapId, t) {
   const { post } = group;
   const known = legs.get(post);
   if (known && t >= known.since && t < known.ends) return known;
-  const { rect } = MAPS[mapId].areas[group.area];
+  const bounds = group.room
+    ? { rect: roomData({ map: mapId }, group.room).rect, edge: PATROL.roomEdge }
+    : { rect: MAPS[mapId].areas[group.area].rect, edge: PATROL.edge };
   const from = post.from + chanceOf(post, 0) * PATROL.every; // they do not all set off at once
   const n = Math.max(0, Math.floor((t - from) / PATROL.every));
-  const [before, a, b] = [n - 1, n, n + 1].map((stop) => stopOf(group, rect, stop));
+  const [before, a, b] = [n - 1, n, n + 1].map((stop) => stopOf(group, bounds, stop));
   const ends = from + (n + 1) * PATROL.every;
   const leg = {
     a, b, ends,

@@ -9,6 +9,7 @@ import { freeSquares, placedShape } from './grid.js';
 import { isToOpen } from './locks.js';
 import { rarityOf } from './pack.js';
 import { rigStacks } from './rig.js';
+import { isOutside } from './rooms.js';
 import { refillTime, runLevel, swapTime } from './run.js';
 import { identifyingTime, openingTime, titleOf } from './search.js';
 import { isAtExit } from './wayOut.js';
@@ -33,9 +34,11 @@ const AREA_TEXT = {
  * 'locks' if all that is left is locked and the runner has no tool for it, else 'open'. An area left halfway because
  * the runner is worn is 'worn' too, but not `isOut`: its guards still notice them.
  * `locked` is how many containers are locked and not opened, and `groups` how many guard groups still stand.
+ * What is in inner rooms does not count.
  */
 export function areaStatus({ xp, run }) {
-  const { map, containers, groups, skipped } = run;
+  const { map, skipped } = run;
+  const [containers, groups] = [run.containers, run.groups].map((list) => list.filter(isOutside));
   const reached = levelOf(xp).level;
   const reachedOnRun = runLevel(run);
   return MAPS[map].areas.map(({ name, side, rect, level }, index) => {

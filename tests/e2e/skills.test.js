@@ -397,7 +397,7 @@ atAllSizes('the map says in words how many are locked, and nothing says what is 
 });
 
 atAllSizes('on the way out with only locks left the run screen says so', () => ({
-  state: anyRunning(({ run }) => run.leaving === 'clear' && run.phase === 'walk' && !run.containers.some((box) => isToOpen(run, box) && !run.skipped[box.area])
+  state: anyRunning(({ run }) => run.leaving === 'clear' && run.phase === 'walk' && !run.containers.some((box) => !box.room && isToOpen(run, box) && !run.skipped[box.area])
     && run.containers.some(({ locked, open: isOpen, area }) => locked && !isOpen && !run.skipped[area]) && !Object.values(run.skipped).includes('danger'), (state) => {
     equipped('lmg')(state);
     state.xp = 0;

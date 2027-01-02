@@ -20,6 +20,7 @@ import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
 import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, nextSwap, rigStacks, RIG_TYPES, swapMag, useMed } from './rig.js';
 import { next } from './rng.js';
+import { isOutside } from './rooms.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { boost, handlingOf, liftedSlow, train } from './skills.js';
 import { buildWorld, danger, hasRounds, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
@@ -90,7 +91,7 @@ function farAway(run, mapId) {
   const { areas, exit: [x, y] } = MAPS[mapId];
   const levels = areas.map(({ level }) => level);
   const area = levels.indexOf(Math.min(...levels));
-  return { containers: [{ id: 1, area, type: 'crate', x: x + 1e6, y, open: false }], groups: [] };
+  return { containers: [{ id: 1, area, type: 'crate', x: x + 1e6, y, open: false }], groups: [], rooms: [] };
 }
 
 /**
@@ -231,7 +232,7 @@ function meetGuards(state, events) {
   if (run.phase === 'fight' || isAtExit(run)) return false;
   const [x, y] = run.pos;
   const group = run.groups.find((other) => (
-    !other.done && !run.skipped[other.area] && (other.x - x) ** 2 + (other.y - y) ** 2 <= RULES.notice ** 2
+    isOutside(other) && !other.done && !run.skipped[other.area] && (other.x - x) ** 2 + (other.y - y) ** 2 <= RULES.notice ** 2
   ));
   if (group) {
     stopPatrol(run, group);
@@ -602,7 +603,7 @@ function nextOnWayOut(state) {
   const offset = (point) => pathOffset(point, run.leftFrom, exit);
   const passed = offset(run.pos).along;
   const first = run.containers
-    .filter((box) => isToOpen(run, box) && !run.skipped[box.area])
+    .filter((box) => isOutside(box) && isToOpen(run, box) && !run.skipped[box.area])
     .map((box) => ({ box, at: spot(box), ...offset(spot(box)) }))
     .filter(({ along, off }) => along > 0 && along >= passed && off <= RULES.detour)
     .sort((a, b) => a.along - b.along || a.off - b.off)
@@ -612,13 +613,13 @@ function nextOnWayOut(state) {
 
 // --- Choosing an area ---
 
-/** The containers of an area that are left to open. */
-const closedIn = (run, area) => run.containers.filter((container) => container.area === area && isToOpen(run, container));
+/** The containers of an area that are left to open, without its inner rooms. */
+const closedIn = (run, area) => run.containers.filter((box) => isOutside(box) && box.area === area && isToOpen(run, box));
 
-/** The average danger of the groups still standing in an area. */
+/** The average danger of the groups still standing in an area, without its inner rooms. */
 function areaDanger(state, area) {
   const { run, body, equipped } = state;
-  const groups = run.groups.filter((group) => group.area === area && !group.done);
+  const groups = run.groups.filter((group) => isOutside(group) && group.area === area && !group.done);
   if (!groups.length) return 0;
   const handling = handlingOf(state);
   return groups.reduce((sum, group) => sum + danger(equipped, body, run.rig, group, handling), 0) / groups.length;

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import B from '../../src/data/balance.js';
 import { MAPS } from '../../src/data/maps.js';
 import { movePatrols, patrolAt, stopPatrol } from '../../src/sim/patrol.js';
+import { isOutside } from '../../src/sim/rooms.js';
 import { stepRun } from '../../src/sim/run.js';
 import { load } from '../../src/state/save.js';
 import { buildWorld } from '../../src/sim/world.js';
@@ -12,8 +13,11 @@ const { patrol: PATROL, tick } = B;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** A run with nothing but its world. */
-const world = (seed) => ({ map: 'blocks', t: 0, fight: null, ...buildWorld({ rng: seed }, 'blocks') });
+/** A run with nothing but its world, without the guards of inner rooms. */
+function world(seed) {
+  const { containers, groups } = buildWorld({ rng: seed }, 'blocks');
+  return { map: 'blocks', t: 0, fight: null, containers, groups: groups.filter(isOutside) };
+}
 
 function eachTick(run, seconds, check) {
   for (let n = 1; n <= seconds / tick; n++) {

@@ -10,6 +10,7 @@ import { setAgain } from '../../src/sim/home.js';
 import { canOpen } from '../../src/sim/locks.js';
 import { valueOf } from '../../src/sim/pack.js';
 import { RIG_TYPES } from '../../src/sim/rig.js';
+import { isOutside } from '../../src/sim/rooms.js';
 import { leftText } from '../../src/sim/nowText.js';
 import { beginRun, stepRun, willFindDanger } from '../../src/sim/run.js';
 import { newSearch, openingTime, searchTime } from '../../src/sim/search.js';
@@ -56,7 +57,7 @@ const opened = (events) => ofType(events, 'opened').map(({ container }) => conta
 // --- The world ---
 
 test('about 1 in 5 of the six kinds is locked, shelves never', () => {
-  const boxes = seeds(2000).flatMap((seed) => buildWorld({ rng: seed }, 'blocks').containers);
+  const boxes = seeds(2000).flatMap((seed) => buildWorld({ rng: seed }, 'blocks').containers.filter(isOutside));
   assert.deepEqual(Object.keys(CONTAINERS).filter((type) => CONTAINERS[type].lock).sort(), [...LOCKABLE].sort());
   for (const kind of LOCKABLE) {
     const all = boxes.filter(({ type }) => type === kind);
@@ -71,6 +72,7 @@ test('a seed gives the same world and the same randomness after it as without an
     const src = { rng: seed };
     const world = buildWorld(src, 'blocks');
     for (const box of world.containers) delete box.locked;
+    for (const each of [...world.containers, ...world.groups]) delete each.pieces; // never behind a lock, so they lie elsewhere
     return { world, src };
   };
   const withLocks = seeds(50).map(build);

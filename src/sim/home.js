@@ -115,7 +115,9 @@ export function remedies(state, turnsBack) {
 
 // --- Standing orders ---
 
-const ITEM_TYPES = new Set(Object.values(ITEMS).map(({ type }) => type));
+// Pieces of inner rooms never reach a backpack, so there is no rule for them.
+const isKeepable = ({ type }) => type !== 'piece';
+const ITEM_TYPES = new Set(Object.values(ITEMS).filter(isKeepable).map(({ type }) => type));
 
 /** The types a keep rule matters for: those that go in the backpack. */
 export const KEEP_TYPES = [...ITEM_TYPES].filter((type) => !RIG_TYPES.includes(type));
@@ -124,7 +126,7 @@ export const KEEP_TYPES = [...ITEM_TYPES].filter((type) => !RIG_TYPES.includes(t
 export function setKeep(state, kind, value, on) {
   if (state.run) return refuse(LOCKED);
   if (kind !== 'id' && kind !== 'type') return refuse('You can keep items or types of item.');
-  if (kind === 'id' && !Object.hasOwn(ITEMS, value)) return refuse('There is no such item.');
+  if (kind === 'id' && !(Object.hasOwn(ITEMS, value) && isKeepable(ITEMS[value]))) return refuse('There is no such item.');
   if (kind === 'type' && !ITEM_TYPES.has(value)) return refuse('There is no such type of item.');
   const list = `${kind}s`;
   const others = state.orders.keep[list].filter((other) => other !== value);

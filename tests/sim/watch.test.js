@@ -6,6 +6,7 @@ import { MAPS } from '../../src/data/maps.js';
 import { makeGun } from '../../src/sim/equipment.js';
 import { startFight } from '../../src/sim/fight.js';
 import { deathText } from '../../src/sim/nowText.js';
+import { isOutside } from '../../src/sim/rooms.js';
 import { beginRun, stepRun } from '../../src/sim/run.js';
 import { areaStatus, attackKind, gunInHand, progress, spareAmmo, squares } from '../../src/sim/watch.js';
 import { xpToNext } from '../../src/sim/xp.js';
@@ -21,7 +22,7 @@ test('areaStatus says what is locked, too dangerous, finished and still to open'
   const state = kitRun();
   const { run } = state;
   run.skipped = { 1: 'danger', 3: 'level' };
-  const [opened, ...rest] = run.containers.filter(({ area }) => area === 0);
+  const [opened, ...rest] = run.containers.filter((box) => isOutside(box) && box.area === 0);
   opened.open = true;
   for (const box of run.containers) if (box.area === 2) box.open = true;
   run.groups.find(({ area }) => area === 0).done = true;
@@ -36,7 +37,7 @@ test('areaStatus says what is locked, too dangerous, finished and still to open'
   const { state: why, text, isOut } = areaStatus(state)[1];
   assert.deepEqual([why, text, isOut], ['worn', 'Too dangerous while hurt', true]);
   assert.deepEqual(areas.map(({ name }) => name), MAPS.blocks.areas.map(({ name }) => name));
-  assert.equal(areas[0].groups, run.groups.filter(({ area }) => area === 0).length - 1);
+  assert.equal(areas[0].groups, run.groups.filter((group) => isOutside(group) && group.area === 0).length - 1);
 });
 
 test('areaStatus says why a worn runner leaves an area halfway, and does not mark it as one they stay out of', () => {

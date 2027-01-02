@@ -1,6 +1,6 @@
-// Loot, food, drinks, meds, ammo and magazines.
+// Loot, food, drinks, meds, ammo and magazines, and the pieces that open inner rooms.
 
-const STACK = { mat: 10, seed: 10, food: 5, drink: 5, book: 3, tech: 3, art: 1, relic: 1, med: 3, mag: 3 };
+const STACK = { mat: 10, seed: 10, food: 5, drink: 5, book: 3, tech: 3, art: 1, relic: 1, med: 3, mag: 3, piece: 1 };
 const ROUND_STACK = { pistol: 60, light: 60, heavy: 30, shell: 20 };
 // Food restored, by rarity.
 const FOOD = [20, 30, 40, 50, 60];
@@ -13,7 +13,7 @@ function add(id, name, type, rarity, value, icon, text, extra = {}) {
 }
 
 // Loot and food: id, name, type, rarity, value, icon, text. For a later step, and not to be found yet:
-// drive, charter, comic, atlas, potato, carrot, strawb, spring, wcore and ckey.
+// drive, charter, comic, atlas, potato, carrot, strawb, spring and ckey.
 [
   ['beans','Canned beans','food',0,1,'can','Dented, label scraped off. Still sealed, which is what counts.'],
   ['bread','Stale bread','food',0,1,'bread','Hard enough to knock on. Soak it and it feeds two.'],
@@ -144,3 +144,10 @@ add('m_pistol_x', 'Extended pistol magazine', 'mag', 1, 20, 'mag', 'Twice the pi
 add('m_light_x', 'Extended light magazine', 'mag', 1, 30, 'mag', 'Twice the light rounds between reloads.', { ammo: 'light', rounds: 60 });
 add('m_heavy_x', 'Extended heavy magazine', 'mag', 1, 35, 'mag', 'Twice the heavy rounds between reloads.', { ammo: 'heavy', rounds: 20 });
 add('cell', 'Charge cell', 'mag', 1, 30, 'cell', 'Powers a laser, beam or rail weapon. Recharges at home.', { ammo: 'cell', rounds: 20 });
+
+// Pieces only open a door of the map they are found on. They are Rare for looks, and never in a loot table.
+add('halfcard', 'Manager\'s keycard half', 'piece', 2, 0, 'chip', 'Snapped down the middle. The other half opens an office.');
+add('artcard', 'Collection keycard half', 'piece', 2, 0, 'chip', 'Half of a gold card for a collection that is on no list.');
+add('fuse', 'Armory fuse', 'piece', 2, 0, 'cell', 'The armory door has no power without these.');
+add('seal', 'Evidence seal', 'piece', 2, 0, 'badge', 'A stamped disc that the evidence room\'s lock reads.');
+add('akey', 'Archive key', 'piece', 2, 0, 'core', 'Heavy, black and not numbered. There is only one.');

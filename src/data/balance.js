@@ -83,6 +83,9 @@ export default {
   world: {
     containers: { edge: 3, gap: 16, tries: 100 },
     groups: { edge: 6, gap: 23, tries: 100 },
+    // In inner rooms, which are 5.5 deep: guards keep to the middle line.
+    roomContainers: { edge: 2, gap: 5, tries: 100 },
+    roomGroups: { edge: 2.75, gap: 0, tries: 1 },
   },
   loot: {
     sparseItems: [0, 2], // how many things are in a nearly empty container
@@ -157,6 +160,7 @@ export default {
     speed: 0.8, // units per second
     every: 14, // seconds from one pause to the next
     edge: 2, // kept from the edge of the area
+    roomEdge: 2.75, // the same in an inner room
     apart: 1.4, // guards from the middle of their group
     lag: 0.4, // seconds each guard is behind the one before
   },

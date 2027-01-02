@@ -8,6 +8,7 @@ import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { skillText } from '../sim/describe.js';
 import { patrolAt } from '../sim/patrol.js';
+import { isOutside } from '../sim/rooms.js';
 import { attackKind, gunInHand } from '../sim/watch.js';
 import { pathLength, pathPoint } from '../sim/world.js';
 import { findsOf } from './lootbox.js';
@@ -260,7 +261,7 @@ function spread(guards, still, larger, [left, top, width, height]) {
 export function moveGuards(fx, { run }, dt, now) {
   const [a, b, share] = around(fx);
   const t = a.t === null || b.t === null ? run.t : a.t + (b.t - a.t) * share;
-  for (const group of run.groups) {
+  for (const group of run.groups.filter(isOutside)) {
     const { id } = group;
     const { x, y, guards } = patrolAt(run, group, t);
     fx.places[id] = [x, y];

@@ -22,3 +22,5 @@ add('riot', 'Riot trooper', 'directorate', 175, 0.45, 17, 1.5, 0.55, 0.05, [0.06
 add('marksman', 'Marksman', 'directorate', 80, 0.05, 26, 3.2, 0.85, 0.35, [0.35, 0.25], 0.15, 30, drop('scope', 0.25), ammo('heavy'), TOUGH);
 // `heal` mends the most hurt ally by `hp` every `every` seconds.
 add('medic', 'Field medic', 'directorate', 90, 0.10, 6, 1.5, 0.50, 0, [0.10, 0.025], 0.04, 25, drop('gel', 0.3), ammo('light'), { heal: { hp: 14, every: 3 } });
+// Only in the Black archive: a walking checkpoint that fires slowly, but hits harder than anything else.
+add('warden', 'Warden mech', 'directorate', 950, 0.40, 50, 3.0, 0.70, 0.30, [0.25, 0.2], 0.15, 200, drop('wcore', 0.8), ammo('heavy', 1), { coins: 1 });

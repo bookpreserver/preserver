@@ -157,7 +157,7 @@ const placesOf = (page) => page.evaluate(async () => {
   const at = ([px, py]) => [(px - x) * scale + (port[0] + port[2]) / 2 + left, (py - y) * scale + (port[1] + port[3]) / 2 + top];
   const from = run.search ? run.search.from : run.target;
   const spot = from === null ? run.groups.find(({ id }) => id === run.search.group) : run.containers.find(({ id }) => id === from);
-  const others = run.containers.filter((each) => each !== spot && !each.open && each.area === spot.area).map((each) => at([each.x, each.y]));
+  const others = run.containers.filter((each) => !each.room && each !== spot && !each.open && each.area === spot.area).map((each) => at([each.x, each.y]));
   return { others, window: box(document.querySelector('.box')), map: box(real), now: box(document.querySelector('.now-box')), runner: at(fx.runner), spot: at([spot.x, spot.y]), size: scale * fx.larger };
 });
 

@@ -5,6 +5,7 @@ import B from '../data/balance.js';
 import { GUARDS } from '../data/guards.js';
 import { MAPS } from '../data/maps.js';
 import { total } from '../sim/body.js';
+import { isOutside } from '../sim/rooms.js';
 import { areaStatus, progress, squares } from '../sim/watch.js';
 import { wayPoints } from '../sim/world.js';
 import { drawEffects, drawWords } from './mapEffects.js';
@@ -111,7 +112,7 @@ function ring(x, px, py, radius, share, stroke, width) {
   x.stroke();
 }
 
-function drawContainers(x, { containers }, areas, size) {
+function drawContainers(x, containers, areas, size) {
   for (const box of containers) {
     larger(x, box.x, box.y, size, () => drawContainer(x, box.type, box.open ? 'open' : areas[box.area].isOut ? 'away' : 'closed', box.locked));
   }
@@ -270,7 +271,8 @@ export function drawMap(canvas, state, fx) {
 
   // Names lie on the ground, beside what is there if they can. They don't shake, or they would come and go.
   inPixels();
-  const things = [map.exit, ...run.containers.map((box) => [box.x, box.y])]; // what moves would make the names move
+  const [containers, groups] = [run.containers, run.groups].map((list) => list.filter(isOutside)); // rooms are not shown yet
+  const things = [map.exit, ...containers.map((box) => [box.x, box.y])]; // what moves would make the names move
   const taken = things.map(steady).map(([px, py]) => [px, py, px, py].map((n, i) => n + (i < 2 ? -1 : 1) * 2 * scale * fx.larger));
   const labels = [];
   areas.forEach((area, index) => {
@@ -280,10 +282,10 @@ export function drawMap(canvas, state, fx) {
   });
 
   inUnits();
-  drawContainers(x, run, areas, fx.larger);
+  drawContainers(x, containers, areas, fx.larger);
   larger(x, ...map.exit, fx.larger, () => drawExit(x, still, Boolean(run.leaving)));
   drawWay(x, run, fx.runner, still, fx.larger);
-  for (const group of run.groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
+  for (const group of groups) drawGroup(x, fx, state, group, areas[group.area].isOut, now);
   drawTheRunner(x, fx, state, now);
   drawEffects(x, fx, now);
 

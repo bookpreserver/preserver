@@ -11,6 +11,7 @@ import B from '../../src/data/balance.js';
 
 const SLOTS = ['helmet', 'armor', 'rig', 'backpack', 'boots', 'tool'];
 const AREAS = MAPS.blocks.areas;
+const ROOMS = AREAS.flatMap(({ rooms }) => rooms);
 const ids = (table) => Object.keys(table).sort();
 const words = (text) => text.trim().split(/\s+/).sort();
 
@@ -24,11 +25,11 @@ test('every definition is filed under its own id and has a name', () => {
 });
 
 test('items have a known type, a loot rarity, a value, an icon, a text and a stack', () => {
-  const types = words('food drink book art relic tech seed mat med ammo mag');
+  const types = words('food drink book art relic tech seed mat med ammo mag piece');
   for (const item of Object.values(ITEMS)) {
     assert.ok(types.includes(item.type), `${item.id} type ${item.type}`);
     assert.ok([0, 1, 2, 3, 4].includes(item.rarity), `${item.id} rarity`);
-    assert.ok(item.value > 0, `${item.id} value`);
+    assert.ok(item.type === 'piece' ? item.value === 0 : item.value > 0, `${item.id} value`);
     assert.ok(item.icon, `${item.id} icon`);
     assert.ok(item.text, `${item.id} text`);
     assert.ok(Number.isInteger(item.stack) && item.stack > 0, `${item.id} stack`);
@@ -46,7 +47,8 @@ test('all of 1.0 loot except the ghost coin is ported', () => {
     gpu`);
   const supplies = words(`water juice canteen bandage tourniquet splint medkit painkiller surgery
     r_pistol r_light r_heavy r_shell m_pistol m_light m_heavy m_pistol_x m_light_x m_heavy_x cell`);
-  assert.deepEqual(ids(ITEMS), [...ported, ...supplies].sort());
+  const pieces = words('halfcard artcard fuse seal akey');
+  assert.deepEqual(ids(ITEMS), [...ported, ...supplies, ...pieces].sort());
 });
 
 test('supplies have the right types and rarities', () => {
@@ -207,21 +209,21 @@ test('gun and gear perks have names, wording and the right fits', () => {
   assert.equal(GEAR_PERKS.light.size, 3);
 });
 
-test('8 guard types, 4 per side', () => {
+test('8 guard types, 4 per side, and the Warden mech', () => {
   const bySide = (side) => Object.values(GUARDS).filter((g) => g.side === side).map((g) => g.id).sort();
-  assert.equal(Object.keys(GUARDS).length, 8);
+  assert.equal(Object.keys(GUARDS).length, 9);
   assert.deepEqual(bySide('valu'), words('drone contractor hound shieldc'));
-  assert.deepEqual(bySide('directorate'), words('enforcer riot marksman medic'));
+  assert.deepEqual(bySide('directorate'), words('enforcer riot marksman medic warden'));
 });
 
-test('Valu cuts through armor; the Directorate, marksmen apart, causes bleeds and fractures instead', () => {
+test('Valu cuts through armor; the Directorate, marksmen and the Warden mech apart, causes bleeds and fractures instead', () => {
   const side = (name) => Object.values(GUARDS).filter((g) => g.side === name);
   const valu = side('valu');
   const directorate = side('directorate');
   const bleeds = ({ bleed: [light, heavy] }) => light + heavy;
   const least = (guards, stat) => Math.min(...guards.map(stat));
   const most = (guards, stat) => Math.max(...guards.map(stat));
-  const others = directorate.filter((g) => g.id !== 'marksman');
+  const others = directorate.filter((g) => !['marksman', 'warden'].includes(g.id));
   assert.ok(least(valu, (g) => g.ap) >= most(others, (g) => g.ap) + 0.1, 'piercing');
   assert.ok(most(valu, bleeds) <= least(directorate, bleeds) / 2, 'bleeds');
   assert.ok(most(valu, (g) => g.bleed[1]) <= least(directorate, (g) => g.bleed[1]) / 2, 'heavy bleeds');
@@ -231,7 +233,8 @@ test('Valu cuts through armor; the Directorate, marksmen apart, causes bleeds an
 test('every guard has a full set of stats, and only the field medic heals', () => {
   for (const g of Object.values(GUARDS)) {
     for (const key of ['hp', 'dmg', 'rate', 'acc', 'xp']) assert.ok(g[key] > 0, `${g.id} ${key}`);
-    for (const key of ['arm', 'ap', 'fracture', 'coins']) assert.ok(g[key] >= 0 && g[key] < 1, `${g.id} ${key}`);
+    for (const key of ['arm', 'ap', 'fracture']) assert.ok(g[key] >= 0 && g[key] < 1, `${g.id} ${key}`);
+    assert.ok(g.coins >= 0 && g.coins <= 1, `${g.id} coins`);
     assert.equal(g.bleed.length, 2, g.id);
   }
   assert.deepEqual(Object.values(GUARDS).filter((g) => g.heal).map((g) => g.id), ['medic']);
@@ -239,12 +242,12 @@ test('every guard has a full set of stats, and only the field medic heals', () =
 });
 
 test('every guard has health and damage within 15% of what they were before containers held several things', () => {
-  // [health, damage] at commit 18fac4e. How hard an area is follows from how many guards it has and where.
+  // [health, damage] at commit 18fac4e. How hard an area is follows from how many guards it has and where. The Warden mech is newer.
   const before = {
     drone: [75, 8], contractor: [150, 14], hound: [130, 9], shieldc: [165, 10],
     enforcer: [150, 14], riot: [160, 15], marksman: [90, 30], medic: [100, 6],
   };
-  assert.deepEqual(Object.keys(before).sort(), Object.keys(GUARDS).sort());
+  assert.deepEqual([...Object.keys(before), 'warden'].sort(), Object.keys(GUARDS).sort());
   for (const [id, [hp, dmg]] of Object.entries(before)) {
     for (const [now, then] of [[GUARDS[id].hp, hp], [GUARDS[id].dmg, dmg]]) {
       assert.ok(Math.abs(now - then) <= 0.15 * then + 1e-9, `${id}: ${now}, was ${then}`);
@@ -254,11 +257,11 @@ test('every guard has health and damage within 15% of what they were before cont
 
 test('only the tougher guards carry ghost coins', () => {
   const carriers = Object.values(GUARDS).filter((g) => g.coins > 0).map((g) => g.id).sort();
-  assert.deepEqual(carriers, words('hound shieldc riot marksman'));
+  assert.deepEqual(carriers, words('hound shieldc riot marksman warden'));
 });
 
 test('every id used by loot tables, drops and guard ammo exists', () => {
-  for (const area of AREAS) {
+  for (const area of [...AREAS, ...ROOMS]) {
     for (const [id, weight] of Object.entries(area.loot)) {
       assert.ok(ITEMS[id], `${area.id} loot ${id}`);
       assert.ok(weight > 0, `${area.id} loot ${id} weight`);
@@ -279,7 +282,7 @@ test('guards carry their side\'s ammo, and the hound none', () => {
   const carried = Object.fromEntries(Object.values(GUARDS).map((g) => [g.id, g.ammo?.type ?? null]));
   assert.deepEqual(carried, {
     drone: 'cell', contractor: 'pistol', hound: null, shieldc: 'cell',
-    enforcer: 'light', riot: 'shell', marksman: 'heavy', medic: 'light',
+    enforcer: 'light', riot: 'shell', marksman: 'heavy', medic: 'light', warden: 'heavy',
   });
 });
 
@@ -298,19 +301,20 @@ test('the loot of the 1.0 tables can still be found, and ValuMart has some Uncom
 
 test('only what waits for a later step cannot be found or bought', () => {
   const { loot, shop, kit } = B;
-  const placed = new Set(AREAS.flatMap((area) => Object.keys(area.containers)));
+  const places = [...AREAS, ...ROOMS];
+  const placed = new Set(places.flatMap((area) => Object.keys(area.containers)));
   const holds = (kind) => [...placed].some((type) => loot.supplies[type]?.[kind] > 0);
   const found = new Set([
-    ...AREAS.flatMap((area) => Object.keys(area.loot)),
-    ...AREAS.flatMap((area) => Object.keys(area.guards[4])).map((kind) => GUARDS[kind].drop.id),
+    ...places.flatMap((area) => Object.keys(area.loot)), ...ROOMS.map(({ piece }) => piece),
+    ...places.flatMap((area) => Object.keys(area.guards[4])).map((kind) => GUARDS[kind].drop.id),
     ...(holds('med') ? Object.keys(loot.meds) : []),
     ...(holds('ammo') ? Object.values(loot.sideAmmo).flatMap(Object.keys).map((ammo) => (ammo === 'cell' ? 'cell' : `r_${ammo}`)) : []),
     ...shop.items, ...Object.keys(kit.rig), ...Object.keys(kit.pack),
   ]);
   const missing = ids(ITEMS).filter((id) => !found.has(id));
-  assert.deepEqual(missing, words('drive charter comic atlas potato carrot strawb spring wcore ckey'));
+  assert.deepEqual(missing, words('drive charter comic atlas potato carrot strawb spring ckey'));
   assert.deepEqual(ids(CONTAINERS).filter((type) => !placed.has(type)), ['cache']);
-  const kinds = new Set(AREAS.flatMap((area) => Object.keys(area.guards[4])));
+  const kinds = new Set(places.flatMap((area) => Object.keys(area.guards[4])));
   assert.deepEqual(ids(GUARDS).filter((kind) => !kinds.has(kind)), []);
 });
 
@@ -385,7 +389,7 @@ test('stack limits', () => {
 });
 
 test('stack limits follow type, and Epic or better never stacks', () => {
-  const byType = { mat: 10, seed: 10, food: 5, drink: 5, book: 3, tech: 3, art: 1, relic: 1, med: 3, mag: 3 };
+  const byType = { mat: 10, seed: 10, food: 5, drink: 5, book: 3, tech: 3, art: 1, relic: 1, med: 3, mag: 3, piece: 1 };
   const rounds = { pistol: 60, light: 60, heavy: 30, shell: 20 };
   for (const item of Object.values(ITEMS)) {
     const limit = item.rarity >= 3 ? 1 : item.type === 'ammo' ? rounds[item.ammo] : byType[item.type];

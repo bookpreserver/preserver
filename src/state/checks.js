@@ -8,6 +8,7 @@ import { MAPS } from '../data/maps.js';
 import { MASTERIES, SKILLS } from '../data/skills.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
+import { roomData } from '../sim/rooms.js';
 import { PHASES } from '../sim/run.js';
 import { isUnderWay } from '../sim/search.js';
 import { isCount, MAG_IDS } from '../sim/storage.js';
@@ -65,6 +66,7 @@ function isRun(run) {
     && ['skipped', 'kitLoad', 'stats'].every((key) => isObject(run[key]))
     && ['fight', 'doing', 'search'].every((key) => isObjectOrNull(run[key]))
     && ['containers', 'groups'].every((key) => Array.isArray(run[key]))
+    && (run.rooms === undefined || Array.isArray(run.rooms)) // not in older saves
     && isBusyWith(run)
     && (run.search === null || isSearch(run.search, run))
     && [pack, rig].every((bag) => isObject(bag) && [bag.w, bag.h].every(isSide) && Array.isArray(bag.stacks))
@@ -191,11 +193,15 @@ export const isPacked = (run) => [run.pack, run.rig, ...searchesOf(run)].every(i
 
 const isWithin = ([x, y], [left, top, width, height]) => x >= left && x <= left + width && y >= top && y <= top + height;
 
-/** Whether the runner is on the map, and every container and guard group in its area. A map can change between versions. */
-export function isOnMap({ map, pos, containers, groups }) {
+/** Whether the runner is on the map, and every container and guard group in its area or inner room. A map can change between versions. */
+export function isOnMap({ map, pos, containers, groups, rooms = [] }) {
   const { w, h, areas } = MAPS[map];
   return isWithin(pos, [0, 0, w, h])
-    && [...containers, ...groups].every(({ x, y, area }) => areas[area] && isWithin([x, y], areas[area].rect));
+    && rooms.every(({ id }) => roomData({ map }, id))
+    && [...containers, ...groups].every(({ x, y, area, room }) => {
+      const place = room === undefined ? areas[area] : areas[area]?.rooms.find(({ id }) => id === room);
+      return place && isWithin([x, y], place.rect);
+    });
 }
 
 /** Whether the run can go on with the guns that are left: in a fight, with the one in hand. */

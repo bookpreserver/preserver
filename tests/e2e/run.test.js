@@ -491,8 +491,9 @@ atBothSizes('names of areas are drawn under guards, containers and the runner, s
     const places = (list) => list.map((at) => steps.indexOf(at.join()));
     const names = steps.flatMap((step, i) => (step === 'name' ? [i] : []));
     return {
-      containers: places(run.containers.map(({ x: left, y }) => [left, y])),
-      guards: places(run.groups.flatMap((group) => group.guards.map((_, i) => fx.guards[`${group.id}:${i}`].spot))),
+      // Inner rooms are not drawn yet.
+      containers: places(run.containers.filter(({ room }) => !room).map(({ x: left, y }) => [left, y])),
+      guards: places(run.groups.filter(({ room }) => !room).flatMap((group) => group.guards.map((_, i) => fx.guards[`${group.id}:${i}`].spot))),
       names,
       runner: steps.lastIndexOf(run.pos.join()),
     };

@@ -14,7 +14,7 @@ import { canReload } from './rig.js';
 const [UNCOMMON, RARE] = [1, 2];
 const { loot: LOOT, world: PLACE, danger: DANGER, body: BODY } = B;
 
-const LOCK_SEED = 0x5bf03635; // any number will do
+const [LOCK_SEED, ROOM_SEED] = [0x5bf03635, 0x3c6ef372]; // any numbers will do
 
 // --- Layout ---
 
@@ -51,36 +51,78 @@ function lockSome({ rng }, containers) {
   for (const box of containers) if (CONTAINERS[box.type].lock && chance(src, LOCKED.share) && !box.stocks) box.locked = true;
 }
 
-/** Lays out every area of the map afresh. `area` is the index into the map's areas. */
+/** Containers of these types in a part of an area, each with the fields of `extra`. */
+function placeContainers(src, types, rect, rules, extra, newId) {
+  const boxes = [];
+  for (const [type, count] of Object.entries(types)) {
+    for (let n = 0; n < count; n++) {
+      const spot = findSpot(src, rect, boxes, rules);
+      boxes.push({ id: newId(), ...extra, type, ...spot, open: false });
+    }
+  }
+  return boxes;
+}
+
+/** The same for guard groups, from [minGroups, maxGroups, minSize, maxSize, weights]. */
+function placeGroups(src, [minGroups, maxGroups, minSize, maxSize, weights], rect, rules, extra, newId) {
+  const squads = [];
+  for (let n = int(src, minGroups, maxGroups); n > 0; n--) {
+    const spot = findSpot(src, rect, squads, rules);
+    const guards = Array.from({ length: int(src, minSize, maxSize) }, () => {
+      const kind = weighted(src, weights);
+      return { kind, hp: GUARDS[kind].hp };
+    });
+    squads.push({ id: newId(), ...extra, ...spot, guards, done: false });
+  }
+  return squads;
+}
+
+/** Hides a room's pieces among what may hold one: each in a place of its own, if there are enough that are not locked. */
+function hidePieces(src, { need, spare }, holders) {
+  const open = holders.filter(({ locked }) => !locked);
+  for (let n = need + int(src, ...spare); n > 0; n--) {
+    const empty = open.filter(({ pieces }) => !pieces);
+    const holder = pick(src, empty.length ? empty : open);
+    holder.pieces = (holder.pieces ?? 0) + 1;
+  }
+}
+
+/**
+ * Adds the inner rooms to a world, with what is in them, and hides their pieces. Like locks, this has its own
+ * randomness, so that rooms change nothing else. Returns the rooms, all closed.
+ */
+function addRooms({ rng }, mapId, { containers, groups }, newId) {
+  const src = { rng: (rng ^ ROOM_SEED) >>> 0 };
+  const rooms = MAPS[mapId].areas.flatMap((area, index) => area.rooms.map((room) => ({ ...room, area: index })));
+  for (const { id, area, rect, containers: types, guards } of rooms) {
+    containers.push(...placeContainers(src, types, rect, PLACE.roomContainers, { area, room: id }, newId));
+    groups.push(...placeGroups(src, guards, rect, PLACE.roomGroups, { area, room: id }, newId));
+  }
+  for (const room of rooms) {
+    const from = room.from === 'area' ? undefined : room.from;
+    hidePieces(src, room, [...containers, ...groups].filter((each) => each.area === room.area && each.room === from));
+  }
+  return rooms.map(({ id, area }) => ({ id, area, open: false }));
+}
+
+/**
+ * Lays out every area of the map afresh. `area` is the index into the map's areas. Containers and groups in an inner
+ * room have its id as `room`, and those that hide some of a room's pieces say how many in `pieces`.
+ */
 export function buildWorld(src, mapId) {
   const containers = [];
   const groups = [];
   let id = 0;
+  const newId = () => ++id;
   MAPS[mapId].areas.forEach((area, index) => {
-    const boxes = [];
-    for (const [type, count] of Object.entries(area.containers)) {
-      for (let n = 0; n < count; n++) {
-        const spot = findSpot(src, area.rect, boxes, PLACE.containers);
-        boxes.push({ id: ++id, area: index, type, ...spot, open: false });
-      }
-    }
+    const boxes = placeContainers(src, area.containers, area.rect, PLACE.containers, { area: index }, newId);
     if (area.stocks) pick(src, boxes).stocks = area.stocks;
     containers.push(...boxes);
-
-    const [minGroups, maxGroups, minSize, maxSize, weights] = area.guards;
-    const squads = [];
-    for (let n = int(src, minGroups, maxGroups); n > 0; n--) {
-      const spot = findSpot(src, area.rect, squads, PLACE.groups);
-      const guards = Array.from({ length: int(src, minSize, maxSize) }, () => {
-        const kind = weighted(src, weights);
-        return { kind, hp: GUARDS[kind].hp };
-      });
-      squads.push({ id: ++id, area: index, ...spot, guards, done: false });
-    }
-    groups.push(...squads);
+    groups.push(...placeGroups(src, area.guards, area.rect, PLACE.groups, { area: index }, newId));
   });
   lockSome(src, containers);
-  return { containers, groups };
+  const rooms = addRooms(src, mapId, { containers, groups }, newId);
+  return { containers, groups, rooms };
 }
 
 // --- Loot ---

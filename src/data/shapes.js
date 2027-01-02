@@ -5,7 +5,7 @@ const SIZES = {
   '1x1': `beans bread choc honey ramen sardines spam strawb potato carrot tomato spices saffron coffee tea
     seeds spud cseed tseed berryr herbs crocus coin cassette watch mbox moonrock drive
     phone jammer badge dcore gel ckey cloth spring powder gparts wire
-    bandage tourniquet painkiller r_pistol r_light r_heavy r_shell cell`,
+    bandage tourniquet painkiller r_pistol r_light r_heavy r_shell cell halfcard artcard fuse seal akey`,
   // Bottles, books and papers, small art, magazines, and other long things that stand up.
   '1x2': `wine whisky water juice canteen mre
     paper poetry chem history encyc firsted diary comic atlas cookbook news manual samizdat shakes origin gray

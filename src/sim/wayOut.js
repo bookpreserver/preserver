@@ -3,6 +3,7 @@
 import B from '../data/balance.js';
 import { MAPS } from '../data/maps.js';
 import { spotAt } from './patrol.js';
+import { isOutside } from './rooms.js';
 
 const { notice: NOTICE, wayOut: WAY } = B.run;
 const CORNERS = 8; // points round a group where the way can turn
@@ -14,8 +15,8 @@ const spot = ({ x, y }) => [x, y];
 /** Whether the runner stands at the exit and is about to be out. */
 export const isAtExit = ({ map, target, pos }) => target === 'exit' && distance(pos, MAPS[map].exit) <= EPSILON;
 
-/** The groups that can still notice the runner. */
-export const watching = ({ groups, skipped }) => groups.filter((group) => !group.done && !skipped[group.area]);
+/** The groups that can still notice the runner. Those in an inner room are behind its walls. */
+export const watching = ({ groups, skipped }) => groups.filter((group) => isOutside(group) && !group.done && !skipped[group.area]);
 
 /** Whether the straight line from a to b comes within `margin` of the group's reach. Walking away from it never does. */
 function meets([ax, ay], [bx, by], { x, y }, margin) {

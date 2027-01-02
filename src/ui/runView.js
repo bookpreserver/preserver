@@ -3,6 +3,7 @@
 
 import { MAPS } from '../data/maps.js';
 import { leavingText, whatIsLeft } from '../sim/nowText.js';
+import { isOutside } from '../sim/rooms.js';
 import { titleOf } from '../sim/search.js';
 import { areaStatus } from '../sim/watch.js';
 import { againButton } from './againButton.js';
@@ -66,7 +67,7 @@ function mapPanel(ctx, box) {
       const boxAt = (point, size) => { const [left, right, top, bottom] = around(point, size); return [left, top, right, bottom]; };
       const boxOf = ([x, y, w, h]) => [...project([x, y]), ...project([x + w, y + h])];
       const { areas, exit } = MAPS[run.map];
-      const isHere = ({ area }) => areas[area].rect === rect;
+      const isHere = (thing) => isOutside(thing) && areas[thing.area].rect === rect;
       const square = grid.offsetWidth / Number(grid.style.getPropertyValue('--w'));
       // What is inside is not known before it is open, and can need more rows.
       const rows = run.phase === 'open' ? LARGEST[1] - Number(grid.style.getPropertyValue('--h')) : 0;
