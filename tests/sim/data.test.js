@@ -287,7 +287,7 @@ test('guards carry their side\'s ammo, and the hound none', () => {
 });
 
 test('loot tables hold no ghost coin, and ValuMart and the Depot stock drinks', () => {
-  for (const area of AREAS) assert.ok(!('gcoin' in area.loot), area.id);
+  for (const place of [...AREAS, ...ROOMS]) assert.ok(!('gcoin' in place.loot), place.id);
   const [valu, , depot] = AREAS;
   assert.ok(valu.loot.water > 0 && valu.loot.juice > 0);
   assert.ok(depot.loot.water > 0);
@@ -324,8 +324,8 @@ test('areas open at levels 1, 2, 4, 12 and belong to valu, valu, directorate, di
   assert.deepEqual(AREAS.map((a) => a.side), ['valu', 'valu', 'directorate', 'directorate']);
 });
 
-test('guard groups are well formed and drawn from the area\'s own side', () => {
-  for (const area of AREAS) {
+test('guard groups, also in rooms, are well formed and drawn from the area\'s own side', () => {
+  for (const area of AREAS.flatMap((each) => [each, ...each.rooms.map((room) => ({ ...room, side: each.side }))])) {
     const [minGroups, maxGroups, minSize, maxSize, weights] = area.guards;
     assert.ok(minGroups >= 1 && minGroups <= maxGroups, area.id);
     assert.ok(minSize >= 1 && minSize <= maxSize, area.id);

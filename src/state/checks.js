@@ -8,7 +8,7 @@ import { MAPS } from '../data/maps.js';
 import { MASTERIES, SKILLS } from '../data/skills.js';
 import { isValid } from '../sim/grid.js';
 import { rigStacks } from '../sim/rig.js';
-import { roomData } from '../sim/rooms.js';
+import { DEEPER_CHOICES, roomData } from '../sim/rooms.js';
 import { PHASES } from '../sim/run.js';
 import { isUnderWay } from '../sim/search.js';
 import { isCount, MAG_IDS } from '../sim/storage.js';
@@ -23,9 +23,9 @@ export const areCounts = (object, keys) => keys.every((key) => isWhole(object[ke
 const hasId = (list, wanted) => list.some(({ id }) => id === wanted);
 const isItem = (id) => Object.hasOwn(ITEMS, id);
 
-/** Whether a run has what the runner is busy with: the container, the guards, the med or the meal. */
-export function isBusyWith({ phase, target, search, fight, doing, containers, groups }) {
-  if (target !== null && target !== 'exit' && !hasId(containers, target)) return false;
+/** Whether a run has what the runner is busy with: the container, the room, the guards, the med or the meal. */
+export function isBusyWith({ phase, target, search, fight, doing, containers, groups, rooms = [] }) {
+  if (target !== null && target !== 'exit' && !hasId(containers, target) && !hasId(rooms, target)) return false;
   if (phase === 'open') return hasId(containers, target);
   if (phase === 'identify') return isUnderWay(search);
   if (phase === 'fight') return fight !== null && hasId(groups, fight.group);
@@ -88,6 +88,19 @@ const hasSkills = ({ skills, masteries }) => [[skills, SKILLS], [masteries, MAST
 const hasFilled = ({ filled, loading }) => isObject(filled) && Object.values(filled).every(Array.isArray)
   && typeof loading === 'number' && loading >= 0;
 
+const isNameOrNull = (value) => value === null || typeof value === 'string';
+
+/** What was taken in a room, as in rooms.js. */
+const areFinds = (finds) => isObject(finds) && isObject(finds.items) && Array.isArray(finds.equipment) && areCounts(finds, ['cash', 'coins']);
+
+/** Whether a run says what the runner has of every inner room, and which one they are in. */
+const hasRooms = ({ rooms, pieces, room, turnedBack, skipping, leaving, cleared }) => Array.isArray(rooms)
+  && rooms.every((each) => isObject(each) && typeof each.open === 'boolean' && (!each.open || areFinds(each.finds)))
+  && isObject(pieces) && areCounts(pieces, Object.keys(pieces))
+  && (room === null || hasId(rooms, room)) && isNameOrNull(turnedBack)
+  && (leaving !== 'room' || hasId(rooms, cleared))
+  && (skipping === null || (isObject(skipping) && hasId(rooms, skipping.room) && areNumbers(skipping, ['left'])));
+
 /** Whether the fields the game cannot do without are there. Items inside them are not checked. */
 export function isState(state, isRunOk = isRun) {
   const { body, orders } = state;
@@ -97,6 +110,7 @@ export function isState(state, isRunOk = isRun) {
     && ['loadout', 'run', 'last'].every((key) => isObjectOrNull(state[key]))
     && (state.run === null || isRunOk(state.run))
     && (state.version < 3 || (hasSkills(state) && hasFilled(state)))
+    && (state.version < 4 || (DEEPER_CHOICES.includes(orders?.deeper) && (state.run === null || hasRooms(state.run))))
     && typeof state.again === 'boolean'
     && (state.againOff === null || typeof state.againOff === 'string')
     && isObject(body) && areNumbers(body, ['food', 'water', 'painkiller', 'mend'])
@@ -139,6 +153,11 @@ export function dropUnknown({ items, filled, seen, equipped, equipment, loadout,
   dropKeys(skills, (id) => Object.hasOwn(SKILLS, id));
   dropKeys(masteries, (id) => Object.hasOwn(MASTERIES, id));
   for (const levels of [last?.skills, run?.tally.skills]) dropKeys(levels, (id) => Object.hasOwn(SKILLS, id) || Object.hasOwn(MASTERIES, id));
+  dropFrom(last?.rooms, ({ id }) => Object.hasOwn(MAPS, last.map) && roomData(last, id));
+  for (const { finds } of last?.rooms ?? []) {
+    dropKeys(finds.items, isItem);
+    dropFrom(finds.equipment, isInst);
+  }
   const stacks = [
     loadout?.rig, loadout?.pack, run?.pack.stacks, run?.rig.stacks, run?.rig.held, run?.brought.pack, run?.brought.rig, run?.inGuns,
   ];
@@ -193,11 +212,15 @@ export const isPacked = (run) => [run.pack, run.rig, ...searchesOf(run)].every(i
 
 const isWithin = ([x, y], [left, top, width, height]) => x >= left && x <= left + width && y >= top && y <= top + height;
 
-/** Whether the runner is on the map, and every container and guard group in its area or inner room. A map can change between versions. */
-export function isOnMap({ map, pos, containers, groups, rooms = [] }) {
+/**
+ * Whether the runner is on the map, and in the room they are in, and every container and guard group in its area or
+ * inner room. A map can change between versions.
+ */
+export function isOnMap({ map, pos, containers, groups, rooms = [], room: inside = null }) {
   const { bounds, areas } = MAPS[map];
   return isWithin(pos, bounds)
     && rooms.every(({ id }) => roomData({ map }, id))
+    && (inside === null || isWithin(pos, roomData({ map }, inside).rect))
     && [...containers, ...groups].every(({ x, y, area, room }) => {
       const place = room === undefined ? areas[area] : areas[area]?.rooms.find(({ id }) => id === room);
       return place && isWithin([x, y], place.rect);

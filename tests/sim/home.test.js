@@ -10,7 +10,7 @@ import { makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipme
 import { isValid } from '../../src/sim/grid.js';
 import {
   buy, checkGo, confirmsSale, defaultLoadout, eatAndDrink, eatRefusal, equip, fitsLoadout, go, healedText, itemSellPrice, KEEP_TYPES, healAll, healRefusal, kitOffered, learnXp, recoverHome,
-  packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep, setLeaveAt, shopStock, takeKit, treatAtHome, tryAgain, usedBeforeText,
+  packPlan, previewLoadout, refill, saveLoadout, sellEquipment, sellItem, setAgain, setDeeper, setKeep, setLeaveAt, shopStock, takeKit, treatAtHome, tryAgain, usedBeforeText,
   unequip, use, waitingFor,
 } from '../../src/sim/home.js';
 import { loadAll } from '../../src/sim/loading.js';
@@ -151,7 +151,7 @@ test('equipment, treatment, keep list and leave setting are locked during a run;
   const locked = [
     (s) => equip(s, spare.uid), (s) => unequip(s, 'sidearm'), (s) => use(s, 'beans'), (s) => use(s, 'water'),
     (s) => use(s, 'bandage', 'armL'), (s) => setKeep(s, 'id', 'beans', true), (s) => setLeaveAt(s, 50),
-    (s) => saveLoadout(s, [], []), refill, takeKit,
+    (s) => setDeeper(s, 'never'), (s) => saveLoadout(s, [], []), refill, takeKit,
   ];
   for (const action of locked) assertRefused(state, action, LOCKED);
 
@@ -762,6 +762,15 @@ test('setKeep adds and removes ids and types once; setLeaveAt takes 0 to 90', ()
     assert.equal(state.orders.leaveAt, n);
   }
   for (const n of [-1, 91, NaN, '50']) assertRefused(state, (s) => setLeaveAt(s, n), 'Choose a number from 0 to 90.');
+});
+
+test('setDeeper takes always, healthy and never', () => {
+  const state = newState(1, 0);
+  for (const value of ['always', 'never', 'healthy']) {
+    assert.ok(setDeeper(state, value).ok);
+    assert.equal(state.orders.deeper, value);
+  }
+  for (const value of ['', 'Always', null, undefined, 1]) assertRefused(state, (s) => setDeeper(s, value), 'There is no such choice.');
 });
 
 // --- Recovery ---

@@ -160,6 +160,11 @@ export default {
     apart: 1.4, // guards from the middle of their group
     lag: 0.4, // seconds each guard is behind the one before
   },
+  // Inner rooms. Who goes deeper "when healthy" has at least the share `health` of all health. Why a door is skipped is
+  // the Now line for `tell` seconds of walking.
+  deeper: { health: 0.5, tell: 4 },
+  // Distances at their walls: how far the runner steps off a door before turning, and how wide they go round a corner.
+  doors: { step: 1.5, corner: 1 },
   // Searching: seconds before gear, arm injuries and the Loot speed skill.
   search: {
     open: 1.5,
@@ -182,7 +187,7 @@ export default {
   streakCoins: { every: 3, coins: 1 }, // ghost coins paid each time the streak reaches a multiple of `every`
   cellCharge: 600, // seconds to charge an empty cell
   deathHp: 0.5, // share of full HP the runner comes home with
-  start: { cash: 50, leaveAt: 35 },
+  start: { cash: 50, leaveAt: 35, deeper: 'healthy' },
   leaveAtMax: 90, // highest "head out when hurt" setting, a percentage
   againHealth: 0.7, // share of all HP needed before running again
   shop: {

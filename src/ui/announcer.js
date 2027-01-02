@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { skillText } from '../sim/describe.js';
 import { definition, rarityName } from '../sim/equipment.js';
 import { deathText, leavingText, whatIsLeft } from '../sim/nowText.js';
+import { isPiece } from '../sim/rooms.js';
 import { el } from './dom.js';
 import { isGood } from './gridView.js';
 import { PART_NAMES } from './parts.js';
@@ -23,7 +24,7 @@ function newsOf(events, { run, last }) {
     const names = wound.injuries.map((name) => INJURIES[name]).join(' and ');
     return { text: `Hurt: ${names}, ${PART_NAMES[wound.part].toLowerCase()}`, repeats: false };
   }
-  const find = events.findLast(({ type, rarity }) => type === 'identified' && isGood(rarity));
+  const find = events.findLast((event) => event.type === 'identified' && isGood(event.rarity) && !isPiece(event));
   if (!find) {
     const risen = latest('skill');
     return risen ? { text: skillText(risen), repeats: false } : null;

@@ -175,12 +175,31 @@ function rewardExtraction(state) {
 }
 
 /**
+ * What came out of each room that was opened, as far as the runner still had it at the end: { id, finds }, where `finds`
+ * has { items, equipment, cash, coins } like the summary, from whose items and equipment it takes its own.
+ */
+function findsByRoom({ rooms }, items, equipment) {
+  const left = { ...items };
+  return rooms.filter(({ open }) => open).map(({ id, finds }) => {
+    const own = {};
+    for (const [item, n] of Object.entries(finds.items)) {
+      const count = Math.min(n, left[item] ?? 0);
+      if (!count) continue;
+      own[item] = count;
+      left[item] -= count;
+    }
+    return { id, finds: { ...finds, items: own, equipment: structuredClone(equipment.filter(({ uid }) => finds.equipment.includes(uid))) } };
+  });
+}
+
+/**
  * Ends the run and returns its summary, also kept in state.last. `items`, `equipment`, `cash` and
  * `coins` are what the runner gained and still had, which is lost if `out` is false. `value` covers the first two.
  * `streakCoins` were paid on top of `coins`. `level` is the one reached, or null if it did not rise.
  * `usedBefore`, if there, counts what was used at home before the run.
  * `tooDangerous` is whether they left because every open area left was, and `onlyLocks` because all that was left was
- * locked. `lost` is what was worn on death. `skills`, if there, has the level that each skill or mastery rose to.
+ * locked. `rooms` says what came out of those that were opened. `lost` is what was worn on death. `skills`, if there,
+ * has the level that each skill or mastery rose to.
  */
 export function finishRun(state, how) {
   const { run } = state;
@@ -210,7 +229,7 @@ export function finishRun(state, how) {
   state.run = null;
   state.last = {
     map: run.map, out, items, equipment, cash, coins, streakCoins: reward.streakCoins, value, xp: run.tally.xp + reward.xp,
-    kills: run.tally.kills, seconds: run.t, leaving: run.leaving, ...whatIsLeft(run), death,
+    kills: run.tally.kills, seconds: run.t, leaving: run.leaving, ...whatIsLeft(run), rooms: findsByRoom(run, items, equipment), death,
     level: level > levelOf(run.startXp).level ? level : null, streak: state.streak, lost,
     ...(run.usedBefore && { usedBefore: run.usedBefore }),
     ...(run.tally.skills && { skills: run.tally.skills }),

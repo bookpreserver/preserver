@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import B from '../../src/data/balance.js';
+import { GEAR } from '../../src/data/gear.js';
 import { GUARDS } from '../../src/data/guards.js';
+import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
 import { CONTAINERS, MAPS } from '../../src/data/maps.js';
 import { SHAPES } from '../../src/data/shapes.js';
-import { buy, go, KEEP_TYPES, saveLoadout, setKeep } from '../../src/sim/home.js';
+import { buy, go, KEEP_TYPES, saveLoadout, setDeeper, setKeep } from '../../src/sim/home.js';
 import { heldBackBy } from '../../src/sim/nowText.js';
 import { movePatrols, patrolAt } from '../../src/sim/patrol.js';
 import { isOutside, missing, roomData } from '../../src/sim/rooms.js';
@@ -13,7 +15,7 @@ import { beginRun, stepRun } from '../../src/sim/run.js';
 import { shopStock } from '../../src/sim/shop.js';
 import { areaStatus } from '../../src/sim/watch.js';
 import { watching } from '../../src/sim/wayOut.js';
-import { buildWorld, danger } from '../../src/sim/world.js';
+import { buildWorld, danger, rollContainer } from '../../src/sim/world.js';
 import { kitSupplies, newState } from '../../src/state/state.js';
 import { load, save } from '../../src/state/save.js';
 import { handlingOf } from '../../src/sim/skills.js';
@@ -246,6 +248,29 @@ test('roomData finds a room of the run\'s map, and missing counts the pieces sti
 
 // --- Pieces ---
 
+test('a container in a room has the loot of its room, with the supplies, level and odds of its area', () => {
+  const ids = (loot, { ammo, mag, med } = {}) => new Set([...Object.keys(loot), ...(med ? Object.keys(B.loot.meds) : []), ...(ammo || mag ? Object.keys(ITEMS).filter((id) => ['ammo', 'mag'].includes(ITEMS[id].type)) : [])]);
+  for (const { id, area, loot, containers } of ROOMS) {
+    const src = { rng: 5 };
+    for (const type of Object.keys(containers)) {
+      const allowed = ids(loot, B.loot.supplies[type]);
+      for (let n = 0; n < 300; n++) {
+        for (const item of rollContainer(src, { uid: 1, equipped: {} }, { type, area, room: id }, areas[area], 0).items) assert.ok(allowed.has(item.id), `${item.id} in the ${id}`);
+      }
+    }
+  }
+  // The same type of container, in the same area, has the same equipment inside and outside a room.
+  const equipment = (area, room) => {
+    const src = { rng: 9 };
+    return Array.from({ length: 20000 }, () => rollContainer(src, { uid: 1, equipped: {} }, { type: 'safe', area, room }, areas[area], 0).equipment).flat();
+  };
+  const rare = (list) => list.filter(({ rarity }) => rarity >= 2).length / list.length;
+  const [first, last] = [equipment(0, 'office'), equipment(3, 'archive')];
+  assert.ok(Math.abs(rare(last) - rare(equipment(3))) < 0.03 && rare(last) > rare(first) + 0.03, `${rare(first)} and ${rare(last)}`);
+  assert.ok(first.every(({ id }) => (GUNS[id] ?? GEAR[id]).level <= 1 + B.loot.levelReach));
+  assert.ok(last.some(({ id }) => (GUNS[id] ?? GEAR[id]).level > 4 + B.loot.levelReach));
+});
+
 test('pieces are 1x1, Rare and worth nothing', () => {
   assert.deepEqual(Object.keys(ITEMS).filter((id) => ITEMS[id].type === 'piece'), PIECES);
   assert.deepEqual(PIECES.map((id) => ITEMS[id].name), ['Manager\'s keycard half', 'Collection keycard half', 'Armory fuse', 'Evidence seal', 'Archive key']);
@@ -285,24 +310,25 @@ test('what lies in a room is worth more than what its area has', () => {
   for (const { id, area, loot, containers } of ROOMS) assert.ok(worth(loot, containers) > 2 * worth(areas[area].loot, areas[area].containers), id);
 });
 
-// --- Runs, until the runner can go in ---
+// --- Runs that leave rooms alone ---
 
-test('a run goes exactly as it would without rooms', () => {
+test('with "Never" a run goes exactly as it would without rooms, unless one is in its way', () => {
   let rooms = 0;
   for (const name of ['kit', 'mid', 'late', 'lateTool']) {
     const ready = prepare(SCENARIOS[name]);
     for (let seed = 1; seed <= 12; seed++) {
       const [state, plain] = [0, 1].map(() => {
         const each = { ...copy(ready), rng: seed * 7919 };
+        assert.ok(setDeeper(each, 'never').ok);
         assert.ok(go(each, 'blocks').ok);
         return each;
       });
-      withoutRooms(plain.run);
+      withoutRooms(plain.run).rooms = [];
       rooms += state.run.rooms.length;
       while (state.run) {
         assert.deepEqual(stepRun(state), stepRun(plain));
         if (!state.run || Math.round(state.run.t * 10) % 50) continue;
-        assert.deepEqual(withoutRooms(copy(state.run)), copy(plain.run), `${name}, seed ${seed}, at ${state.run.t}`);
+        assert.deepEqual(withoutRooms(copy(state.run)), withoutRooms(copy(plain.run)), `${name}, seed ${seed}, at ${state.run.t}`);
       }
       assert.deepEqual(copy(state), copy(plain), `${name}, seed ${seed}`);
     }
@@ -320,8 +346,11 @@ test('nothing of a room counts for the areas, for what is left or for guards to 
   assert.ok(watching(run).length && watching(run).every(isOutside));
   for (const each of run.containers) if (isOutside(each)) each.open = true;
   for (const each of run.groups) if (isOutside(each)) each.done = true;
+  const [box] = run.containers;
   assert.deepEqual(areaStatus(state).map(({ text, groups }) => [text, groups]), areas.map(() => ['Everything opened', 0]));
   assert.equal(heldBackBy(run), null);
+  Object.assign(box, { type: 'safe', locked: true, open: false });
+  assert.equal(heldBackBy(run), 'locks', 'though everything in rooms is closed and not locked');
 });
 
 // --- Saves ---
@@ -340,7 +369,7 @@ function reloaded(state) {
 }
 
 test('a run with rooms goes on after loading, and so does one from before them', () => {
-  for (const change of [(run) => run, withoutRooms]) {
+  for (const change of [(run) => run, (run) => { withoutRooms(run).rooms = []; }]) {
     for (const seconds of [0, 10, 30, 60]) {
       const state = newState(6, 0);
       beginRun(state, 'blocks', kitSupplies());

@@ -474,7 +474,7 @@ for (const wanted of ['walk, free kit', 'open, full pack']) {
     const now = await snapshot(page);
     // The magazines that came home are filled, by the same rules as in tests/sim/save.test.js.
     const { state: { items, filled } } = load({ getItem: () => JSON.stringify({ ...old, run }), setItem() {} }, old.at);
-    assert.deepEqual([now.run, now.version, now.cash, now.items, now.filled], [null, 3, old.cash + run.found.cash, items, filled]);
+    assert.deepEqual([now.run, now.version, now.cash, now.items, now.filled], [null, 4, old.cash + run.found.cash, items, filled]);
     assert.deepEqual(now.equipment.map(({ uid }) => uid), home.equipment);
     await tab(page, 'Storage');
     for (const id of Object.keys(home.items).slice(0, 3)) await seen(page.locator('#storage').getByText(ITEMS[id].name, { exact: true }));

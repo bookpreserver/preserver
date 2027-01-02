@@ -31,7 +31,7 @@ export function kitSupplies() {
 
 export function newState(seed, now) {
   const state = {
-    version: 3,
+    version: 4,
     uid: 1,
     rng: seed >>> 0,
     at: now,
@@ -49,7 +49,7 @@ export function newState(seed, now) {
     equipment: [],
     cells: [], // seconds until charged, one per cell
     loadout: null,
-    orders: { keep: { ids: [], types: [] }, leaveAt: B.start.leaveAt },
+    orders: { keep: { ids: [], types: [] }, leaveAt: B.start.leaveAt, deeper: B.start.deeper },
     again: false,
     againOff: null, // why run again switched itself off
     // healedWith: what was used at home since the last run, see treat.js

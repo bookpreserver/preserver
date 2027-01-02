@@ -6,7 +6,7 @@ import { GEAR } from '../../src/data/gear.js';
 import { GUNS } from '../../src/data/guns.js';
 import { ITEMS } from '../../src/data/items.js';
 import {
-  buy, equip, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, setKeep,
+  buy, equip, go, kitOffered, recoverHome, refill, saveLoadout, sellEquipment, sellItem, setAgain, setDeeper, setKeep,
   setLeaveAt, shopStock, takeKit, tryAgain, unequip, use,
 } from '../../src/sim/home.js';
 import { isValid } from '../../src/sim/grid.js';
@@ -64,6 +64,7 @@ const ACTIONS = {
   use: (state, src) => [use(state, pickAny(src, Object.keys(state.items)))],
   setKeep: (state, src) => [setKeep(state, 'id', pick(src, MEALS), chance(src, 0.5))],
   setLeaveAt: (state, src) => [setLeaveAt(state, int(src, -10, 100))],
+  setDeeper: (state, src) => [setDeeper(state, pick(src, ['always', 'healthy', 'never', 'often']))],
   setAgain: (state, src) => [setAgain(state, chance(src, 0.5))],
   saveLoadout: (state, src) => [saveLoadout(state, someStacks(src, SUPPLIES), someStacks(src, MEALS))],
   refill: (state) => [refill(state)],

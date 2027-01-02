@@ -7,20 +7,21 @@ import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
 import { HEAVY_PACK } from '../data/skills.js';
-import { applyTreatment, consume, deathCause, nextMeal, nextTreatment, penalties, shouldLeave, tickBody, total } from './body.js';
+import { applyTreatment, consume, deathCause, nextMeal, penalties, shouldLeave, tickBody } from './body.js';
 import { carriedGuns, runnerStats } from './equipment.js';
 import { startFight, stepFight } from './fight.js';
 import { countKitRounds, finishRun, gunLoads } from './finish.js';
 import { reloadTimeNow } from './firepower.js';
+import { dueTreatment, isWorn, onceTreated } from './fitness.js';
 import { areaOf, bagWith, freeSquares, isFull } from './grid.js';
 import { roundTime } from './loading.js';
 import { isToOpen } from './locks.js';
 import * as text from './nowText.js';
 import { movePatrols, stopPatrol } from './patrol.js';
 import { addToPack, packItems, rarityOf, takeFromPack } from './pack.js';
-import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, nextSwap, rigStacks, RIG_TYPES, swapMag, useMed } from './rig.js';
+import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, nextSwap, RIG_TYPES, swapMag, useMed } from './rig.js';
 import { next } from './rng.js';
-import { isOutside } from './rooms.js';
+import { doorAhead, doorstep, isOutside, isPiece, judgeRooms, nextRoom, piecesIn, roomBefore, roomData, takePiece, wallsOf, wayWithin } from './rooms.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { boost, handlingOf, liftedSlow, train } from './skills.js';
 import { buildWorld, danger, hasRounds, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
@@ -58,14 +59,18 @@ function setOut(state, mapId, supplies, build) {
     t: 0,
     phase: 'walk', // walk open identify fight treat swap refill eat
     pos: [...MAPS[mapId].exit],
-    target: null, // a container's id or 'exit'
+    target: null, // a container's id, an inner room's, for its door, or 'exit'
     area: null, // the area being searched, as an index
     search: null, // the latest container or drops opened, from newSearch; kept until the next
     skipped: {}, // area index: 'level', 'danger', or 'worn' if it is only too dangerous for someone worn
     leaving: null, // the reason to head out
     leftFrom: null, // where the way out starts
     leftAt: null, // and when
-    way: null, // on the way out: { to: the target, points, meets, round } as from findWay
+    way: null, // on the way out, to a door and in a room: { to: the target, points, meets, round } as from findWay
+    pieces: {}, // how many for each inner room
+    room: null, // the inner room they are in
+    turnedBack: null, // the reason they were leaving for when they turned back for a room
+    skipping: null, // the door skipped last, while the Now line says so: { room, why, left: seconds }
     pack: bagWith(stats.packGrid, pack), // with the guns and gear found
     rig: { ...bagWith(stats.rigGrid, rig), held: [] },
     found: { cash: 0, coins: 0 },
@@ -187,23 +192,53 @@ function walk(state, events) {
     return;
   }
 
-  const isLost = run.leaving && run.way?.to !== run.target; // in saves from before runners avoided guards
+  const isLost = needsWay(run) && run.way?.to !== run.target; // in saves from before runners avoided guards
   if (!run.target || isLost || Math.round(run.t / B.tick) % LOOK_TICKS === 0) decide(state, events);
   if (run.phase !== 'walk') return;
+  if (run.skipping && (run.skipping.left -= B.tick) <= EPSILON) run.skipping = null;
 
   const from = run.pos;
-  const goal = goalOf(run);
+  const door = doorAhead(run);
+  const goal = door ? roomData(run, door).door : goalOf(run);
   const step = speedOf(state) * B.tick;
-  if (run.leaving) {
+  if (needsWay(run)) {
     run.pos = follow(run.way.points, run.pos, step);
   } else {
     run.pos = pathLength(run.pos, goal) <= step ? [...goal] : pathPoint(run.pos, goal, step);
   }
   if (pathLength(from, run.pos) > 0) trainWalking(state, events);
-  if (run.target !== 'exit' && pathLength(run.pos, goal) === 0) startOpening(state);
+  if (pathLength(run.pos, goal) > 0) return;
+  if (door) goThrough(state, door, events);
+  else if (run.target !== 'exit') startOpening(state);
 }
 
 const goalOf = (run) => (run.target === 'exit' ? MAPS[run.map].exit : spot(targetContainer(run)));
+
+/** Whether the runner follows a way, and does not just walk across and then down. */
+const needsWay = (run) => Boolean(run.leaving || run.room || doorAhead(run));
+
+/** Steps through the door of a room, in or out, and opens it if it is closed. The way out starts at the last door. */
+function goThrough(state, id, events) {
+  const { run } = state;
+  run.way = null;
+  if (run.room === id) {
+    run.room = roomBefore(run, id);
+    if (!run.room) Object.assign(run, { target: null, leftFrom: [...run.pos], leftAt: run.t });
+  } else {
+    run.room = id;
+    if (run.target === id) openDoor(run, id, events);
+  }
+  decide(state, events);
+}
+
+function openDoor(run, id, events) {
+  Object.assign(roomHere(run), { open: true, finds: { items: {}, equipment: [], cash: 0, coins: 0 } });
+  run.target = null;
+  events.push({ type: 'door', room: id });
+}
+
+/** The entry of the room the runner is in, or undefined. */
+const roomHere = (run) => run.rooms.find(({ id }) => id === run.room);
 
 /** Units per second. Strength makes up for part of what gear slows the runner down. */
 function speedOf(state) {
@@ -231,9 +266,9 @@ function meetGuards(state, events) {
   const { run } = state;
   if (run.phase === 'fight' || isAtExit(run)) return false;
   const [x, y] = run.pos;
+  const isClose = (other) => !run.skipped[other.area] && (other.x - x) ** 2 + (other.y - y) ** 2 <= RULES.notice ** 2;
   const group = run.groups.find((other) => (
-    isOutside(other) && !other.done && !run.skipped[other.area] && (other.x - x) ** 2 + (other.y - y) ** 2 <= RULES.notice ** 2
-  ));
+    !other.done && (run.room ? other.room === run.room : isOutside(other) && isClose(other)))); // in a room they watch the door
   if (group) {
     stopPatrol(run, group);
     run.fight = startFight(group);
@@ -247,8 +282,11 @@ function meetGuards(state, events) {
   return true;
 }
 
-/** Whether the runner still goes round guards on the way out. After a while they stop, so that every run ends. */
-const avoidsGuards = (run) => run.leaving !== null && run.t - run.leftAt < RULES.wayOut.limit;
+/**
+ * Whether the runner still goes round guards on the way out. After a while they stop, so that every run ends. In a room
+ * nobody outside notices them.
+ */
+const avoidsGuards = (run) => run.leaving !== null && run.room === null && run.t - run.leftAt < RULES.wayOut.limit;
 
 /** Whether guards are so close on the way out that walking on comes first. */
 const isWary = (run) => avoidsGuards(run) && Boolean(nearOf(run.pos, watching(run)));
@@ -268,14 +306,18 @@ function openContainer(state, events) {
   container.open = true;
   run.target = null;
   const found = rollContainer(run, state, container, areasOf(run)[area], run.stats.luck, run.stats.extra);
+  found.items.push(...piecesIn(state, container));
   run.search = newSearch({ from: id, group: null }, found, CONTAINERS[type].grid);
   events.push({ type: 'opened', container: id, kind: type, stacks: run.search.stacks.length, ...takeMoney(run, found) });
   award(state, XP.richContainer[type] ?? XP.container, events);
 }
 
+/** Adds money to what was found, on the run and in the room. */
 function takeMoney(run, { cash, coins }) {
-  run.found.cash += cash;
-  run.found.coins += coins;
+  for (const purse of [run.found, roomHere(run)?.finds ?? {}]) {
+    purse.cash += cash;
+    purse.coins += coins;
+  }
   return { cash, coins };
 }
 
@@ -283,6 +325,7 @@ function takeMoney(run, { cash, coins }) {
 function searchDrops(state, group, downed, events) {
   const { run } = state;
   const found = rollDrops(run, state, downed);
+  found.items.push(...piecesIn(state, group));
   const search = newSearch({ from: null, group: group.id }, found, DROPS.grid);
   if (isUnderWay(run.search)) search.interrupted = run.search;
   if (search.stacks.length) run.search = search;
@@ -314,23 +357,33 @@ function identify(state, events) {
   const { search } = run;
   const stack = search.stacks[search.next];
   const { id, n, inst } = stack;
-  const { kept, left, started, dropped } = isForRig(stack) ? putInRig(state, stack) : putInPack(state, stack);
+  const put = isPiece(stack) ? () => ({ kept: 1, left: 0, dropped: [] }) : isForRig(stack) ? putInRig : putInPack;
+  const { kept, left, started, dropped } = put(state, stack);
   stack.known = true;
   stack.fate = !kept ? 'left' : left ? 'part' : 'kept';
   events.push({
     type: 'identified', from: search.from, id, n, rarity: rarityOf(stack), ...(inst && { inst }), kept, left,
     dropped: dropped.map((other) => ({ id: other.id, n: other.n, ...(other.inst && { inst: other.inst }) })),
   });
-  if (!isForRig(stack)) {
+  if (isPiece(stack)) takePiece(run, stack, events);
+  else if (kept && run.room) noteRoomFind(run, stack, kept);
+  if (!isPiece(stack) && !isForRig(stack)) {
     if (!inst && kept) awardFind(state, id, started, events);
-    // Large things can fail to fit a pack with plenty of room for others.
-    if (isFull(run.pack) || (areaOf(id) <= 2 && (left || dropped.length))) leave(run, 'pack', events);
+    // Large things can fail to fit a pack with plenty of room for others. In a room, and on the way to one, it can wait.
+    const isOver = isFull(run.pack) || (areaOf(id) <= 2 && (left || dropped.length));
+    if (isOver && !run.room && run.turnedBack !== 'pack') leave(run, 'pack', events);
   }
 
   trainOn(state, 'loot', B.search.identify[rarityOf(stack)], events); // the same however fast they are
 
   search.next = search.next + 1 < search.stacks.length ? search.next + 1 : null;
   if (search.next === null && search.interrupted) run.search = search.interrupted;
+}
+
+function noteRoomFind(run, { id, inst }, n) {
+  const { items, equipment } = roomHere(run).finds;
+  if (inst) equipment.push(inst.uid);
+  else items[id] = (items[id] ?? 0) + n;
 }
 
 /** Leaves everything not identified yet behind, also in a container that guards interrupted. */
@@ -341,20 +394,13 @@ function endSearch(search) {
 
 /**
  * Whether the runner drops a search to get out, which only wounds make them do: anything else they are
- * short of may be right there. Who is leaving because of their wounds already finishes what they stop for.
+ * short of may be right there. Who is leaving because of their wounds already finishes what they stop for. What they
+ * have a med for does not count.
  */
-const breaksOff = (state) => state.run.leaving !== 'hurt' && shouldLeave(bodyOnceTreated(state), state.orders.leaveAt);
+const breaksOff = (state) => state.run.leaving !== 'hurt' && isHurt(state) && isHurt({ ...state, body: onceTreated(state).body });
 
-/** The runner's body as it will be once they have used the meds they carry. */
-function bodyOnceTreated({ run, body, orders }) {
-  if (!shouldLeave(body, orders.leaveAt)) return body;
-  const trial = { run: { rig: structuredClone(run.rig) }, body: structuredClone(body) };
-  for (let treatment; (treatment = dueTreatment(trial));) {
-    useMed(trial.run.rig, treatment.med);
-    applyTreatment(trial.body, treatment.med, treatment.part);
-  }
-  return trial.body;
-}
+/** Whether wounds are as bad as "head out when hurt" says. */
+const isHurt = ({ body, orders }) => shouldLeave(body, orders.leaveAt);
 
 // --- Fighting ---
 
@@ -392,33 +438,40 @@ function guardDown(state, group, kind, events) {
 // --- Deciding what is next ---
 
 /**
- * In order: treat, swap in fuller magazines, load rounds, eat or drink, search what is open, check reasons to leave,
- * then walk on.
+ * In order: treat, swap in fuller magazines, load rounds, eat or drink, search what is open, go on to what is left of
+ * the room they are in or to the next one, check reasons to leave, then walk on.
  */
 function decide(state, events) {
   const { run } = state;
+  if (!isUnderWay(run.search)) judgeRooms(state, events);
   if (isWary(run)) {
     if (isUnderWay(run.search)) endSearch(run.search);
   } else if (startTreatment(state) || startReloading(state) || startMeal(state) || startIdentifying(state)) return;
-  const reason = reasonToLeave(state);
-  if (reason) leave(run, reason, events);
+  const deeper = nextDeeper(state);
+  if (deeper !== null) {
+    if (run.leaving) turnBack(run);
+    run.target = deeper;
+  } else {
+    if (roomData(run, run.target)) run.target = null; // a door they no longer go for
+    const reason = reasonToLeave(state);
+    if (reason) leave(run, reason, events);
+  }
   // Wounded on the way out for another reason: straight to the exit, with no more stops.
-  if (run.leaving && run.leaving !== 'hurt' && shouldLeave(state.body, state.orders.leaveAt)) run.target = 'exit';
+  if (run.leaving && run.leaving !== 'hurt' && isHurt(state)) run.target = 'exit';
   run.target ??= run.leaving ? nextOnWayOut(state) : nextContainer(state);
   if (!run.target) {
     leave(run, Object.values(run.skipped).includes('worn') ? 'worn' : 'clear', events);
     run.target = 'exit';
   }
-  if (run.leaving) planWay(state);
-  const now = run.leaving ? wayOutText(run) : text.walkingText(run.map, targetContainer(run));
-  startPhase(run, 'walk', now, run.target === 'exit' ? RULES.exfil : 0);
+  if (needsWay(run)) planWay(state);
+  else run.way = null;
+  startPhase(run, 'walk', walkText(run), run.target === 'exit' ? RULES.exfil : 0);
 }
 
-/** The most urgent treatment the runner has a med for, or null. */
-function dueTreatment({ run, body }) {
-  const meds = {};
-  for (const { id, n } of rigStacks(run.rig)) if (ITEMS[id].type === 'med') meds[id] = (meds[id] ?? 0) + n;
-  return nextTreatment(body, meds);
+function walkText(run) {
+  if (run.skipping) return text.skippingText(run.map, run.skipping);
+  if (run.leaving) return wayOutText(run);
+  return roomData(run, run.target) ? text.headingText(run.map, run.target) : text.walkingText(run.map, targetContainer(run));
 }
 
 function startTreatment(state) {
@@ -477,8 +530,8 @@ export function refillTime(state) {
 }
 
 /** Whether wounds leave no time to load everything. Only asked once all that can be treated is. */
-const isPressed = ({ run, body, orders }) => (
-  run.leaving === 'hurt' || shouldLeave(body, orders.leaveAt) || Object.values(body.parts).some(({ bleed }) => bleed));
+const isPressed = (state) => (
+  state.run.leaving === 'hurt' || isHurt(state) || Object.values(state.body.parts).some(({ bleed }) => bleed));
 
 /** Loads one round, and after it the next for as long as nothing more urgent comes up. */
 function startRefill(state) {
@@ -526,24 +579,17 @@ function finishMeal({ run, body }, events) {
 /** Whether food or water is too low, with nothing in the pack that raises it. */
 const isOut = ({ run, body }, meter) => body[meter] < RULES.leaveBelow && !refillsFor(run, meter).length;
 
+/** Only asked once there is no room to go on to. Who turned back for one still has the reason they had before. */
 function reasonToLeave(state) {
-  const { run, body, orders } = state;
+  const { run } = state;
   if (run.leaving) return null;
-  if (shouldLeave(body, orders.leaveAt)) return 'hurt';
+  if (isHurt(state)) return 'hurt';
+  if (run.room) return isFull(run.pack) ? 'pack' : run.turnedBack ?? 'room';
   if (lowAmmo(run.rig, carriedGuns(state))) return 'ammo';
   if (isOut(state, 'food') || isOut(state, 'water')) return 'supplies';
   const hasMoreHere = run.area !== null && closedIn(run, run.area).length > 0; // or else they choose an area next
-  return hasMoreHere && isWorn(state) && areaDanger(state, run.area) > dangerLimit(state) ? 'worn' : null;
+  return hasMoreHere && isWorn(state) && areaDanger(state, run.area) > dangerLimit(state) ? 'worn' : run.turnedBack;
 }
-
-const isMedkit = ({ id }) => id === 'medkit';
-
-/**
- * Whether the runner is hurt and has used up the medkits they packed. Whoever packed none is judged as at the
- * start, and turning off "head out when hurt" turns this off too.
- */
-const isWorn = ({ run, body, orders }) => orders.leaveAt > 0 && total(body) < RULES.worn.health
-  && run.brought.rig.some(isMedkit) && !rigStacks(run.rig).some(isMedkit);
 
 /** The most danger the runner takes on. */
 const dangerLimit = (state) => (isWorn(state) ? RULES.worn.limit : RULES.dangerLimit);
@@ -555,19 +601,47 @@ function leave(run, reason, events) {
   run.leftFrom = [...run.pos];
   run.leftAt = run.t;
   run.target = null;
+  run.turnedBack = null;
+  if (reason === 'room') run.cleared = run.room;
   events.push({ type: 'leaving', reason });
+}
+
+/** Goes back for a room, and heads out for the same reason afterwards. */
+function turnBack(run) {
+  Object.assign(run, { turnedBack: run.leaving, leaving: null, leftFrom: null, leftAt: null, way: null });
 }
 
 const wayTo = (state, from, to) => {
   const { run, body, equipped } = state;
   const groups = avoidsGuards(run) ? watching(run) : [];
   const handling = handlingOf(state);
-  return findWay(run.map, from, to, groups, (group) => danger(equipped, body, run.rig, group, handling));
+  // Who stands in a door steps away from it first.
+  const behind = run.rooms.find(({ id }) => pathLength(roomData(run, id).door, from) === 0);
+  const start = behind ? doorstep(run, behind.id) : from;
+  const way = findWay(run.map, start, to, groups, (group) => danger(equipped, body, run.rig, group, handling), wallsOf(run));
+  return behind ? { ...way, points: [start, ...way.points] } : way;
 };
 
-/** Settles the way to the target on the way out. One that is still free of guards is kept. */
+/** The way to a door or something in a room. It is kept until they are there. */
+function planDoorway(state) {
+  const { run } = state;
+  if (run.way?.to === run.target) return;
+  const door = doorAhead(run);
+  const goal = door ? roomData(run, door).door : goalOf(run);
+  const points = run.room ? wayWithin(run, goal) : [...wayTo(state, run.pos, doorstep(run, door)).points, [...goal]];
+  run.way = { to: run.target, points, meets: 0, round: null };
+}
+
+/**
+ * Settles the way to the target on the way out, to a door and in a room. On the way out one that is still free of guards
+ * is kept.
+ */
 function planWay(state) {
   const { run } = state;
+  if (run.room || doorAhead(run)) {
+    planDoorway(state);
+    return;
+  }
   const isKept = run.way?.to === run.target && avoidsGuards(run)
     && !run.way.meets && !metOn(run.pos, run.way.points, watching(run)).length;
   if (isKept) return;
@@ -609,6 +683,20 @@ function nextOnWayOut(state) {
     .sort((a, b) => a.along - b.along || a.off - b.off)
     .find(isSafe);
   return first?.box.id ?? null;
+}
+
+// --- Inner rooms ---
+
+/** The container to open next in the room they are in, the room whose door to go to, or null. Nobody who is hurt goes on. */
+function nextDeeper(state) {
+  const { run } = state;
+  if (isHurt(state)) return null;
+  if (run.room && !run.leaving) {
+    const here = run.containers.filter((box) => box.room === run.room && isToOpen(run, box));
+    const [nearest] = here.toSorted((a, b) => pathLength(run.pos, spot(a)) - pathLength(run.pos, spot(b)));
+    if (nearest) return nearest.id;
+  }
+  return nextRoom(run);
 }
 
 // --- Choosing an area ---

@@ -1,4 +1,4 @@
-// The way out: round every guard group that would notice the runner, if there is a way round.
+// The way out: round every guard group that would notice the runner, if there is a way round, and always round inner rooms.
 
 import B from '../data/balance.js';
 import { MAPS } from '../data/maps.js';
@@ -6,6 +6,7 @@ import { spotAt } from './patrol.js';
 import { isOutside } from './rooms.js';
 
 const { notice: NOTICE, wayOut: WAY } = B.run;
+const { corner: CORNER } = B.doors;
 const CORNERS = 8; // points round a group where the way can turn
 const EPSILON = 1e-6;
 
@@ -34,6 +35,29 @@ export const metOn = (from, points, groups, margin = WAY.margin) => (
   groups.filter((group) => legsOf(from, points).some(([a, b]) => meets(a, b, group, margin)))
 );
 
+const isInside = ([x, y], [left, top, width, height]) => x > left && y > top && x < left + width && y < top + height;
+
+/** Whether the straight line from a to b goes through a rectangle. Along its edge does not count. */
+function crosses(a, b, [left, top, width, height]) {
+  let [since, until] = [0, 1]; // the part of the line that is between the edges, both ways
+  for (const [i, low, high] of [[0, left + EPSILON, left + width - EPSILON], [1, top + EPSILON, top + height - EPSILON]]) {
+    const change = b[i] - a[i];
+    if (!change && (a[i] <= low || a[i] >= high)) return false;
+    if (!change) continue;
+    const ends = [(low - a[i]) / change, (high - a[i]) / change];
+    since = Math.max(since, Math.min(...ends));
+    until = Math.min(until, Math.max(...ends));
+  }
+  return since < until;
+}
+
+/** The walls that a way goes through. */
+const crossedOn = (from, points, walls) => walls.filter((wall) => legsOf(from, points).some(([a, b]) => crosses(a, b, wall)));
+
+/** Points just off the corners of a room, on the ground. */
+const cornersOf = ([left, top, width, height], { ground }) => [left - CORNER, left + width + CORNER]
+  .flatMap((x) => [[x, top - CORNER], [x, top + height + CORNER]]).filter((point) => isInside(point, ground));
+
 /** Points just outside a group's reach, on the ground. */
 function pointsRound({ x, y }, { ground: [left, top, width, height] }, margin) {
   const far = (NOTICE + margin) / Math.cos(Math.PI / CORNERS) + 0.1;
@@ -43,8 +67,8 @@ function pointsRound({ x, y }, { ground: [left, top, width, height] }, margin) {
   }).filter(([px, py]) => px >= left && py >= top && px <= left + width && py <= top + height);
 }
 
-/** The cheapest way over these points, where meeting a group costs far more than any walk. */
-function cheapest(from, to, between, { groups, costOf, margin }) {
+/** The cheapest way over these points that goes through no wall, where meeting a group costs far more than any walk. */
+function cheapest(from, to, between, { groups, walls, costOf, margin }) {
   const nodes = [from, ...between, to].map((at) => ({ at, cost: Infinity, before: null, done: false }));
   nodes[0].cost = 0;
   for (;;) {
@@ -53,7 +77,7 @@ function cheapest(from, to, between, { groups, costOf, margin }) {
     if (node === nodes.at(-1)) break;
     for (const other of nodes) {
       const cost = node.cost + distance(node.at, other.at);
-      if (other.done || cost >= other.cost) continue;
+      if (other.done || cost >= other.cost || crossedOn(node.at, [other.at], walls).length) continue;
       const whole = groups.reduce((sum, group) => (sum < other.cost && meets(node.at, other.at, group, margin) ? sum + costOf(group) : sum), cost);
       if (whole < other.cost) Object.assign(other, { cost: whole, before: node });
     }
@@ -68,36 +92,44 @@ function cheapest(from, to, between, { groups, costOf, margin }) {
  * counts the groups it cannot avoid, and `round` is the id of the first group it goes round, or null. The
  * usual way, across first and then down, is taken if it is free, or else down first. `dangerOf(group)`
  * decides which group to pass if there is no way round them all. Where there is room for it, the way keeps
- * more distance than it needs to stay free, so that a group on the move does not make the runner turn back.
+ * more distance than it needs to stay free, so that a group on the move does not make the runner turn back. It never
+ * goes through `walls`, a list of rectangles, but for one that it starts or ends in.
  */
-export function findWay(mapId, from, to, groups, dangerOf) {
-  const wide = findWayAt(WAY.margin + WAY.spare, mapId, from, to, groups, dangerOf);
-  return wide.meets ? findWayAt(WAY.margin, mapId, from, to, groups, dangerOf) : wide;
+export function findWay(mapId, from, to, groups, dangerOf, walls = []) {
+  const closed = walls.filter((wall) => !isInside(from, wall) && !isInside(to, wall));
+  const wide = findWayAt(WAY.margin + WAY.spare, mapId, from, to, groups, dangerOf, closed);
+  return wide.meets ? findWayAt(WAY.margin, mapId, from, to, groups, dangerOf, closed) : wide;
 }
 
-function findWayAt(margin, mapId, from, to, groups, dangerOf) {
+function findWayAt(margin, mapId, from, to, groups, dangerOf, walls) {
   const meetsOn = (points) => metOn(from, points, groups, margin);
+  const isOpen = (points) => !crossedOn(from, points, walls).length;
   const straight = [[to[0], from[1]], [from[0], to[1]]].map((corner) => (
     [from, to].some((end) => distance(corner, end) <= EPSILON) ? [to] : [corner, to]
   ));
   const inWay = meetsOn(straight[0]);
-  if (!inWay.length) return { points: straight[0], meets: 0, round: null };
+  if (!inWay.length && isOpen(straight[0])) return { points: straight[0], meets: 0, round: null };
   const firstOf = (list) => list.toSorted((a, b) => distance(from, spot(a)) - distance(from, spot(b)))[0]?.id ?? null;
-  if (!meetsOn(straight[1]).length) return { points: straight[1], meets: 0, round: firstOf(inWay) };
+  if (!meetsOn(straight[1]).length && isOpen(straight[1])) return { points: straight[1], meets: 0, round: firstOf(inWay) };
 
   const costs = new Map();
   const costOf = (group) => {
     if (!costs.has(group.id)) costs.set(group.id, WAY.meeting * (1 + dangerOf(group)));
     return costs.get(group.id);
   };
-  // Only the groups that turn out to be in the way matter, so the search starts with few points.
+  // Only the groups and walls that turn out to be in the way matter, so the search starts with few points.
   const near = new Set([...inWay, ...meetsOn(straight[1])]);
+  const nearWalls = new Set();
   for (;;) {
-    const points = cheapest(from, to, [...near].flatMap((group) => pointsRound(group, MAPS[mapId], margin)), { groups, costOf, margin });
+    const map = MAPS[mapId];
+    const between = [...[...near].flatMap((group) => pointsRound(group, map, margin)), ...[...nearWalls].flatMap((wall) => cornersOf(wall, map))];
+    const points = cheapest(from, to, between, { groups, walls: [...nearWalls], costOf, margin });
+    const crossed = crossedOn(from, points, walls);
     const met = meetsOn(points);
     const more = met.filter((group) => !near.has(group));
-    if (!more.length) return { points, meets: met.length, round: firstOf(inWay.filter((group) => !met.includes(group))) };
+    if (!more.length && !crossed.length) return { points, meets: met.length, round: firstOf(inWay.filter((group) => !met.includes(group))) };
     for (const group of more) near.add(group);
+    for (const wall of crossed) nearWalls.add(wall);
   }
 }
 

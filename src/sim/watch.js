@@ -9,7 +9,7 @@ import { freeSquares, placedShape } from './grid.js';
 import { isToOpen } from './locks.js';
 import { rarityOf } from './pack.js';
 import { rigStacks } from './rig.js';
-import { isOutside } from './rooms.js';
+import { isOutside, missing, roomData } from './rooms.js';
 import { refillTime, runLevel, swapTime } from './run.js';
 import { identifyingTime, openingTime, titleOf } from './search.js';
 import { isAtExit } from './wayOut.js';
@@ -54,6 +54,25 @@ export function areaStatus({ xp, run }) {
     const status = { name, side, rect, level, state, isOut, opened, total: boxes.length, locked };
     const standing = groups.filter(({ area, done }) => area === index && !done).length;
     return { ...status, text: AREA_TEXT[state](status), groups: standing };
+  });
+}
+
+/**
+ * The inner rooms of the run's map: { id, name, area, have, need, piece, status, why }. `area` is an index and `piece` the
+ * id of the item, of which the runner has `have`, never more than they `need`. `status` is 'closed' while some are
+ * missing, 'ready' while the runner goes there, 'skipped' if they don't, 'open', or 'cleared' once nothing is left
+ * inside. `why` is for a skipped one what verdict in rooms.js says, and else null. skippedText has the words for it.
+ * Empty at home, and on runs from before there were rooms.
+ */
+export function roomsView({ run, orders }) {
+  if (!run) return [];
+  return run.rooms.map(({ id, area, open, why = null }) => {
+    const { name, need, piece } = roomData(run, id);
+    const inside = (each) => each.room === id;
+    const isCleared = run.containers.filter(inside).every((box) => box.open) && run.groups.filter(inside).every(({ done }) => done);
+    const reason = open ? null : orders.deeper === 'never' ? 'never' : why;
+    const closed = reason ? 'skipped' : missing(run, id) ? 'closed' : 'ready';
+    return { id, name, area, have: need - missing(run, id), need, piece, status: open ? (isCleared ? 'cleared' : 'open') : closed, why: reason };
   });
 }
 

@@ -6,6 +6,7 @@ import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
 import { penalties } from './body.js';
 import { place } from './grid.js';
 import { rarityOf, valueOf } from './pack.js';
+import { isPiece } from './rooms.js';
 import { boost } from './skills.js';
 import { findsIn } from './world.js';
 
@@ -13,7 +14,7 @@ const { search: SEARCH } = B;
 
 /**
  * Stacks placed in a grid of this size, in the order they are read: row by row, then left to right. If they
- * don't fit, the grid gets more rows, and at the most rows the least valuable stacks are left out.
+ * don't fit, the grid gets more rows, and at the most rows the least valuable stacks are left out, but never pieces.
  */
 export function layOut([w, h], stacks) {
   const grid = { w, h, stacks: [] };
@@ -22,7 +23,7 @@ export function layOut([w, h], stacks) {
     return grid;
   }
   if (h < SEARCH.maxHeight) return layOut([w, h + 1], stacks);
-  const least = stacks.reduce((a, b) => (valueOf(b) < valueOf(a) ? b : a));
+  const least = stacks.filter((stack) => !isPiece(stack)).reduce((a, b) => (valueOf(b) < valueOf(a) ? b : a));
   return layOut([w, h], stacks.filter((stack) => stack !== least));
 }
 

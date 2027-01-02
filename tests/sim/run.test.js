@@ -600,7 +600,7 @@ test('XP counts at once and survives death', () => {
   let expected = LEVEL_12;
   for (const { type, kind, id, kept } of events) {
     if (type === 'opened') expected += kind === 'safe' ? 10 : B.xp.container;
-    if (type !== 'identified' || !kept || !ITEMS[id] || RIG_TYPES.includes(ITEMS[id].type)) continue;
+    if (type !== 'identified' || !kept || !ITEMS[id] || ITEMS[id].type === 'piece' || RIG_TYPES.includes(ITEMS[id].type)) continue;
     const had = carried[id] ?? 0;
     carried[id] = had + kept;
     const started = Math.ceil(carried[id] / ITEMS[id].stack) - Math.ceil(had / ITEMS[id].stack);
@@ -759,7 +759,7 @@ test('100 whole runs: bags are valid at every step and rounds, items and equipme
       if (run.rig.held.length) seen.held += 1;
       const after = carried(state);
 
-      const finds = ofType(events, 'identified');
+      const finds = ofType(events, 'identified').filter(({ id }) => ITEMS[id]?.type !== 'piece'); // those go in no bag
       const items = { ...before.items };
       const supplies = { ...before.supplies };
       let equipment = [...before.equipment];
@@ -939,7 +939,7 @@ test('getting out banks everything; magazines keep their rounds; part-used cells
   // Only what the runner gained: three beans, three light magazines and 150 light rounds went in.
   assert.deepEqual(summary, {
     map: 'blocks', out: true, items: { beans: 1, oil: 1, m_light_x: 1, cell: 3 }, equipment: [found], cash: 40, coins: 3, streakCoins: 0,
-    value: 1 + 40 + 30 + 3 * 30 + 64, xp: reward, kills: 0, seconds: 0, leaving: null, tooDangerous: false, onlyLocks: false, death: null,
+    value: 1 + 40 + 30 + 3 * 30 + 64, xp: reward, kills: 0, seconds: 0, leaving: null, tooDangerous: false, onlyLocks: false, rooms: [], death: null,
     level: null, streak: 4, lost: [],
   });
   assert.notEqual(summary.equipment[0], state.equipment[1], 'the summary is a snapshot');

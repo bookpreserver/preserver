@@ -12,6 +12,7 @@ import { buy, equip, go, saveLoadout, unequip } from '../src/sim/home.js';
 import { loadAll, loadingLeft } from '../src/sim/loading.js';
 import { addToPack, rarityOf, valueOf } from '../src/sim/pack.js';
 import { RIG_TYPES } from '../src/sim/rig.js';
+import { isPiece } from '../src/sim/rooms.js';
 import { stepRun } from '../src/sim/run.js';
 import { newSearch } from '../src/sim/search.js';
 import { isAtExit } from '../src/sim/wayOut.js';
@@ -188,10 +189,10 @@ export function playRun(state) {
       if (event.type === 'fight') started = run.t;
       if (event.type === 'looted') fights.push(run.t - started);
       if (event.type === 'opened') {
-        notes.containers.push({ stacks: event.stacks, seconds: opening });
+        notes.containers.push({ stacks: run.search.stacks.filter((stack) => !isPiece(stack)).length, seconds: opening });
         opening = 0;
       }
-      if (event.type === 'identified') {
+      if (event.type === 'identified' && !isPiece(event)) {
         noteFind(notes, event);
         if (event.from !== null) offerGun(notes.offers, src, state, event.from);
       }

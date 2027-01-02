@@ -63,6 +63,16 @@ function assertFine(state) {
   assert.equal(reallyTurnsBack(state), null);
 }
 
+test('no setting of "Go deeper" changes the warning', () => {
+  for (const deeper of ['always', 'healthy', 'never']) {
+    const state = owner();
+    assert.ok(home.setDeeper(state, deeper).ok);
+    assertFine(state);
+    state.body.parts.chest.hp = 5;
+    assertWarns(state, HURT, 'hurt');
+  }
+});
+
 test('a hurt runner is warned about, just below the setting and not at it', () => {
   for (const [part, leaveAt] of [['chest', 35], ['head', 35], ['chest', 80]]) {
     const state = owner();

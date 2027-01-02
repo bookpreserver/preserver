@@ -401,6 +401,7 @@ atAllSizes('on the way out with only locks left the run screen says so', () => (
     && run.containers.some(({ locked, open: isOpen, area }) => locked && !isOpen && !run.skipped[area]) && !Object.values(run.skipped).includes('danger'), (state) => {
     equipped('lmg')(state);
     state.xp = 0;
+    state.orders.deeper = 'never'; // or the runner goes into the office, which the pieces in the rest open
     state.equipped.tool = null;
     Object.assign(state.items, { m_light: 6, r_light: 400, medkit: 5 });
   }),

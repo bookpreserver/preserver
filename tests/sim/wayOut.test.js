@@ -45,6 +45,33 @@ test('the way goes round every group there is a way round, with some room to spa
   for (const guards of groups) assert.ok(gap(from, points, guards) >= NOTICE + WAY.margin - 0.05);
 });
 
+/** Whether the straight lines from point to point go through a rectangle. */
+const goesThrough = (from, points, [left, top, width, height]) => points.some((to, i) => {
+  const [ax, ay] = i ? points[i - 1] : from;
+  return Array.from({ length: 999 }, (_, n) => (n + 1) / 1000).some((share) => {
+    const [x, y] = [ax + (to[0] - ax) * share, ay + (to[1] - ay) * share];
+    return x > left + 0.01 && y > top + 0.01 && x < left + width - 0.01 && y < top + height - 0.01;
+  });
+});
+
+test('the way never goes through an inner room, with guards about or not', () => {
+  const walls = MAPS.blocks.areas.flatMap(({ rooms }) => rooms.map(({ rect }) => rect));
+  let changed = 0;
+  for (let i = 0; i < 1500; i++) {
+    const [x, y] = [((i * 377) % 1440) / 10, i % 2 ? (i % 12) / 2 : 94 - (i % 12) / 2]; // along the edges with the rooms
+    const to = i % 3 ? exit : [((i * 531) % 1440) / 10, i % 2 ? 8 : 86];
+    if (walls.some((rect) => x >= rect[0] && x <= rect[0] + rect[2] && y >= rect[1] && y <= rect[1] + rect[3])) continue;
+    const groups = Array.from({ length: i % 4 }, (_, n) => group(((i * 91 + n * 400) % 1440) / 10, i % 2 ? 12 + n * 4 : 80 - n * 4));
+    const { points, meets } = findWay('blocks', [x, y], to, groups, () => 1, walls);
+    assert.deepEqual(points.at(-1), to);
+    for (const rect of walls) assert.ok(!goesThrough([x, y], points, rect), `from ${x}, ${y} to ${to}`);
+    const without = findWay('blocks', [x, y], to, groups, () => 1);
+    if (walls.some((rect) => goesThrough([x, y], without.points, rect))) changed += 1;
+    else assert.deepEqual({ points, meets }, { points: without.points, meets: without.meets }, 'any other way stays as it is');
+  }
+  assert.ok(changed > 50, `${changed} ways changed`);
+});
+
 test('with no way round, the way passes the least dangerous group', () => {
   const from = [15, 20];
   const ring = [[28, 20], [15, 7], [2, 20], [15, 33]].map(([x, y]) => group(x, y));

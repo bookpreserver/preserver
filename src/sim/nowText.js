@@ -5,7 +5,7 @@ import { GUARDS } from '../data/guards.js';
 import { GUNS } from '../data/guns.js';
 import { ITEMS } from '../data/items.js';
 import { isToOpen } from './locks.js';
-import { isOutside } from './rooms.js';
+import { isOutside, roomData } from './rooms.js';
 
 const PART_NAMES = {
   head: 'head', chest: 'chest', stomach: 'stomach',
@@ -30,13 +30,24 @@ const LEAVING = {
   clear: 'nothing left to open',
 };
 
+const SKIPPING = {
+  hurt: 'too hurt', ammo: 'too few rounds', danger: 'too dangerous inside', never: 'you chose never to go deeper',
+};
+
 export const lower = (text) => text[0].toLowerCase() + text.slice(1);
 const withArticle = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 const plural = (name) => (name.endsWith('man') ? name.replace(/man$/, 'men') : `${name}s`);
 
-function placeOf(mapId, { type, area }) {
-  return `${withArticle(lower(CONTAINERS[type].name))} in ${MAPS[mapId].areas[area].place}`;
+const theRoom = (mapId, id) => `the ${roomData({ map: mapId }, id).name}`;
+
+function placeOf(mapId, { type, area, room }) {
+  return `${withArticle(lower(CONTAINERS[type].name))} in ${room ? theRoom(mapId, room) : MAPS[mapId].areas[area].place}`;
 }
+
+/** Why a door stays closed that the runner has every piece for, from what verdict says: "too hurt". */
+export const skippedText = (why) => SKIPPING[why];
+export const headingText = (mapId, room) => `Heading for ${theRoom(mapId, room)}`;
+export const skippingText = (mapId, { room, why }) => `Skipping ${theRoom(mapId, room)}: ${skippedText(why)}`;
 
 export const walkingText = (mapId, container) => `Walking to ${placeOf(mapId, container)}`;
 export const searchingText = (mapId, container) => `Searching ${placeOf(mapId, container)}`;
@@ -54,14 +65,18 @@ export function heldBackBy(run) {
   return here.length ? 'locks' : null;
 }
 
-/** What a runner with nothing more to do leaves behind, for leavingText and leftText. */
+/**
+ * What a runner with nothing more to do leaves behind, and the name of the last room they `cleared`, for leavingText and
+ * leftText.
+ */
 export function whatIsLeft(run) {
   const by = run.leaving === 'clear' ? heldBackBy(run) : null;
-  return { tooDangerous: by === 'danger', onlyLocks: by === 'locks' };
+  const left = { tooDangerous: by === 'danger', onlyLocks: by === 'locks' };
+  return run.leaving === 'room' ? { ...left, cleared: roomData(run, run.cleared).name } : left;
 }
 
-const reasonText = (reason, { tooDangerous, onlyLocks }, is) => (
-  tooDangerous ? `every open area left ${is} too dangerous` : onlyLocks ? 'only locked ones left' : LEAVING[reason]);
+const reasonText = (reason, { tooDangerous, onlyLocks, cleared }, is) => (
+  cleared ? `cleared the ${cleared}` : tooDangerous ? `every open area left ${is} too dangerous` : onlyLocks ? 'only locked ones left' : LEAVING[reason]);
 
 /** Why the runner is leaving. `left` is what whatIsLeft says of the run. */
 export const leavingText = (reason, left = {}) => `Heading out: ${reasonText(reason, left, 'is')}`;

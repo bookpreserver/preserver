@@ -9,6 +9,7 @@ import { carriedGuns, definition } from './equipment.js';
 import { leftToLoad, loadAtHome } from './loading.js';
 import { checkGo, go, waitingForCells, waitingForLoading } from './loadout.js';
 import { RIG_TYPES } from './rig.js';
+import { DEEPER_CHOICES } from './rooms.js';
 import { add, LOCKED, refuse, stow, take } from './storage.js';
 import { apply, atHome, healedText, spare, treatAtHome, useUp } from './treat.js';
 import { gainXp } from './xp.js';
@@ -139,6 +140,14 @@ export function setLeaveAt(state, n) {
   if (state.run) return refuse(LOCKED);
   if (!Number.isInteger(n) || n < 0 || n > B.leaveAtMax) return refuse(`Choose a number from 0 to ${B.leaveAtMax}.`);
   state.orders.leaveAt = n;
+  return { ok: true };
+}
+
+/** Sets "Go deeper": whether the runner goes into inner rooms 'always', 'healthy' (only when they are) or 'never'. */
+export function setDeeper(state, value) {
+  if (state.run) return refuse(LOCKED);
+  if (!DEEPER_CHOICES.includes(value)) return refuse('There is no such choice.');
+  state.orders.deeper = value;
   return { ok: true };
 }
 

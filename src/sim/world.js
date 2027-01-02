@@ -165,7 +165,7 @@ function rollSupplies(src, state, type, side) {
 
 const luckyWeight = (weight, rarity, luck) => weight * (1 + luck * rarity * LOOT.luckPerRarity);
 
-/** One item from the area's table. `bias` multiplies weights by item type. */
+/** One item from a loot table. `bias` multiplies weights by item type. */
 function rollItem(src, table, bias, luck) {
   const weights = Object.entries(table).map(([id, weight]) => {
     const { rarity, type } = ITEMS[id];
@@ -200,24 +200,26 @@ export function foundGun(state, src, area, luck) {
 /** How many finds a locked container of an area has on top of the usual. */
 export const findsIn = (area) => area?.finds ?? LOCKED.finds;
 
-/** Something of an area's loot with a rarity for which `isRight` holds. */
-const rollFind = (src, { loot }, bias, luck, isRight) => (
+/** Something from a loot table with a rarity for which `isRight` holds. */
+const rollFind = (src, loot, bias, luck, isRight) => (
   rollItem(src, Object.fromEntries(Object.entries(loot).filter(([id]) => isRight(ITEMS[id].rarity))), bias, luck));
 
 /**
- * What a container holds. `area` is its entry in the map data and `luck` the runner's own. A locked one has finds on
- * top of the usual, and `extra` is the chance of one more, a Rare one.
+ * What a container holds. `area` is its entry in the map data and `luck` the runner's own. One in an inner room has the
+ * loot of the room, and otherwise what its area gives. A locked one has finds on top of the usual, and `extra` is the
+ * chance of one more, a Rare one.
  * Loose rounds are `{ id, n }`; magazines and cells also list the `rounds` in each.
  */
 export function rollContainer(src, state, container, area, luck, extra = 0) {
   const type = CONTAINERS[container.type];
+  const { loot } = area.rooms.find(({ id }) => id === container.room) ?? area;
   const total = luck + (type.luck ?? 0);
   const found = nothing();
   const isSparse = !container.locked && chance(src, type.sparse);
   const count = int(src, ...(isSparse ? LOOT.sparseItems : type.items));
   // The guaranteed item is there even in a nearly empty container.
   if (container.stocks) {
-    const table = Object.entries(area.loot).filter(([id]) => ITEMS[id].type === container.stocks);
+    const table = Object.entries(loot).filter(([id]) => ITEMS[id].type === container.stocks);
     found.items.push(rollItem(src, Object.fromEntries(table), type.bias, total));
   }
   if (!isSparse) {
@@ -232,10 +234,10 @@ export function rollContainer(src, state, container, area, luck, extra = 0) {
   }
   // Loot makes up the rest.
   while (found.items.length + found.equipment.length < count) {
-    found.items.push(rollItem(src, area.loot, type.bias, total));
+    found.items.push(rollItem(src, loot, type.bias, total));
   }
   if (container.locked) {
-    const addFind = (isRight) => found.items.push(rollFind(src, area, type.bias, total, isRight));
+    const addFind = (isRight) => found.items.push(rollFind(src, loot, type.bias, total, isRight));
     for (let n = 0; n < findsIn(area); n++) addFind((rarity) => rarity >= UNCOMMON);
     if (chance(src, extra)) addFind((rarity) => rarity === RARE);
   }
@@ -314,10 +316,11 @@ export function pathPoint([ax, ay], [bx, by], dist) {
 
 /**
  * The points a runner at `from` still walks by, straight from one to the next, ending where they are going. On the
- * way out those lead round guards, otherwise along the path. Empty if they are not going anywhere.
+ * way out those lead round guards, otherwise along the path. To a door, in a room or out of one they end at the next
+ * door, or at what is searched. Empty if they are not going anywhere.
  */
-export function wayPoints({ map, containers, target, leaving, way }, from) {
-  if (leaving && way?.to === target && way.points.length) return way.points;
+export function wayPoints({ map, containers, target, way }, from) {
+  if (way?.to === target && way.points.length) return way.points;
   const box = containers.find(({ id }) => id === target);
   if (!box && target !== 'exit') return [];
   const [x, y] = box ? [box.x, box.y] : MAPS[map].exit;
