@@ -1,7 +1,6 @@
 // What moves on the map between two states: where the runner and guards are drawn, and short effects made from a
 // run's events. Only for show: nothing here changes the game or waits for anything.
 
-import B from '../data/balance.js';
 import { GUNS } from '../data/guns.js';
 import { GUARDS } from '../data/guards.js';
 import { ITEMS } from '../data/items.js';
@@ -12,8 +11,8 @@ import { isOutside } from '../sim/rooms.js';
 import { attackKind, gunInHand } from '../sim/watch.js';
 import { pathLength, pathPoint } from '../sim/world.js';
 import { findsOf } from './lootbox.js';
+import { spread } from './mapSpread.js';
 
-const { patrol: PATROL } = B;
 const MAX_EVENTS = 16; // the latest of a batch that get an effect
 const MAX_EFFECTS = 40;
 const LIFE = { tracer: 170, beam: 220, spread: 190, bite: 240, number: 900, miss: 550, down: 700, burst: 1000, pop: 1700 }; // ms
@@ -21,7 +20,6 @@ const APART = 45; // ms between shots that came at the same moment
 const MERGE = 300; // ms after a hit within which the next on the same target adds to its number
 const SHAKE = 260; // ms
 const STAND = 2.6; // map units the runner is drawn from the container they search
-const BODY = 2; // map units from the middle of a guard to the outside, without a long gun
 const SAMPLES = 6;
 
 /** `clock` gives the game time to draw, in ms, a little behind the latest state so that steps blend. */
@@ -230,28 +228,6 @@ export function moveRunner(fx, { run }, dt) {
   const aim = group && spotOf(fx, run, group, run.fight.runner.target ?? 0);
   const look = aim ? [aim[0] - fx.runner[0], aim[1] - fx.runner[1]] : fx.heading;
   fx.facing = turnTo(fx.facing, Math.atan2(look[1], look[0]), 1 - Math.exp(-dt / 90));
-}
-
-/**
- * Where to draw the guards of a group so that they can be counted: on a ring that is wide enough for figures drawn
- * `larger`, and all of it within the walls. `still` is the group standing, which has each of them in their direction.
- */
-function spread(guards, still, larger, [left, top, width, height]) {
-  const { length } = guards;
-  const body = BODY * larger;
-  if (length < 2) return guards.map(({ x, y }) => [x, y]);
-  const closer = (length - 1) * PATROL.lag * PATROL.speed; // than on the ring, since some walk behind
-  const ring = (2 * body + closer) / (2 * Math.sin(Math.PI / length));
-  const spots = guards.map(({ x, y }, i) => {
-    const [dx, dy] = [still.guards[i].x - still.x, still.guards[i].y - still.y];
-    const more = ring / Math.hypot(dx, dy) - 1;
-    return [x + dx * more, y + dy * more];
-  });
-  const [byX, byY] = [[left, width], [top, height]].map(([start, size], axis) => {
-    const all = spots.map((spot) => spot[axis]);
-    return Math.max(0, start + body - Math.min(...all)) - Math.max(0, Math.max(...all) + body - start - size);
-  });
-  return spots.map(([x, y]) => [x + byX, y + byY]);
 }
 
 /**

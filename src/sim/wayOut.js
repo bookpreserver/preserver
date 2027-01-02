@@ -34,13 +34,13 @@ export const metOn = (from, points, groups, margin = WAY.margin) => (
   groups.filter((group) => legsOf(from, points).some(([a, b]) => meets(a, b, group, margin)))
 );
 
-/** Points just outside a group's reach, on the map. */
-function pointsRound({ x, y }, { w, h }, margin) {
+/** Points just outside a group's reach, on the ground. */
+function pointsRound({ x, y }, { ground: [left, top, width, height] }, margin) {
   const far = (NOTICE + margin) / Math.cos(Math.PI / CORNERS) + 0.1;
   return Array.from({ length: CORNERS }, (_, i) => {
     const angle = ((2 * i + 1) * Math.PI) / CORNERS;
     return [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
-  }).filter(([px, py]) => px >= 0 && py >= 0 && px <= w && py <= h);
+  }).filter(([px, py]) => px >= left && py >= top && px <= left + width && py <= top + height);
 }
 
 /** The cheapest way over these points, where meeting a group costs far more than any walk. */

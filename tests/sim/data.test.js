@@ -334,8 +334,9 @@ test('guard groups are well formed and drawn from the area\'s own side', () => {
 });
 
 test('areas lie inside the 144 x 94 map without overlapping, and the exit is on it', () => {
-  const { id, w, h, exit } = MAPS.blocks;
-  assert.deepEqual([id, w, h], ['blocks', 144, 94]);
+  const { id, ground, exit } = MAPS.blocks;
+  const [, , w, h] = ground;
+  assert.deepEqual([id, ground], ['blocks', [0, 0, 144, 94]]);
   assert.ok(exit[0] >= 0 && exit[0] <= w && exit[1] >= 0 && exit[1] <= h);
   AREAS.forEach((a, i) => {
     const [x, y, aw, ah] = a.rect;

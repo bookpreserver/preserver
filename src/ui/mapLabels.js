@@ -82,8 +82,9 @@ function drawOverview(x, fx, { run }, map, areas, left, top, scale) {
   x.save();
   x.translate(left, top);
   x.scale(scale, scale);
+  x.translate(-map.ground[0], -map.ground[1]);
   x.fillStyle = '#050708';
-  x.fillRect(0, 0, map.w, map.h);
+  x.fillRect(...map.ground);
   x.lineWidth = 1 / scale;
   areas.forEach(({ side, rect, isOut }, index) => {
     x.globalAlpha = isOut ? 0.16 : index === fx.view.room ? 0.6 : 0.3;
@@ -102,7 +103,7 @@ function drawOverview(x, fx, { run }, map, areas, left, top, scale) {
   x.arc(...fx.runner, 2.6 / scale, 0, Math.PI * 2);
   x.fill();
   x.strokeStyle = '#8a9495';
-  x.strokeRect(0, 0, map.w, map.h);
+  x.strokeRect(...map.ground);
   x.restore();
 }
 
@@ -117,11 +118,12 @@ export function drawHud(x, [left, top, right, bottom], fx, state, map, areas) {
   if (isBelow) x.fillRect(left, top, right - left, 1);
   else x.fillRect(right - 1, top, 1, bottom - top);
   const [wide, tall] = [right - left - 12, bottom - top - 10];
+  const [, , width, height] = map.ground;
   const area = areas[fx.view.room] ?? HOME;
   const isOpen = (...box) => !fx.window || !overlap(box, fx.window.box); // nothing half under the window
   if (isBelow) {
-    const scale = tall / map.h;
-    const across = map.w * scale;
+    const scale = tall / height;
+    const across = width * scale;
     if (isOpen(left + 6, top + 6, left + 6 + across, top + 6 + tall)) drawOverview(x, fx, state, map, areas, left + 6, top + 6, scale);
     const words = wordsFor(x, area, wide - across - 10, false);
     const [atX, atY] = [left + across + 16, top + 1 + (bottom - top - words.tall) / 2];
@@ -130,7 +132,7 @@ export function drawHud(x, [left, top, right, bottom], fx, state, map, areas) {
   }
   const words = wordsFor(x, area, wide, false);
   if (isOpen(left + 6, top + 6, left + 6 + words.wide, top + 6 + words.tall)) writeWords(x, words, area.side, left + 6, top + 6);
-  const scale = Math.min(wide / map.w, (tall - words.tall - 6) / map.h);
-  const atY = bottom - 6 - map.h * scale;
-  if (scale > 0.25 && isOpen(left + 6, atY, left + 6 + map.w * scale, bottom - 6)) drawOverview(x, fx, state, map, areas, left + 6, atY, scale);
+  const scale = Math.min(wide / width, (tall - words.tall - 6) / height);
+  const atY = bottom - 6 - height * scale;
+  if (scale > 0.25 && isOpen(left + 6, atY, left + 6 + width * scale, bottom - 6)) drawOverview(x, fx, state, map, areas, left + 6, atY, scale);
 }

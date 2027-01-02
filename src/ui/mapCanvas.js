@@ -34,23 +34,23 @@ export function fitCanvas(canvas, redraw) {
 
 // --- The ground ---
 
-function drawStreets(x, map) {
+function drawStreets(x, { ground, exit: [ex, ey] }) {
+  const [left, top, width, height] = ground;
   x.fillStyle = '#0a0d0e';
-  x.fillRect(-60, -60, map.w + 120, map.h + 120);
+  x.fillRect(left - 60, top - 60, width + 120, height + 120);
   x.fillStyle = '#0f1314';
-  x.fillRect(0, 0, map.w, map.h);
-  const [ex, ey] = map.exit;
+  x.fillRect(...ground);
   x.fillStyle = '#161b1d';
-  x.fillRect(ex - 6, 0, 12, map.h);
-  x.fillRect(0, ey - 3.5, map.w, 7);
+  x.fillRect(ex - 6, top, 12, height);
+  x.fillRect(left, ey - 3.5, width, 7);
   x.setLineDash([2, 2.4]);
   x.strokeStyle = '#2c3436';
   x.lineWidth = 0.25;
   x.beginPath();
-  x.moveTo(ex, 0);
-  x.lineTo(ex, map.h);
-  x.moveTo(0, ey);
-  x.lineTo(map.w, ey);
+  x.moveTo(ex, top);
+  x.lineTo(ex, top + height);
+  x.moveTo(left, ey);
+  x.lineTo(left + width, ey);
   x.stroke();
   x.setLineDash([]);
 }

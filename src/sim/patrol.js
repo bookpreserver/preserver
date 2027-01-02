@@ -1,6 +1,7 @@
 // Guards move about near their post: short walks and pauses. Where they are follows from the post and the time
 // alone, so there is no randomness to draw or save. `group.post` is { x, y, from, until? }: where the group
-// stands, since when it walks about, and when it stopped for a fight, in run time.
+// stands, since when it walks about, and when it stopped for a fight, in run time. Guards of an inner room stay at
+// their post and watch its door.
 
 import B from '../data/balance.js';
 import { MAPS } from '../data/maps.js';
@@ -18,12 +19,12 @@ function chanceOf({ x, y }, n) {
 
 const between = (n, min, max) => Math.min(max, Math.max(min, n));
 
-/** The group's `n`th stop, from 0 for its post, within a rectangle and that far from its `edge`. */
-function stopOf({ post }, { rect: [left, top, width, height], edge }, n) {
+/** The group's `n`th stop, from 0 for its post. */
+function stopOf({ post }, [left, top, width, height], n) {
   if (n <= 0) return post;
   const angle = chanceOf(post, 2 * n) * 2 * Math.PI;
   const far = Math.sqrt(chanceOf(post, 2 * n + 1)) * PATROL.roam;
-  const inside = (value, at, start, length) => between(value, Math.min(at, start + edge), Math.max(at, start + length - edge));
+  const inside = (value, at, start, length) => between(value, Math.min(at, start + PATROL.edge), Math.max(at, start + length - PATROL.edge));
   return {
     x: inside(post.x + Math.cos(angle) * far, post.x, left, width),
     y: inside(post.y + Math.sin(angle) * far, post.y, top, height),
@@ -40,12 +41,10 @@ function legAt(group, mapId, t) {
   const { post } = group;
   const known = legs.get(post);
   if (known && t >= known.since && t < known.ends) return known;
-  const bounds = group.room
-    ? { rect: roomData({ map: mapId }, group.room).rect, edge: PATROL.roomEdge }
-    : { rect: MAPS[mapId].areas[group.area].rect, edge: PATROL.edge };
+  const { rect } = MAPS[mapId].areas[group.area];
   const from = post.from + chanceOf(post, 0) * PATROL.every; // they do not all set off at once
   const n = Math.max(0, Math.floor((t - from) / PATROL.every));
-  const [before, a, b] = [n - 1, n, n + 1].map((stop) => stopOf(group, bounds, stop));
+  const [before, a, b] = [n - 1, n, n + 1].map((stop) => stopOf(group, rect, stop));
   const ends = from + (n + 1) * PATROL.every;
   const leg = {
     a, b, ends,
@@ -60,6 +59,11 @@ function legAt(group, mapId, t) {
 
 /** Where the group is at a time: { x, y, angle, walks }, with the angle it faces in radians. */
 function placeAt(group, mapId, time) {
+  if (group.room) {
+    const { post: { x, y } } = group;
+    const [doorX, doorY] = roomData({ map: mapId }, group.room).door;
+    return { x, y, angle: Math.atan2(doorY - y, doorX - x), walks: false };
+  }
   const t = Math.min(time, group.post.until ?? time);
   const { a, b, sets, ends, angle, waits } = legAt(group, mapId, t);
   if (t <= sets) return { x: a.x, y: a.y, angle: waits, walks: false };

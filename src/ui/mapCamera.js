@@ -7,7 +7,7 @@ import { wayPoints } from '../sim/world.js';
 
 const LEAST_WHOLE = 4.5; // pixels per map unit under which the whole map is too small to read
 const LEAST_GLANCE = 2.2; // the same for the first look at it, from the exit
-const EDGE = 4; // map units around the whole map
+const EDGE = 4; // map units around the whole map, which is its ground while inner rooms are not shown
 const PAD = 10; // pixels around a room, more than the picture shakes
 const EXIT = 8; // map units around the exit that count as being there
 const NEAR = 0.5; // map units beside a room that count as in it, since what is drawn cuts corners a little
@@ -77,10 +77,11 @@ const largest = ({ areas }) => [2, 3].map((side) => Math.max(...areas.map(({ rec
  */
 function frameFor(map, width, height) {
   const all = [0, 0, width, height];
-  const isWhole = Math.min(width / (map.w + 2 * EDGE), height / (map.h + 2 * EDGE)) >= LEAST_WHOLE;
+  const [, , wide, tall] = map.ground;
+  const isWhole = Math.min(width / (wide + 2 * EDGE), height / (tall + 2 * EDGE)) >= LEAST_WHOLE;
   if (isWhole) return { port: all, hud: null, isWhole };
   const [w, h] = largest(map);
-  const scale = (wide, tall) => Math.min((wide - 2 * PAD) / w, (tall - 2 * PAD) / h);
+  const scale = (across, down) => Math.min((across - 2 * PAD) / w, (down - 2 * PAD) / h);
   const below = scale(width, height - STRIP.height[0]);
   const beside = scale(width - STRIP.width[0], height);
   if (Math.max(below, beside) < WORTH * scale(width, height)) return { port: all, hud: null, isWhole };
@@ -123,8 +124,8 @@ function viewFor(fx, run, map, [left, top, right, bottom]) {
   const key = `to ${room ?? 'exit'}`;
   const isSame = view?.key === key;
   const isAtExit = Math.hypot(place[0] - map.exit[0], place[1] - map.exit[1]) < EXIT;
-  const glance = Math.min((right - left) / map.w, (bottom - top) / map.h);
-  if (!isSame && room !== null && isAtExit && glance >= LEAST_GLANCE) return { key, room, rect: [0, 0, map.w, map.h], passed };
+  const glance = Math.min((right - left) / map.ground[2], (bottom - top) / map.ground[3]);
+  if (!isSame && room !== null && isAtExit && glance >= LEAST_GLANCE) return { key, room, rect: map.ground, passed };
   const turns = goal ? [place, ...ahead.slice(0, -1)] : [];
   const needed = [...passed.map((each) => map.areas[each].rect), ...turns.map((point) => around(point, 1))];
   if (isSame && needed.every((rect) => holds(view.rect, rect))) return view;
@@ -144,8 +145,8 @@ function showing([x, y, w, h], map, { port: [left, top, right, bottom], hud }) {
   return { x: x + w / 2 - (isBeside ? spareX / 2 : 0), y: y + h / 2 + (hud && !isBeside ? spareY / 2 : 0), scale };
 }
 
-const showingAll = ({ w, h }, [left, top, right, bottom]) => ({
-  x: w / 2, y: h / 2, scale: Math.min((right - left) / (w + 2 * EDGE), (bottom - top) / (h + 2 * EDGE)),
+const showingAll = ({ ground: [x, y, w, h] }, [left, top, right, bottom]) => ({
+  x: x + w / 2, y: y + h / 2, scale: Math.min((right - left) / (w + 2 * EDGE), (bottom - top) / (h + 2 * EDGE)),
 });
 
 /** How much larger than the ground figures are drawn, so that they can always be told apart. */
@@ -159,7 +160,7 @@ export const projection = ({ x, y, scale }, { port: [left, top, right, bottom] }
 export function settledOn(run, point, width, height) {
   const map = MAPS[run.map];
   const frame = frameFor(map, width, height);
-  const { rect } = roomAt(run, point) ?? { rect: [0, 0, map.w, map.h] };
+  const { rect } = roomAt(run, point) ?? { rect: map.ground };
   return { frame, rect, camera: frame.isWhole ? showingAll(map, frame.port) : showing(rect, map, frame) };
 }
 

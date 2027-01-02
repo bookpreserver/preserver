@@ -83,9 +83,6 @@ export default {
   world: {
     containers: { edge: 3, gap: 16, tries: 100 },
     groups: { edge: 6, gap: 23, tries: 100 },
-    // In inner rooms, which are 5.5 deep: guards keep to the middle line.
-    roomContainers: { edge: 2, gap: 5, tries: 100 },
-    roomGroups: { edge: 2.75, gap: 0, tries: 1 },
   },
   loot: {
     sparseItems: [0, 2], // how many things are in a nearly empty container
@@ -154,13 +151,12 @@ export default {
     // spare at the last level of Endurance, so a faster `walk` in SKILLS means less here.
     straightBack: 2.8,
   },
-  // Guards walk about near their post. The walk is always shorter than `every`, and a pause makes up the rest.
+  // Guards walk about near their post, but not in inner rooms. The walk is always shorter than `every`, and a pause makes up the rest.
   patrol: {
     roam: 3.5, // how far from the post
     speed: 0.8, // units per second
     every: 14, // seconds from one pause to the next
     edge: 2, // kept from the edge of the area
-    roomEdge: 2.75, // the same in an inner room
     apart: 1.4, // guards from the middle of their group
     lag: 0.4, // seconds each guard is behind the one before
   },

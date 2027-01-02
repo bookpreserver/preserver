@@ -51,31 +51,11 @@ function lockSome({ rng }, containers) {
   for (const box of containers) if (CONTAINERS[box.type].lock && chance(src, LOCKED.share) && !box.stocks) box.locked = true;
 }
 
-/** Containers of these types in a part of an area, each with the fields of `extra`. */
-function placeContainers(src, types, rect, rules, extra, newId) {
-  const boxes = [];
-  for (const [type, count] of Object.entries(types)) {
-    for (let n = 0; n < count; n++) {
-      const spot = findSpot(src, rect, boxes, rules);
-      boxes.push({ id: newId(), ...extra, type, ...spot, open: false });
-    }
-  }
-  return boxes;
-}
-
-/** The same for guard groups, from [minGroups, maxGroups, minSize, maxSize, weights]. */
-function placeGroups(src, [minGroups, maxGroups, minSize, maxSize, weights], rect, rules, extra, newId) {
-  const squads = [];
-  for (let n = int(src, minGroups, maxGroups); n > 0; n--) {
-    const spot = findSpot(src, rect, squads, rules);
-    const guards = Array.from({ length: int(src, minSize, maxSize) }, () => {
-      const kind = weighted(src, weights);
-      return { kind, hp: GUARDS[kind].hp };
-    });
-    squads.push({ id: newId(), ...extra, ...spot, guards, done: false });
-  }
-  return squads;
-}
+/** The guards of one group, at full health. */
+const rollGuards = (src, minSize, maxSize, weights) => Array.from({ length: int(src, minSize, maxSize) }, () => {
+  const kind = weighted(src, weights);
+  return { kind, hp: GUARDS[kind].hp };
+});
 
 /** Hides a room's pieces among what may hold one: each in a place of its own, if there are enough that are not locked. */
 function hidePieces(src, { need, spare }, holders) {
@@ -94,9 +74,14 @@ function hidePieces(src, { need, spare }, holders) {
 function addRooms({ rng }, mapId, { containers, groups }, newId) {
   const src = { rng: (rng ^ ROOM_SEED) >>> 0 };
   const rooms = MAPS[mapId].areas.flatMap((area, index) => area.rooms.map((room) => ({ ...room, area: index })));
-  for (const { id, area, rect, containers: types, guards } of rooms) {
-    containers.push(...placeContainers(src, types, rect, PLACE.roomContainers, { area, room: id }, newId));
-    groups.push(...placeGroups(src, guards, rect, PLACE.roomGroups, { area, room: id }, newId));
+  for (const { id, area, rect: [left, top, width, height], spots, containers: types, guards: [, , ...squad] } of rooms) {
+    const free = [...spots];
+    for (const type of Object.entries(types).flatMap(([kind, count]) => Array(count).fill(kind))) {
+      const [[x, y]] = free.splice(int(src, 0, free.length - 1), 1);
+      containers.push({ id: newId(), area, room: id, type, x, y, open: false });
+    }
+    const middle = { x: left + width / 2, y: top + height / 2 };
+    groups.push({ id: newId(), area, room: id, ...middle, guards: rollGuards(src, ...squad), done: false });
   }
   for (const room of rooms) {
     const from = room.from === 'area' ? undefined : room.from;
@@ -113,15 +98,27 @@ export function buildWorld(src, mapId) {
   const containers = [];
   const groups = [];
   let id = 0;
-  const newId = () => ++id;
   MAPS[mapId].areas.forEach((area, index) => {
-    const boxes = placeContainers(src, area.containers, area.rect, PLACE.containers, { area: index }, newId);
+    const boxes = [];
+    for (const [type, count] of Object.entries(area.containers)) {
+      for (let n = 0; n < count; n++) {
+        const spot = findSpot(src, area.rect, boxes, PLACE.containers);
+        boxes.push({ id: ++id, area: index, type, ...spot, open: false });
+      }
+    }
     if (area.stocks) pick(src, boxes).stocks = area.stocks;
     containers.push(...boxes);
-    groups.push(...placeGroups(src, area.guards, area.rect, PLACE.groups, { area: index }, newId));
+
+    const [minGroups, maxGroups, minSize, maxSize, weights] = area.guards;
+    const squads = [];
+    for (let n = int(src, minGroups, maxGroups); n > 0; n--) {
+      const spot = findSpot(src, area.rect, squads, PLACE.groups);
+      squads.push({ id: ++id, area: index, ...spot, guards: rollGuards(src, minSize, maxSize, weights), done: false });
+    }
+    groups.push(...squads);
   });
   lockSome(src, containers);
-  const rooms = addRooms(src, mapId, { containers, groups }, newId);
+  const rooms = addRooms(src, mapId, { containers, groups }, () => ++id);
   return { containers, groups, rooms };
 }
 

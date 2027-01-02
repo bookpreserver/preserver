@@ -4,12 +4,13 @@
 // Area `place` is its short name in "a locker in ValuMart".
 // Area `stocks` is an item type that at least one of its containers always holds.
 // Area `finds` is how many finds its locked containers have, in place of the one in LOCKED.
-// Area `outer` is all of the building: `rect`, where its containers and guards are, and the inner rooms behind that.
+// `ground` is the part of the map that everything but inner rooms is on, and `bounds` all of it, with them. Both are
+// [x, y, width, height], like `rect`, and `bounds` starts above 0.
 
-// Inner rooms lie along the edge of the map, in what would be the outer wall. Nobody walks there but a runner who goes
-// far round guards on the way out. `door` is where they are entered, [x, y] in a wall. It takes `need` of the item `piece`
-// to open, and [min, max] `spare` ones are hidden too. Those lie in `from`: 'area', or the id of the room before this one.
-// `containers`, `guards` and `loot` are as for an area, but nothing in a room is locked: its door is the lock.
+// Inner rooms are built on to the back of an area's floor, the area's `rect`. `door` is where they are entered, [x, y] in
+// a wall. It takes `need` of the item `piece` to open, and [min, max] `spare` ones are hidden too. Those lie in `from`:
+// 'area', or the id of the room before this one. `containers`, `guards` and `loot` are as for an area, but nothing in a
+// room is locked: its door is the lock. The guards stand in the middle, and the containers in some of the `spots`.
 
 // The streets are wide enough that no container across them is within `run.detour` of the way to the exit.
 
@@ -17,13 +18,13 @@ export const MAPS = {
   blocks: {
     id: 'blocks',
     name: 'Market blocks',
-    w: 144,
-    h: 94,
+    ground: [0, 0, 144, 94],
+    bounds: [0, -4, 144, 105],
     exit: [72, 47],
     areas: [
       {
         id: 'valu', name: 'ValuMart ruins', place: 'ValuMart', side: 'valu', level: 1,
-        rect: [4, 5, 58, 36], outer: [4, 0.5, 58, 40.5],
+        rect: [4, 5, 58, 36],
         stocks: 'drink',
         containers: { shelf: 7, crate: 5, register: 1, locker: 1 },
         loot: {
@@ -33,7 +34,8 @@ export const MAPS = {
         guards: [5, 5, 1, 1, { contractor: 9, drone: 2 }],
         rooms: [
           {
-            id: 'office', name: 'Manager\'s office', rect: [22, 0.5, 22, 5.5], door: [33, 6], piece: 'halfcard', need: 2, spare: [1, 2], from: 'area',
+            id: 'office', name: 'Manager\'s office', rect: [22, -3, 20, 9], door: [32, 6], piece: 'halfcard', need: 2, spare: [1, 2], from: 'area',
+            spots: [[24.2, -0.8], [39.8, -0.8], [24.2, 3.8], [39.8, 3.8]],
             containers: { safe: 1, register: 1, cabinet: 1 },
             guards: [1, 1, 2, 2, { drone: 3, contractor: 1 }],
             loot: { choc: 10, honey: 8, cheese: 6, wine: 6, coffee: 8, phone: 6, walkie: 6, camera: 4, jammer: 2, watch: 2, laptop: 1, whisky: 0.2 },
@@ -42,7 +44,7 @@ export const MAPS = {
       },
       {
         id: 'gallery', name: 'Shuttered gallery', place: 'the gallery', side: 'valu', level: 2,
-        rect: [82, 5, 58, 36], outer: [82, 0.5, 58, 40.5],
+        rect: [82, 5, 58, 36],
         containers: { case: 5, crate: 3, locker: 1, register: 1 },
         loot: {
           cloth: 560, wire: 240, scrapm: 60, coin: 3, sketch: 1, poster: 1, photo: 1, zine: 1, cassette: 3, gparts: 14.7, walkie: 1.47, camera: 0.218, woodcut: 0.218, vase: 0.218,
@@ -52,7 +54,8 @@ export const MAPS = {
         guards: [3, 3, 1, 1, { drone: 7, contractor: 3, hound: 1.5, shieldc: 0.5 }],
         rooms: [
           {
-            id: 'collection', name: 'Private collection', rect: [100, 0.5, 22, 5.5], door: [111, 6], piece: 'artcard', need: 2, spare: [1, 2], from: 'area',
+            id: 'collection', name: 'Private collection', rect: [100, -3, 22, 9], door: [111, 6], piece: 'artcard', need: 2, spare: [1, 2], from: 'area',
+            spots: [[102.2, -0.8], [119.8, -0.8], [102.2, 3.8], [119.8, 3.8]],
             containers: { case: 3 },
             guards: [1, 1, 2, 2, { hound: 3, shieldc: 1 }],
             loot: {
@@ -64,7 +67,7 @@ export const MAPS = {
       },
       {
         id: 'depot', name: 'Ration Depot 7', place: 'Depot 7', side: 'directorate', level: 4,
-        rect: [4, 53, 58, 36], outer: [4, 53, 58, 40.5],
+        rect: [4, 53, 58, 36],
         containers: { crate: 4, locker: 2, shelf: 4, cabinet: 1, safe: 1 },
         finds: 3,
         loot: {
@@ -76,7 +79,8 @@ export const MAPS = {
         guards: [7, 7, 2, 2, { enforcer: 6, riot: 0.3 }],
         rooms: [
           {
-            id: 'armory', name: 'Armory', rect: [8, 88, 26, 5.5], door: [21, 88], piece: 'fuse', need: 3, spare: [1, 2], from: 'area',
+            id: 'armory', name: 'Armory', rect: [8, 88, 24, 10], door: [20, 88], piece: 'fuse', need: 3, spare: [1, 2], from: 'area',
+            spots: [[10.2, 90.2], [29.8, 90.2], [10.2, 95.8], [29.8, 95.8]],
             containers: { locker: 2, crate: 1, safe: 1 },
             guards: [1, 1, 3, 3, { enforcer: 4, riot: 1 }],
             loot: { gparts: 30, powder: 20, mre: 15, chems: 15, badge: 10, walkie: 10, kevf: 12, gel: 5, scope: 4, jammer: 3, gpu: 1, satphone: 0.3 },
@@ -85,7 +89,7 @@ export const MAPS = {
       },
       {
         id: 'culture', name: 'Ministry of Culture vaults', place: 'the Ministry vaults', side: 'directorate', level: 12,
-        rect: [82, 53, 58, 36], outer: [82, 53, 58, 40.5],
+        rect: [82, 53, 58, 36],
         containers: { case: 4, safe: 2, crate: 3, locker: 2, cabinet: 2 },
         loot: {
           cloth: 460, wire: 185, scrapm: 158, paper: 30, coin: 13, scope: 1.66, oil: 11, bust: 8.92, glass: 8.13, mbox: 7.73, master: 4.38, mural: 0.692, icon: 6.94, sculpt: 8.92,
@@ -94,7 +98,8 @@ export const MAPS = {
         guards: [4, 4, 3, 3, { enforcer: 5, riot: 1.5, marksman: 0.8, medic: 0.6 }],
         rooms: [
           {
-            id: 'evidence', name: 'Evidence room', rect: [84, 88, 28, 5.5], door: [98, 88], piece: 'seal', need: 3, spare: [1, 2], from: 'area',
+            id: 'evidence', name: 'Evidence room', rect: [88, 88, 24, 12], door: [100, 88], piece: 'seal', need: 3, spare: [1, 2], from: 'area',
+            spots: [[90.2, 90.2], [109.8, 90.2], [90.2, 94], [90.2, 97.8], [109.8, 97.8]],
             containers: { locker: 2, cabinet: 1, safe: 1 },
             guards: [1, 1, 4, 4, { enforcer: 4, riot: 1 }],
             loot: {
@@ -103,7 +108,8 @@ export const MAPS = {
             },
           },
           {
-            id: 'archive', name: 'Black archive', rect: [112, 88, 26, 5.5], door: [112, 90.75], piece: 'akey', need: 1, spare: [0, 0], from: 'evidence',
+            id: 'archive', name: 'Black archive', rect: [112, 88, 24, 10], door: [112, 93], piece: 'akey', need: 1, spare: [0, 0], from: 'evidence',
+            spots: [[114.2, 90.2], [133.8, 90.2], [114.2, 95.8], [118.2, 95.8], [129.8, 95.8], [133.8, 95.8]],
             containers: { case: 2, cabinet: 1, safe: 1 },
             guards: [1, 1, 1, 1, { warden: 1 }],
             loot: {

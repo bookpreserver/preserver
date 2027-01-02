@@ -289,7 +289,7 @@ test('a run whose bags or container do not pack any more comes home with everyth
 test('a run on a map that has changed comes home with everything found', () => {
   const cases = {
     'the runner beyond the edge': ({ run }) => { run.pos = [170, 40]; },
-    'the runner off the other edge': ({ run }) => { run.pos = [40, -1]; },
+    'the runner off the other edge': ({ run }) => { run.pos = [40, -5]; },
     'a container outside its area': ({ run }) => { run.containers[0].x += 100; },
     'a container of an area that is gone': ({ run }) => { run.containers.at(-1).area = 9; },
     'guards outside their area': ({ run }) => { run.groups[0].y += 50; },

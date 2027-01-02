@@ -195,8 +195,8 @@ const isWithin = ([x, y], [left, top, width, height]) => x >= left && x <= left 
 
 /** Whether the runner is on the map, and every container and guard group in its area or inner room. A map can change between versions. */
 export function isOnMap({ map, pos, containers, groups, rooms = [] }) {
-  const { w, h, areas } = MAPS[map];
-  return isWithin(pos, [0, 0, w, h])
+  const { bounds, areas } = MAPS[map];
+  return isWithin(pos, bounds)
     && rooms.every(({ id }) => roomData({ map }, id))
     && [...containers, ...groups].every(({ x, y, area, room }) => {
       const place = room === undefined ? areas[area] : areas[area]?.rooms.find(({ id }) => id === room);
