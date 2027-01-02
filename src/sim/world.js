@@ -9,9 +9,9 @@ import { ITEMS } from '../data/items.js';
 import { chance, int, next, pick, weighted } from './rng.js';
 import { carriedGuns, makeGear, makeGun, runnerStats } from './equipment.js';
 import { firepower, killTime, through } from './firepower.js';
-import { rarityOf, valueOf } from './pack.js';
 import { canReload } from './rig.js';
 
+const [UNCOMMON, RARE] = [1, 2];
 const { loot: LOOT, world: PLACE, danger: DANGER, body: BODY } = B;
 
 const LOCK_SEED = 0x5bf03635; // any number will do
@@ -158,17 +158,16 @@ export function foundGun(state, src, area, luck) {
   return gun;
 }
 
-/** Makes sure there is something Uncommon or better, in place of the least valuable item if need be. */
-function upgrade(src, { items, equipment }, area, bias, luck) {
-  if (items.some((item) => rarityOf(item) > 0) || equipment.some(({ rarity }) => rarity > 0)) return;
-  const better = Object.entries(area.loot).filter(([id]) => ITEMS[id].rarity > 0);
-  const least = items.reduce((a, b) => (valueOf(b) < valueOf(a) ? b : a));
-  items[items.indexOf(least)] = rollItem(src, Object.fromEntries(better), bias, luck);
-}
+/** How many finds a locked container of an area has on top of the usual. */
+export const findsIn = (area) => area?.finds ?? LOCKED.finds;
+
+/** Something of an area's loot with a rarity for which `isRight` holds. */
+const rollFind = (src, { loot }, bias, luck, isRight) => (
+  rollItem(src, Object.fromEntries(Object.entries(loot).filter(([id]) => isRight(ITEMS[id].rarity))), bias, luck));
 
 /**
- * What a container holds. `area` is its entry in the map data and `luck` the runner's own. `extra` is the chance of one
- * more thing if it is locked.
+ * What a container holds. `area` is its entry in the map data and `luck` the runner's own. A locked one has finds on
+ * top of the usual, and `extra` is the chance of one more, a Rare one.
  * Loose rounds are `{ id, n }`; magazines and cells also list the `rounds` in each.
  */
 export function rollContainer(src, state, container, area, luck, extra = 0) {
@@ -176,8 +175,7 @@ export function rollContainer(src, state, container, area, luck, extra = 0) {
   const total = luck + (type.luck ?? 0);
   const found = nothing();
   const isSparse = !container.locked && chance(src, type.sparse);
-  let count = int(src, ...(isSparse ? LOOT.sparseItems : type.items));
-  if (container.locked) count += LOCKED.more + Number(chance(src, extra));
+  const count = int(src, ...(isSparse ? LOOT.sparseItems : type.items));
   // The guaranteed item is there even in a nearly empty container.
   if (container.stocks) {
     const table = Object.entries(area.loot).filter(([id]) => ITEMS[id].type === container.stocks);
@@ -197,7 +195,11 @@ export function rollContainer(src, state, container, area, luck, extra = 0) {
   while (found.items.length + found.equipment.length < count) {
     found.items.push(rollItem(src, area.loot, type.bias, total));
   }
-  if (container.locked) upgrade(src, found, area, type.bias, total);
+  if (container.locked) {
+    const addFind = (isRight) => found.items.push(rollFind(src, area, type.bias, total, isRight));
+    for (let n = 0; n < findsIn(area); n++) addFind((rarity) => rarity >= UNCOMMON);
+    if (chance(src, extra)) addFind((rarity) => rarity === RARE);
+  }
   return found;
 }
 

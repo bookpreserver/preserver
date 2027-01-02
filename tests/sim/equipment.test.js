@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { gridInside, makeGun, makeGear, gunStats, runnerStats, label, sellPrice } from '../../src/sim/equipment.js';
 import { GUNS } from '../../src/data/guns.js';
 import { GEAR, GEAR_PERKS } from '../../src/data/gear.js';
+import { LOCKED } from '../../src/data/maps.js';
 
 const newish = () => ({ uid: 1 });
 const none = {
@@ -192,7 +193,7 @@ test('gear bonuses move the helpful way, and rigs and backpacks gain a row', () 
   near(stats('helmet', 'helmet3', 'searchAll').search.safe, 1.15 * 0.92);
   near(stats('helmet', 'helmet2', 'acc').acc, 0.03 * 1.08);
   near(stats('helmet', 'helmet3', 'searchAll').search.drops, 1.15 * 0.92);
-  near(stats('tool', 'tool3', 'extra').extra, 0.15 * 1.08);
+  near(stats('tool', 'tool3', 'extra').extra, LOCKED.extra[1] * 1.08);
   near(stats('boots', 'boots2', 'fractureLeg').fractureLeg, 0.5 * 0.92);
 });
 

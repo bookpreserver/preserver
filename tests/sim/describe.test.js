@@ -25,7 +25,7 @@ test('gun stats read as plain words', () => {
     'Fire rate': '12.5 shots a second',
     'Damage a second': '88',
     Accuracy: '84%',
-    'Armor ignored': '25%',
+    'Armor ignored': '38%',
     'Critical hits': '6%',
     Reload: '1.5 seconds',
     Recoil: '−4% accuracy in long bursts',
@@ -53,7 +53,7 @@ test('gear stats read as plain words', () => {
   assert.deepEqual(texts(item('boots2')), { 'Leg fractures': '50% fewer' });
   assert.deepEqual(texts(item('boots3')), { 'Heavy gear': 'No slowdown' });
   assert.deepEqual(texts(item('tool1')), { Opens: 'crates, lockers' });
-  assert.deepEqual(texts(item('tool3', { rarity: 2 })), { Opens: 'safes, display cases', 'Extra item': '30% chance' });
+  assert.deepEqual(texts(item('tool3', { rarity: 2 })), { Opens: 'safes, display cases', 'Extra item': '60% chance' });
 });
 
 test('every gun and piece of gear has at least one stat, and rarity shows in them', () => {
@@ -71,7 +71,7 @@ test('glance picks two or three short stats, with the full words beside them', (
   assert.deepEqual(rows('armor3'), [['Damage stopped', '75%'], ['Covers', 'all but head'], ['Walking', '20% slower']]);
   assert.deepEqual(rows('rig3'), [['Space', '4×5'], ['Reloading', '20% slower']]);
   assert.deepEqual(rows('boots2'), [['Leg fractures', '50% fewer']]);
-  assert.deepEqual(rows('tool2', { rarity: 1 }), [['Opens', 'registers, file cabinets'], ['Extra item', '15% chance']]);
+  assert.deepEqual(rows('tool2', { rarity: 1 }), [['Opens', 'registers, file cabinets'], ['Extra item', '20% chance']]);
 
   assert.equal(glance(item('pump')).said, 'Damage: 7 times 8 pellets. Fire rate: 1 shot a second. Accuracy: 58%.');
   assert.equal(glance(item('rig3')).said, 'Rig space: 20 squares, 4 by 5. Reloading: 20% slower.');
@@ -114,8 +114,8 @@ test('a stat that a piece can lack says so in its own way', () => {
     const { text, was, change } = compare(inst, worn).find(({ key }) => key === 'extra');
     return [text, was, change];
   };
-  assert.deepEqual(extra(item('tool1', { rarity: 2 }), item('tool1')), ['30% chance', 'None', 'better']);
-  assert.deepEqual(extra(item('tool1'), item('tool1', { rarity: 2 })), ['None', '30% chance', 'worse']);
+  assert.deepEqual(extra(item('tool1', { rarity: 2 }), item('tool1')), ['60% chance', 'None', 'better']);
+  assert.deepEqual(extra(item('tool1'), item('tool1', { rarity: 2 })), ['None', '60% chance', 'worse']);
 });
 
 test('a tool for other locks is neither better nor worse', () => {

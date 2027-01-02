@@ -11,10 +11,10 @@ function add(id, name, type, slot, ammo, dmg, rate, acc, ap, reload, price, leve
 }
 
 add('pistol', 'Pistol', 'pistol', 'sidearm', 'pistol', 18, 0.60, 0.80, 0, 1.3, 40, 1, { crit: 0.08 });
-add('mpistol', 'Machine pistol', 'pistol', 'sidearm', 'pistol', 12, 0.11, 0.60, 0, 1.5, 90, 2, { recoil: 0.015 });
+add('mpistol', 'Machine pistol', 'pistol', 'sidearm', 'pistol', 14, 0.11, 0.60, 0, 1.5, 90, 2, { recoil: 0.015 });
 add('smg', 'SMG', 'smg', 'primary', 'pistol', 10, 0.12, 0.70, 0, 1.5, 80, 1, { recoil: 0.015 });
 add('hsmg', 'Heavy SMG', 'smg', 'primary', 'pistol', 20, 0.15, 0.72, 0.05, 2.0, 220, 5, { recoil: 0.019 });
-add('arifle', 'Assault rifle', 'rifle', 'primary', 'light', 7, 0.08, 0.84, 0.25, 1.5, 180, 3, { recoil: 0.011 });
+add('arifle', 'Assault rifle', 'rifle', 'primary', 'light', 7, 0.08, 0.84, 0.38, 1.5, 180, 3, { recoil: 0.011 });
 add('burst', 'Burst rifle', 'rifle', 'primary', 'light', 15, 0.65, 0.84, 0.20, 2.0, 200, 4, { recoil: 0.073, burst: 3 });
 add('lmg', 'LMG', 'lmg', 'primary', 'light', 26, 0.10, 0.62, 0.25, 3.0, 480, 10, { recoil: 0.014 });
 add('hcannon', 'Hand cannon', 'pistol', 'sidearm', 'heavy', 44, 0.80, 0.82, 0.35, 1.9, 220, 5);

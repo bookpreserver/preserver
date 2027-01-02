@@ -92,7 +92,7 @@ function itemRow(ctx, id, ontoggle) {
   const { update } = row;
   row.update = (_, open) => {
     const inside = (ctx.state.filled[id] ?? []).reduce((sum, n) => sum + n, 0);
-    update({ sub: `${rarityName(rarity)}${inside ? `, ${number(inside)} rounds inside` : ''}`, amount: `×${number(count())}`, value: money(itemSellPrice(id, count())) }, open);
+    update({ sub: `${rarityName(rarity)}${inside ? `, ${number(inside)} round${inside === 1 ? '' : 's'} inside` : ''}`, amount: `×${number(count())}`, value: money(itemSellPrice(id, count())) }, open);
   };
   return row;
 }

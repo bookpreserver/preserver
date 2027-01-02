@@ -2,11 +2,12 @@
 // Everything is there from the moment it opens, but only counts once it has been identified.
 
 import B from '../data/balance.js';
-import { CONTAINERS, DROPS, LOCKED } from '../data/maps.js';
+import { CONTAINERS, DROPS, MAPS } from '../data/maps.js';
 import { penalties } from './body.js';
 import { place } from './grid.js';
 import { rarityOf, valueOf } from './pack.js';
 import { boost } from './skills.js';
+import { findsIn } from './world.js';
 
 const { search: SEARCH } = B;
 
@@ -56,8 +57,8 @@ export function openingTime(state) {
 }
 
 /** Seconds that a full container is likely to take, for someone who does not know what is in it. */
-export function searchTime(state, { type, locked }) {
-  const most = CONTAINERS[type].items[1] + (locked ? LOCKED.more : 0);
+export function searchTime(state, { type, locked, area }) {
+  const most = CONTAINERS[type].items[1] + (locked ? findsIn(MAPS[state.run.map].areas[area]) : 0);
   return (SEARCH.open + most * SEARCH.identify[1]) * slowdown(state, type);
 }
 

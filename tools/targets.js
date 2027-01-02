@@ -6,7 +6,7 @@ import { change, OPEN_SLACK, SLACK } from './baseline.js';
 import { BANDS } from './careers.js';
 import { winsByGun } from './guns.js';
 import { inThread } from './parallel.js';
-import { SCENARIOS } from './simulate.js';
+import { loadingTime, SCENARIOS } from './simulate.js';
 
 const SEEDS = 3; // sets of careers, averaged like the baseline
 
@@ -186,6 +186,23 @@ for (const [rate, slack] of Object.entries(OPEN_SLACK)) {
     between(`${rate} per open hour, levels ${levels}`, needs, (measured) => change(levels, rate, of(measured), true), -slack, slack, signed);
   }
 }
+// Locks: who has no tool is where they were before there were any, and a tool is worth having.
+// [level, without a tool, with the right one, with a Rare one, what a run brought at commit a467173, before locks]
+for (const [level, none, common, rare, before] of [[4, 'mid', 'midTool', 'midRareTool', 264], [12, 'late', 'lateTool', 'lateRareTool', 1100]]) {
+  const gain = (than, tool) => (measured) => measured[tool].value / measured[than].value - 1;
+  between(`money a run without a tool, against before locks, level ${level}`, [none], (measured) => measured[none].value / before - 1, -0.1, 0.1, signed);
+  atLeast(`money a run with the right tool, level ${level}`, [none, common], gain(none, common), 0.1, signed);
+  atLeast(`money a run with a Rare tool against a Common one, level ${level}`, [common, rare], gain(common, rare), 0.03, signed);
+}
+
+atMost(
+  'loading two spare magazines per gun, as a share of healing from a run', ['mid'], ({ mid }) => loadingTime(SCENARIOS.mid) / mid.restSeconds, 1 / 3, percent,
+);
+atMost(
+  'survival gained with every skill at its last level', ['midUntrained', 'midMastered'],
+  ({ midUntrained, midMastered }) => midMastered.survival - midUntrained.survival, 0.08, percent,
+);
+
 const GUN_COUNT = Object.keys(GUNS).length;
 target(
   'guns that are the cheapest somewhere', ['guns'], ({ guns }) => Object.values(guns).filter((rows) => rows.length).length,
@@ -204,7 +221,7 @@ for (const { name, needs, of } of LEARNING) {
 }
 // The scenarios are only as good as the skills they have.
 for (const [name, { level, levels }] of Object.entries(SCENARIOS)) {
-  if (!levels) continue;
+  if (!levels || name === 'midUntrained' || name === 'midMastered') continue;
   const gap = ({ careers }) => Math.max(...Object.entries(careers.skillsAt[level]).map(([id, average]) => Math.abs(average - (levels[id] ?? 0))));
   atMost(`skill levels off those of careers, ${name}`, ['careers'], gap, 1, one);
 }

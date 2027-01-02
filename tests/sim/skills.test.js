@@ -8,6 +8,7 @@ import { CURVE, MASTERIES, MAX_LEVEL, SKILLS } from '../../src/data/skills.js';
 import { makeGear, makeGun, runnerStats } from '../../src/sim/equipment.js';
 import { place } from '../../src/sim/grid.js';
 import { checkGo, go } from '../../src/sim/home.js';
+import { rarityOf } from '../../src/sim/pack.js';
 import { beginRun, finishRun, stepRun, turnsBack } from '../../src/sim/run.js';
 import { identifyingTime, newSearch, openingTime, searchTime } from '../../src/sim/search.js';
 import { load } from '../../src/state/save.js';
@@ -135,6 +136,23 @@ test('progress still runs from 0 to 1 when loot speed is trained', () => {
   assert.ok(before < 0.21 && progress(state) > 0.5, `${before} to ${progress(state)}`);
 });
 
+test('every level of loot speed counts, however little it takes off one item', () => {
+  const ticks = (level) => {
+    const state = searcher(Array.from({ length: 10 }, (_, i) => ['beans', 'cloth'][i % 2]), { loot: level });
+    // Opened by the runner, so that its time counts too.
+    state.run.containers[0].open = false;
+    Object.assign(state.run, { search: null, target: 1, pos: [60, 20] });
+    let n = 0;
+    for (; !state.run.search || state.run.search.next !== null; n++) stepRun(state);
+    const usual = state.run.search.stacks.reduce((sum, stack) => sum + B.search.identify[rarityOf(stack)], B.search.open);
+    return { took: n * TICK, usual };
+  };
+  for (const level of [1, 3, 5, 9, 20]) {
+    const { took, usual } = ticks(level);
+    near(took, usual * (1 - (0.25 * level) / 20), 2.01 * TICK);
+  }
+});
+
 test('endurance adds 10% walking speed and takes 15% off what food and water drain at level 20', () => {
   const [plain, trained] = [{}, { endurance: 20 }].map((levels) => walker({ levels }));
   const before = structuredClone(plain.body);
@@ -247,7 +265,9 @@ test('a level reached in the middle of a run counts from the next step, and is a
   const found = [];
   while (looter.run.search.next === 0) found.push(...stepRun(looter));
   assert.deepEqual(found.filter(({ type }) => type === 'skill'), [{ type: 'skill', id: 'loot', level: 1 }]);
-  near(looter.run.timer, B.search.identify[0] * (1 - 0.25 / 20));
+  const time = B.search.identify[0];
+  const over = Math.ceil(time / TICK) * TICK - time; // what the first took less than its whole ticks
+  near(looter.run.timer, time * (1 - 0.25 / 20) - over);
 });
 
 test('a fight trains the mastery of the gun in hand, tells of a new level, and shows nothing else of it', () => {

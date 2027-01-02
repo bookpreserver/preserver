@@ -110,9 +110,10 @@ export default {
     levelReach: 4, // guns and gear may be this many levels above the area
   },
   danger: {
-    // At 0.9 to 1.1, a healthy runner with the free kit, which has no armor, loses about 1 fight in 3, and one with
-    // an assault rifle and level 1 gear about 1 in 40. Measured by fighting every group within that range that
-    // `buildWorld` placed on 6,000 maps, without meds. An area is several fights in a row.
+    // At 0.9 to 1.1, a healthy runner with the free kit, which has no armor, loses more than half the fights, and one
+    // with an assault rifle and level 1 gear about 1 in 28. Measured by fighting every group within that range that
+    // `buildWorld` placed, on 48,000 maps for the kit and 6,000 for the other, without meds. An area is several fights
+    // in a row.
     scale: 1.6,
     guardDamage: 1, // share of the guards' full damage expected over the whole fight
     minThrough: 0.05, // least share of a guard's damage that armor lets through
@@ -137,7 +138,7 @@ export default {
     dangerLimit: 1, // areas above this are skipped
     // Below this share of all health, with every medkit they packed used up, the runner takes on less danger:
     // `limit` is used in place of `dangerLimit`, also for the area they are in.
-    worn: { health: 0.85, limit: 0.6 },
+    worn: { health: 0.85, limit: 0.7 },
     // On the way out the runner goes round guards. Someone who is not out by then walks straight to the exit.
     wayOut: {
       margin: 2, // kept beyond `notice`
@@ -162,7 +163,7 @@ export default {
   // Searching: seconds before gear, arm injuries and the Loot speed skill.
   search: {
     open: 1.5,
-    identify: [0.8, 0.8, 1.2, 1.8, 2.5], // by rarity
+    identify: [0.75, 0.75, 1.1, 1.7, 2.4], // by rarity
     maxHeight: 4, // rows a container's grid may grow to
     openShare: 0.2, // how much of the ring on the map opening fills
   },

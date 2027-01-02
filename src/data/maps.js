@@ -3,6 +3,7 @@
 // Area `guards` is [minGroups, maxGroups, minSize, maxSize, weights].
 // Area `place` is its short name in "a locker in ValuMart".
 // Area `stocks` is an item type that at least one of its containers always holds.
+// Area `finds` is how many finds its locked containers have, in place of the one in LOCKED.
 
 // The streets are wide enough that no container across them is within `run.detour` of the way to the exit.
 
@@ -21,7 +22,7 @@ export const MAPS = {
         containers: { shelf: 7, crate: 5, register: 1, locker: 1 },
         loot: {
           cloth: 130, wire: 40, beans: 50, bread: 68, scrapm: 4, water: 8, ramen: 0.6, juice: 0.4, phone: 0.1, spam: 1.2, walkie: 0.5,
-          choc: 1.1, honey: 0.8, spices: 0.6, cheese: 0.3, wine: 0.3, jammer: 0.1,
+          choc: 1.25, honey: 0.9, spices: 0.6, cheese: 0.3, wine: 0.3, jammer: 0.1,
         },
         guards: [5, 5, 1, 1, { contractor: 9, drone: 2 }],
       },
@@ -40,10 +41,11 @@ export const MAPS = {
         id: 'depot', name: 'Ration Depot 7', place: 'Depot 7', side: 'directorate', level: 4,
         rect: [4, 53, 58, 36],
         containers: { crate: 4, locker: 2, shelf: 4, cabinet: 1, safe: 1 },
+        finds: 3,
         loot: {
-          cloth: 513, sardines: 170, wire: 140, beans: 65, cseed: 54, scrapm: 20, spud: 11.2, water: 8, fuel: 3, rice: 1.79, oats: 9, paper: 3, gparts: 20.2, powder: 17.8,
-          tseed: 7.55, tea: 5.07, coffee: 5.07, spam: 7.55, tomato: 5.07, mre: 5.07, chems: 2.53, news: 1.01, poetry: 1.01, chem: 1.01, manual: 1.01, cookbook: 1.01, choc: 17.1, honey: 17.1,
-          spices: 14.9, kevf: 6.08, berryr: 4.89, herbs: 4.89, wine: 1.9, cheese: 1.14, gel: 2.67, history: 1.14, encyc: 1.14, samizdat: 1.14, shakes: 1.14, origin: 1.14, press: 0.567, orange: 1.05,
+          cloth: 513, sardines: 170, wire: 140, beans: 65, cseed: 54, scrapm: 20, spud: 11.2, water: 8, fuel: 3, rice: 1.79, oats: 9, paper: 3, gparts: 12, powder: 10,
+          tseed: 7.55, tea: 5.07, coffee: 5.07, spam: 7.55, tomato: 5.07, mre: 5.07, chems: 2.53, news: 1.01, poetry: 1.01, chem: 1.01, manual: 1.01, cookbook: 1.01, choc: 5, honey: 6,
+          spices: 8, kevf: 6.08, berryr: 4.89, herbs: 4.89, wine: 1.9, cheese: 1.14, gel: 3.2, history: 2.2, encyc: 2.2, samizdat: 2.2, shakes: 2.2, origin: 2.2, press: 1.5, orange: 1.05,
           seeds: 1.85, saffron: 2.1, firsted: 1.05, gray: 1.05, whisky: 0.352, diary: 0.203, gutenberg: 0.203,
         },
         guards: [7, 7, 2, 2, { enforcer: 6, riot: 0.3 }],
@@ -53,10 +55,10 @@ export const MAPS = {
         rect: [82, 53, 58, 36],
         containers: { case: 4, safe: 2, crate: 3, locker: 2, cabinet: 2 },
         loot: {
-          cloth: 545, wire: 218, scrapm: 158, paper: 30, coin: 13, scope: 1.66, oil: 11, bust: 8.92, glass: 8.13, mbox: 7.73, master: 4.38, mural: 0.692, icon: 6.94, sculpt: 8.92,
+          cloth: 460, wire: 185, scrapm: 158, paper: 30, coin: 13, scope: 1.66, oil: 11, bust: 8.92, glass: 8.13, mbox: 7.73, master: 4.38, mural: 0.692, icon: 6.94, sculpt: 8.92,
           tapestry: 3.56, vase: 7.88, globe: 4.56, tele: 2.75, sunflower: 0.396, whisky: 0.454, kevf: 2.52, crocus: 1.2,
         },
-        guards: [4, 4, 2, 3, { enforcer: 5, riot: 1.5, marksman: 0.8, medic: 0.6 }],
+        guards: [4, 4, 3, 3, { enforcer: 5, riot: 1.5, marksman: 0.8, medic: 0.6 }],
       },
     ],
   },
@@ -78,10 +80,11 @@ export const CONTAINERS = {
 };
 
 /**
- * Locked containers. `share`: how many of the kinds with a `lock` are. `more`: things inside on top of the usual.
- * `extra`: the chance of one more, by the rarity of the tool that opens it.
+ * Locked containers. `share`: how many of the kinds with a `lock` are. `finds`: how many things, each Uncommon or better,
+ * one has on top of the usual; an area can have its own. `extra`: the chance of one more, a Rare one, by the rarity of the
+ * tool that opens it.
  */
-export const LOCKED = { share: 0.2, more: 2, extra: [0, 0.15, 0.3, 0.5] };
+export const LOCKED = { share: 0.2, finds: 1, extra: [0, 0.2, 0.6, 0.9] };
 
 // What guards drop is searched like a container.
 export const DROPS = { name: 'Dropped by guards', grid: [4, 2] };

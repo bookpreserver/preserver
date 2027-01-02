@@ -61,7 +61,7 @@ Crew and supporters, knowledge, heat, noise, stealth, turning areas on and off, 
 7. At the exit, everything carried goes to storage and you see a summary.
 
 **Reasons to head out**
-- The backpack is full: no 1×2 is left in it, even after rearranging (changed on 2026-12-29; it was a find that doesn't fit).
+- The backpack is full: no 1×2 is left in it, even after rearranging, or a find of 2 squares or fewer was left behind or forced something else out (changed on 2026-12-29; it was any find that doesn't fit).
 - Health falls below your "head out when hurt" setting (§7).
 - They are below 85% health, the medkits they packed are used up, and the guards left in the area are too much for someone in that state (added on 2026-12-29, see [grid looting](2026-12-28-grid-looting-design.md) §7).
 - Ammo runs low: less than one full reload left for every gun carried. **(call)**
@@ -164,7 +164,7 @@ When a find doesn't fit in the backpack:
 1. Look at every slot that isn't protected.
 2. Take the lowest rarity. If tied, take the slot with the lowest total value.
 3. If the find is rarer, drop that whole slot and take the find. Otherwise leave the find.
-4. Either way, start heading out if not already doing so.
+4. If the find takes 2 squares or fewer, start heading out either way, if not already doing so. A larger one that doesn't fit no longer ends the run. (Changed on 2026-12-29; it was any find.)
 
 **Protected slots:** items on the keep list (single items or whole types), and food and drink that are part of your packed loadout **(call)**. Protection only affects swapping. Dying still loses everything.
 
@@ -310,7 +310,7 @@ You lose the backpack, the rig and everything in it, cash and ghost coins found 
 - Level N to N+1 costs about `100 × N^1.4`. No level cap.
 - Pace target: level 2 within two runs, level 4 in about 30 minutes, level 12 in about 5 hours.
 - Levels open map areas and shop stock.
-- One skill point is banked per level, shown as "Skills coming later". **(call)**
+- One skill point is banked per level, shown as "Skills coming later". **(call)** (Gone since 2026-12-29: skills grow with use, see [skills and locks](2026-12-29-skills-and-locks-design.md).)
 
 ## 10. Home screen
 

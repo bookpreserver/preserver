@@ -422,7 +422,7 @@ atAllSizes('a tool is shown by what it opens, on its tile and in storage', () =>
   const details = page.locator('#storage .details');
   assert.deepEqual(await details.locator('.stat').evaluateAll((nodes) => nodes.map((node) => [...node.children].map((part) => part.textContent))), [
     ['Opens', 'registers, file cabinets', '◆ other locks, worn: crates, lockers'],
-    ['Extra item', '16% chance', '▲ better, worn: None'],
+    ['Extra item', '22% chance', '▲ better, worn: None'],
   ]);
   assert.doesNotMatch(await details.textContent(), /search/i);
 });
@@ -441,4 +441,12 @@ atAllSizes('gear says how much it slows this runner down, with their strength', 
   await seen(page.locator('.gear .details').getByText('14% slower'));
   await button(page, /^Go Market/).click();
   await seen(page.locator('.worn').getByRole('button', { name: /Walking: 14% slower/ }));
+});
+
+atAllSizes('a magazine with a single round in it says so', () => ({ state: game((state) => {
+  state.items = { m_light: 1 };
+  state.filled = { m_light: [1] };
+}) }), async (page) => {
+  await tab(page, 'Storage');
+  await seen(page.getByText('Common, 1 round inside'));
 });

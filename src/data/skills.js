@@ -17,7 +17,7 @@ export const SKILLS = {
   // `load`: less time per round.
   mags: { name: 'Mag loading', text: 'Loading rounds into magazines', first: 22, max: { load: 0.4 } },
   // `slow`: less slowdown from gear.
-  strength: { name: 'Strength', text: 'Walking slowed by gear or with a nearly full backpack', first: 12, max: { slow: 0.3 } },
+  strength: { name: 'Strength', text: 'Walking slowed by gear or with a nearly full backpack', first: 15, max: { slow: 0.3 } },
   // `walk`: added walking speed. `drain`: less food and water used.
   endurance: { name: 'Endurance', text: 'Walking', first: 50, max: { walk: 0.1, drain: 0.15 } },
 };
@@ -29,7 +29,7 @@ const mastery = (name, first) => ({ name, text: 'Hits and reloads', first, max: 
 export const MASTERIES = {
   pistol: mastery('Pistols', 28),
   smg: mastery('SMGs', 17.5),
-  rifle: mastery('Assault rifles', 25),
+  rifle: mastery('Assault rifles', 29),
   marksman: mastery('Marksman rifles', 30),
   shotgun: mastery('Shotguns', 25),
   lmg: mastery('LMGs', 17),

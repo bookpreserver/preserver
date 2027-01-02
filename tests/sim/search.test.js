@@ -105,7 +105,7 @@ test('a grid that is too small grows to four rows, and then the least valuable t
 // --- Time ---
 
 test('each stack takes its rarity\'s time, times gear and arm multipliers', () => {
-  assert.deepEqual([OPENING, TIMES.slice(0, 5)], [1.5, [0.8, 0.8, 1.2, 1.8, 2.5]]);
+  assert.deepEqual([OPENING, TIMES.slice(0, 5)], [1.5, [0.75, 0.75, 1.1, 1.7, 2.4]]);
   for (const rarity of [0, 1, 2, 3, 4]) {
     const { id } = Object.values(ITEMS).find((item) => item.rarity === rarity);
     near(secondsUntil(searching([id]), 'identified'), TIMES[rarity]);
@@ -278,7 +278,8 @@ test('guards who walk up to a runner who is opening or identifying start a fight
     play(state, ({ run }) => run.phase === phase);
     state.run.groups.push(copy(drone));
     assert.equal(ofType(stepRun(state), 'fight').length, 1);
-    const events = play(state, ({ run }) => !run || run.search?.next === null);
+    // The container's own search: what the guard dropped can be searched before it.
+    const events = play(state, ({ run }) => !run || (run.search?.from === 1 && run.search.next === null));
     assert.ok(state.run && ofType(events, phase === 'open' ? 'opened' : 'identified').length > 0, phase);
   }
 });
@@ -470,7 +471,8 @@ test('unknown stacks reveal only place and size', () => {
   const state = searching(['beans', { id: 'cloth', n: 7 }, 'oil']);
   play(state, ({ run }) => run.search.next === 1);
   const { title, w, h, stacks, known: count, total, progress: share } = searchView(state);
-  assert.deepEqual([title, w, h, count, total, share], ['Crate', 5, 4, 1, 3, 0]);
+  assert.deepEqual([title, w, h, count, total], ['Crate', 5, 4, 1, 3]);
+  assert.ok(share < TICK / TIMES[0], `${share}`); // only what the first took less than its whole ticks
   const [first, ...rest] = stacks;
   const [stack] = state.run.search.stacks;
   assert.deepEqual(first, { x: stack.x, y: stack.y, w: 1, h: 1, known: true, fate: 'kept', active: false, id: stack.id, n: stack.n, rarity: ITEMS[stack.id].rarity });
@@ -481,10 +483,9 @@ test('unknown stacks reveal only place and size', () => {
   });
 
   // Whatever lies there, the same picture: two containers that differ in all but the sizes.
-  const dull = searching(['beans', { id: 'cloth', n: 9 }, 'oil']);
-  const rich = searching(['beans', 'moonrock', 'sunflower']);
+  const dull = searching([{ id: 'cloth', n: 9 }, 'oil']);
+  const rich = searching(['moonrock', 'sunflower']);
   assert.deepEqual(['moonrock', 'sunflower'].map((id) => shapeOf(id).join()), ['cloth', 'oil'].map((id) => shapeOf(id).join()));
-  for (const each of [dull, rich]) play(each, ({ run }) => run.search.next === 1);
   assert.deepEqual(searchView(dull), searchView(rich));
   assert.equal(progress(dull), progress(rich), 'the ring on the map does not tell either');
 });

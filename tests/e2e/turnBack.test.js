@@ -109,6 +109,7 @@ function hurtReturn() {
     go(state, 'blocks');
     while (state.run) stepRun(state);
     if (!state.last.out || checkGo(state, 'blocks').turnsBack !== 'hurt') continue;
+    if (state.body.parts.chest.hp > 85 * 0.25) continue; // or rest heals them past the setting while the page is fast
     if (!buy(state, 'medkit', 1).ok) continue;
     treatAtHome(state);
     if (state.items.medkit || checkGo(state, 'blocks').turnsBack) continue;

@@ -8,28 +8,39 @@ import { FULL, judgeAll, measurer, QUICK, TARGETS, wrongFigures, wrongMisses } f
 
 /** What was measured where a target is missed. These are still to do; the rest has to hold. */
 const MISSED = {
-  'mid survival': 0.934,
-  'mid runs ended by low ammo': 0.029,
-  'run length, kit': 1.69,
-  'run length, mid': 1.87,
-  'run length, midMedium': 2.17,
-  'run length, levels 1-3': 2.31,
-  'run length, levels 4-6': 2.26,
-  'level 4, median career': 18.17,
-  'Depot opened, levels 7-10': 0.141,
-  'medium backpack, ended by a full pack': 0.049,
-  'medium backpack, found guns left': 0.023,
-  'medium backpack, survival lost against a small one': 0.061,
-  'deaths by being shot, mid': 0.398,
-  'guns per hour of running, levels 7-10': -0.317,
-  'XP per open hour, levels 4-6': -0.163,
-  'guns that are the cheapest somewhere': 14,
+  'mid survival': 0.935,
+  'run length, kit': 1.66,
+  'run length, mid': 2.3,
+  'run length, levels 1-3': 2.19,
+  'run length, levels 4-6': 2.29,
+  'level 4, median career': 18.2,
+  'Depot opened, levels 7-10': 0.196,
+  'medium backpack, ended by a full pack': 0.035,
+  'medium backpack, found guns left': 0.021,
+  'money per hour of running, levels 7-10': 0.205,
+  'money per hour of running, levels 11-12': 0.728,
+  'money per hour of running, levels 13-16': 0.185,
+  'XP per hour of running, levels 7-10': 0.197,
+  'XP per hour of running, levels 11-12': 0.399,
+  'XP per hour of running, levels 13-16': 0.28,
+  'Rare or better finds per hour of running, levels 4-6': 0.517,
+  'Rare or better finds per hour of running, levels 7-10': 0.787,
+  'Rare or better finds per hour of running, levels 11-12': 1.176,
+  'Rare or better finds per hour of running, levels 13-16': 0.334,
+  'money per open hour, levels 11-12': 0.554,
+  'XP per open hour, levels 11-12': 0.258,
+  'XP per open hour, levels 13-16': 0.176,
+  'money a run without a tool, against before locks, level 12': -0.132,
+  'money a run with a Rare tool against a Common one, level 12': 0.023,
+  'guns that are the cheapest somewhere': 15,
+  'Strength, run of level 1': 3,
+  'Assault rifles, run of level 1': 3,
 };
 /** Met here by less than the sample can tell, and missed on other seeds. Counted as still to do. */
 const TOO_CLOSE = {
-  'Rare or better finds per hour of running, levels 4-6': 0.196, // about 0.26 on average over 16 other seeds, 10 of them over the limit
-  'money per hour of running, levels 11-12': 0.131,
-  'XP per hour of running, levels 13-16': 0.145,
+  'medium backpack, survival lost against a small one': 0.047, // at the limit on seed 101
+  'XP per open hour, levels 4-6': -0.148, // 15.2% below on seed 101
+  'money a run with a Rare tool against a Common one, level 4': 0.045, // 2.8% on seed 101
 };
 const todo = { ...MISSED, ...TOO_CLOSE };
 

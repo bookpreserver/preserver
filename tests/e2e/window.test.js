@@ -253,7 +253,9 @@ atBothSizes('the window names the container and shows its money, and is a group 
 });
 
 atBothSizes('an item in the window can be named, and the focus is not lost when it closes', () => ({
-  state: searchingAt(0, [0.5, 0.5], { what: ['beans', 'cloth'] }),
+  state: searchingAt(0, [0.5, 0.5], { what: ['beans', 'cloth'], change: ({ run }) => {
+    run.containers.forEach((each) => { each.open = true; }); // or a window for the next one opens right after
+  } }),
 }), async (page, { width }) => {
   const first = page.locator('.box button').first();
   if (width < 500) await first.tap(); else await first.click();

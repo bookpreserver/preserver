@@ -1,5 +1,71 @@
 # Changelog
 
+## 2.0.0, skills and locks (2027-01-02)
+
+The runner gets better at what they do, handles guns more like real ones, and some containers are locked. Saves carry over, also in the middle of a run: skills start at 0, and nothing in that run is locked.
+
+### Skills and weapon masteries
+
+- **A Skills tab** with four skills and seven weapon masteries, 20 levels each. They grow with use, are kept on death, and a level counts at once. The run summary lists the levels gained.
+- **Skills at level 20:** Loot speed searches 25% faster, Mag loading loads 40% faster, Strength takes away 30% of what gear slows, and Endurance walks 10% faster and uses 15% less food and water.
+- **Masteries at level 20,** for one type of gun: 20% faster reloads, 5 points better aim, half the recoil.
+- **Pace:** the first level takes 1 to 3 runs, level 10 about 8 to 11 hours of open play, level 20 about 42 to 52.
+- **They help a little, not a lot.** With everything at level 20, a level 4 runner survives 1 to 2 points more often than with nothing.
+
+### Guns
+
+- **Magazines are loaded round by round,** on runs between fights and at home while resting, also while the game is closed. Go works before it is done. Two spare magazines for each gun and the ones in them take about a seventh of the time it takes to heal from a run.
+- **Running dry costs time:** an empty gun reloads 25% slower, so the runner changes magazines between fights, and draws the sidearm when that ends the fight sooner.
+- **Recoil:** fast guns lose some aim in a long burst.
+- **The machine pistol and assault rifle are stronger,** as neither was ever the best choice. The machine pistol does 14 damage instead of 12, and the assault rifle ignores 38% of armor instead of 25%.
+
+### Locks and tools
+
+- **About 1 in 5** crates, lockers, registers, file cabinets, safes and display cases has a padlock. Without the right tool the runner walks past.
+- **Tools open locks** and no longer speed up searching. The pry bar opens crates and lockers, lockpicks open registers and file cabinets, the cutter opens safes and display cases.
+- **A lock is always worth it:** at least one find that is Uncommon or better on top of the usual, three in the Depot. A better tool often finds a Rare thing more: 20% of the time with an Uncommon tool, 60% with a Rare one, 90% with an Epic one.
+- **What a tool is worth:** the right one brings 11 to 13% more money a run at level 4 and 13 to 14% more at level 12.
+
+### Other changes
+
+- **Looting is quicker again.** In simulated careers each thing takes 1.13 seconds on average, where it was 1.16 before this step. Without a tool it is 1.07 instead of 1.19. With one it is 1.17 instead of 1.13, as tools no longer speed up searching and rarer things take longer.
+- **Enforcers and riot troopers cause 40% fewer bleeds,** hounds and shield contractors somewhat fewer. The new gun rules had made runs without meds deadlier. Now 71% get out again, where it was 72% before this step and 66% in between.
+- **The Ministry vaults** have guards in threes, and less scrap among the loot.
+- **The Depot** has fewer cheap Rares and more dear ones. ValuMart has slightly more Rares: 10% of careers reach level 4 without one.
+- **Run again** turns back less often. A hurt runner who used up their medkits takes on a little more danger than before.
+
+### Balance targets that are missed
+
+There are 169 targets. 27 are missed and 3 more are too close to call. The balance tests list them, and fail if one of them moves. Measured with 5,000 runs of each set runner and 600 careers, and checked with as many others. Figures for levels 11 to 16 vary most: three of the misses at levels 13-16 (money, Rare finds and XP per open hour) are within their limits with the others.
+
+| Target | Wanted | Measured |
+|---|---|---|
+| Level 4 runner with shop gear gets out alive | 75 to 85% | 93.5% |
+| Run length, free kit | 2.5 to 4 min | 1.66 min |
+| Run length, level 4 runner with shop gear | 2.5 to 4 min | 2.30 min |
+| Run length, levels 1-3 and 4-6 | 2.5 to 4 min | 2.19 and 2.29 min |
+| Level 4 reached | 20 to 40 min | 18.2 min |
+| Runs that open something in the Depot, levels 7-10 | at least 25% | 19.6% |
+| Runs ended by a full medium backpack | 20 to 60% | 3.5% |
+| Found guns left behind, medium backpack | at least 10% | 2.1% |
+| Money per hour of running, levels 7-10, 11-12 and 13-16 | within 15% of before | 21%, 73% and 19% more |
+| XP per hour of running, levels 7-10, 11-12 and 13-16 | within 15% of before | 20%, 40% and 28% more |
+| Rare or better finds per hour of running, levels 4-6, 7-10, 11-12 and 13-16 | within 25% of before | 52%, 79%, 118% and 33% more |
+| Money and XP per open hour, levels 11-12 | within 15% of before | 55% and 26% more |
+| XP per open hour, levels 13-16 | within 15% of before | 18% more |
+| Money a run without a tool, level 12, against before locks | within 10% | 13% less |
+| What a Rare tool adds to a Common one, level 12 | at least 3% | 2.3% |
+| Guns that are the best choice somewhere | all 16 | 15, never the SMG |
+| First level of Strength, and of Assault rifles | in 1 to 2 runs | 3 runs |
+
+**Too close to call:** the medium backpack costs 4.7 points of survival, where at most 5 are wanted. XP per open hour at levels 4-6 is 14.8% lower, against a limit of 15%. A Rare tool adds 4.5% at level 4, and 2.8% on other seeds, where at least 3% is wanted.
+
+**Met now,** and missed before the tuning: run length with the medium backpack, runs ended by low ammo, being shot as the main cause of death, and guns found at levels 7-10.
+
+**Why the SMG is never the best choice:** strong enough for that, one with mastery at level 20 would beat an assault rifle without any, and a mastered gun may not beat one two steps up.
+
+**Why levels 11-12 earn so much more:** tools that are worth having and dearer Rares in the Depot bring money sooner, so runners are equipped for the Ministry vaults as soon as those open at level 12. One run there is worth several elsewhere. Less would mean weaker tools or poorer vaults.
+
 ## 2.0.0, grid looting (2026-12-29)
 
 After playing step 1 you said looting was too slow. Containers now open as grids whose items are identified one by one, the backpack and rig are grids too, and runs are shorter on a smaller map. Healing, the run screen and the way out changed along the way. Saves carry over. A run in progress when the update arrives ends safely, with everything found brought home.
@@ -39,7 +105,7 @@ After playing step 1 you said looting was too slow. Containers now open as grids
 
 ### Balance targets that are missed
 
-There are 118 targets, and 16 of them are not met. They are listed as still to do in the balance tests, which fail if one of them moves. They are taken up with the next step, skills and locks, which changes the balance again.
+This is how it stood at that step. There were 118 targets, and 16 of them were not met. The figures of today are under skills and locks, above.
 
 | Target | Wanted | Measured |
 |---|---|---|

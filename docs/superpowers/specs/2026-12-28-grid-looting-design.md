@@ -81,7 +81,7 @@ All sizes are **(call)** and may move while balancing.
 - **The runner packs for you.** They turn and rearrange things to make room, which takes no time. **(call)**
 - **Swapping up:** if a find doesn't fit, the runner drops less rare things to make room: as few as possible, the least rare first, then the least valuable. Everything dropped must be less rare than the find. If that can't free enough space, the find stays behind.
 - The keep list and packed food and drink are still never dropped.
-- **Heading out:** the backpack counts as full when no 1×2 space is left, even after rearranging. A rifle that doesn't fit in a half-empty backpack no longer sends the runner home. **(call)**
+- **Heading out:** the backpack counts as full when no 1×2 space is left, even after rearranging. It also counts as full when a find of 2 squares or fewer is left behind or forces something else out, even if there is room for a 1×2 afterwards. A rifle that doesn't fit in a half-empty backpack no longer sends the runner home. **(call)**
 - The rig follows its current rule: a useful find replaces something that isn't useful, and a full rig never sends the runner home.
 
 ## 6. Screens

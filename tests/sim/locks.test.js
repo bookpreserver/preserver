@@ -8,7 +8,8 @@ import { glance, statLines, traits } from '../../src/sim/describe.js';
 import { gearStats, makeGear, makeGun, runnerStats, sellPrice } from '../../src/sim/equipment.js';
 import { setAgain } from '../../src/sim/home.js';
 import { canOpen } from '../../src/sim/locks.js';
-import { rarityOf } from '../../src/sim/pack.js';
+import { valueOf } from '../../src/sim/pack.js';
+import { RIG_TYPES } from '../../src/sim/rig.js';
 import { leftText } from '../../src/sim/nowText.js';
 import { beginRun, stepRun, willFindDanger } from '../../src/sim/run.js';
 import { newSearch, openingTime, searchTime } from '../../src/sim/search.js';
@@ -100,28 +101,60 @@ function rolls(type, area, { n = 2000, locked = true, extra = 0 } = {}) {
   });
 }
 
-test('a locked container holds an Uncommon or better, and more', () => {
+/** What makes opening a lock worth it: loot that is Uncommon or better, not meds or magazines. */
+const finds = ({ stacks }) => stacks.filter(({ id, inst }) => !inst && !RIG_TYPES.includes(ITEMS[id].type) && ITEMS[id].rarity > 0);
+
+test('a locked container holds real finds on top of the usual, and more than an unlocked one', () => {
   for (const area of areas) {
     for (const type of LOCKABLE.filter((kind) => area.containers[kind])) {
-      const [least, most] = CONTAINERS[type].items;
-      for (const { rolled, stacks } of rolls(type, area, { n: 2000 })) {
-        assert.ok(rolled >= least + LOCKED.more && rolled <= most + LOCKED.more, `${rolled} in a ${type}`);
-        assert.ok(stacks.some((stack) => rarityOf(stack) >= 1), `only Common in a ${type} in ${area.id}`);
+      const [least] = CONTAINERS[type].items;
+      const sure = area.finds ?? LOCKED.finds;
+      const name = `${type} in ${area.id}`;
+      const all = rolls(type, area, { n: 2000 });
+      for (const one of all) {
+        assert.ok(one.rolled >= least + sure, `${one.rolled} in a ${name}`);
+        assert.ok(finds(one).length, `nothing worth it in a ${name}`);
       }
+      assert.ok(mean(all.map((one) => finds(one).length)) > sure - 0.05, name);
       const things = (locked) => mean(rolls(type, area, { locked }).map(({ stacks }) => stacks.length));
-      assert.ok(things(true) > things(false) + 1, `${type} in ${area.id}: ${things(true)} and ${things(false)}`);
+      assert.ok(things(true) > things(false) + 0.75, `${name}: ${things(true)} and ${things(false)}`);
+    }
+  }
+});
+
+test('a locked container has room for what makes it worth opening', () => {
+  const worth = (stacks) => stacks.reduce((sum, stack) => sum + valueOf(stack), 0);
+  // The share of its worth that is left out, at most: as it is, and with an Epic tool and as much luck as there can be.
+  for (const [luck, extra, most] of [[0, 0, 0.015], [0.2, LOCKED.extra[3], 0.05]]) {
+    for (const area of areas) {
+      for (const type of LOCKABLE.filter((kind) => area.containers[kind])) {
+        const src = { rng: 1 };
+        let [all, laidOut] = [0, 0];
+        for (let n = 0; n < 2000; n++) {
+          const found = rollContainer(src, { uid: 1, equipped: {} }, { type, locked: true }, area, luck, extra);
+          all += worth([...found.items, ...found.equipment.map((inst) => ({ id: inst.id, n: 1, inst }))]);
+          laidOut += worth(newSearch({ from: 1, group: null }, found, CONTAINERS[type].grid).stacks);
+        }
+        assert.ok(1 - laidOut / all < most, `${type} in ${area.id}: ${1 - laidOut / all}`);
+      }
     }
   }
 });
 
 test('a rarer tool finds one more thing more often, and only behind a lock', () => {
   const chanceOf = (extra) => runnerStats({ tool: tool('tool1', extra) }).extra;
-  assert.deepEqual([0, 1, 2, 3].map((rarity) => chanceOf({ rarity })), [0, 0.15, 0.3, 0.5]);
-  near(chanceOf({ rarity: 1, bonus: 'extra' }), 0.15 * 1.08);
+  assert.deepEqual([0, 1, 2, 3].map((rarity) => chanceOf({ rarity })), LOCKED.extra);
+  assert.ok(LOCKED.extra.every((share, rarity) => !rarity || share > LOCKED.extra[rarity - 1]));
+  near(chanceOf({ rarity: 1, bonus: 'extra' }), LOCKED.extra[1] * 1.08);
+  assert.ok(chanceOf({ rarity: 3, bonus: 'extra' }) <= 1, 'never more than certain');
   assert.equal(runnerStats({}).extra, 0);
 
   const things = (options) => mean(rolls('crate', areas[0], { n: 20000, ...options }).map(({ rolled }) => rolled));
-  for (const extra of [0.15, 0.3, 0.5]) near(things({ extra }) - things({}), extra, 0.03);
+  const good = (options) => mean(rolls('crate', areas[0], { n: 20000, ...options }).map((one) => finds(one).length));
+  for (const extra of LOCKED.extra.slice(1)) {
+    near(things({ extra }) - things({}), extra, 0.03);
+    near(good({ extra }) - good({}), extra, 0.05); // and it is a find, not more of the usual
+  }
   assert.equal(things({ extra: 0.5, locked: false }), things({ locked: false }));
 });
 

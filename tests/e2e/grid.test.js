@@ -331,7 +331,11 @@ atBothSizes('the page never shows what an unknown item is, also not in its text 
   assert.notDeepEqual(dull.order, rich.order);
   assert.equal(dull.order[0], rich.order[0], 'only the first is the same');
   assert.ok(dull.parts.length > 5);
-  assert.deepEqual(dull.parts, rich.parts);
+  // How fast a shape lights up does depend on its rarity: one that takes a while is a good sign. By the last of these the
+  // second has just begun, so only there its bar is left out.
+  const noBar = (html) => html.replace(/(class="scan" style="transform: scaleY\()[\d.]+/g, '$1');
+  assert.deepEqual(dull.parts.slice(0, -1), rich.parts.slice(0, -1));
+  assert.equal(noBar(dull.parts.at(-1)), noBar(rich.parts.at(-1)));
   assert.deepEqual(dull.places, rich.places);
 });
 

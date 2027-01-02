@@ -2,19 +2,31 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import B from '../../src/data/balance.js';
 import { GEAR } from '../../src/data/gear.js';
 import { ITEMS } from '../../src/data/items.js';
 import { total } from '../../src/sim/body.js';
 import { skillLevel } from '../../src/sim/skills.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { playCareer, practice } from '../../tools/careers.js';
-import { contents, prepare, SCENARIOS, simulate } from '../../tools/simulate.js';
+import { contents, loadingTime, prepare, SCENARIOS, simulate } from '../../tools/simulate.js';
 
 test('a scenario starts with its skills and health', () => {
   const state = prepare({ ...SCENARIOS.mid, levels: { loot: 3, pistol: 2 }, health: 0.7 });
   assert.equal(skillLevel(state.skills.loot, SKILLS.loot.first).level, 3);
   assert.ok(state.masteries.pistol > 0 && state.masteries.smg === 0);
   assert.ok(Math.abs(total(state.body) - 0.7) < 1e-9);
+});
+
+test('a scenario can have a better tool, and loading takes as long as its rounds do', () => {
+  assert.equal(prepare(SCENARIOS.midRareTool).equipped.tool.rarity, 2);
+  assert.equal(prepare(SCENARIOS.midTool).equipped.tool.rarity, 0);
+  // Two magazines and the gun's own, for an assault rifle and a pistol.
+  const byHand = 3 * (ITEMS.m_light.rounds * B.loadRound.light + ITEMS.m_pistol.rounds * B.loadRound.pistol);
+  const [untrained, mastered] = ['midUntrained', 'midMastered'].map((name) => loadingTime(SCENARIOS[name]));
+  assert.ok(untrained <= byHand + 1e-6 && untrained > byHand * 0.9, `${untrained} of ${byHand}`);
+  assert.ok(Math.abs(mastered - byHand * 0.6) < 0.1, `${mastered} of ${byHand}`);
+  assert.ok(simulate('mid', 5, 1).restSeconds > 0);
 });
 
 test('who is sent out hurt leaves as worn more often, and the share is measured', () => {

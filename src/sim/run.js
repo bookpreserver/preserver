@@ -164,6 +164,12 @@ function timeUp(run) {
   return run.timer <= EPSILON;
 }
 
+/**
+ * What the last phase took less than its whole ticks, as 0 or less, if it was one of `phases`. Added to the next of a row
+ * of short ones, or a little more speed would do nothing for them.
+ */
+const timeOver = ({ phase, timer }, ...phases) => (phases.includes(phase) ? Math.min(0, timer) : 0);
+
 /** A phase that takes a while, does something and moves on to what `then` says. */
 function timed(finish, then = decide) {
   return (state, events) => {
@@ -291,7 +297,8 @@ function startIdentifying(state) {
     return false;
   }
   const container = run.containers.find(({ id }) => id === run.search.from);
-  startPhase(run, 'identify', container ? text.searchingText(run.map, container) : text.SEARCHING_DROPS, identifyingTime(state));
+  const time = identifyingTime(state) + timeOver(run, 'open', 'identify');
+  startPhase(run, 'identify', container ? text.searchingText(run.map, container) : text.SEARCHING_DROPS, time);
   return true;
 }
 
@@ -477,9 +484,7 @@ function startRefill(state) {
   const { run } = state;
   const time = refillTime(state);
   if (time === null || (isPressed(state) && carriedGuns(state).some((gun) => hasShare(run.rig, gun, RULES.woundedLoad)))) return false;
-  // What the last round took less than its whole ticks goes to this one, or a little more speed would do nothing.
-  const over = run.phase === 'refill' ? Math.min(0, run.timer) : 0;
-  startPhase(run, 'refill', text.REFILLING, time + over);
+  startPhase(run, 'refill', text.REFILLING, time + timeOver(run, 'refill'));
   return true;
 }
 

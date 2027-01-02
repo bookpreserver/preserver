@@ -5,10 +5,11 @@ import B from '../src/data/balance.js';
 import { GUNS } from '../src/data/guns.js';
 import { ITEMS } from '../src/data/items.js';
 import { CONTAINERS, MAPS } from '../src/data/maps.js';
-import { CURVE, MASTERIES, SKILLS } from '../src/data/skills.js';
-import { penalties } from '../src/sim/body.js';
+import { CURVE, MASTERIES, MAX_LEVEL, SKILLS } from '../src/data/skills.js';
+import { penalties, restNeeded } from '../src/sim/body.js';
+import { carriedGuns } from '../src/sim/equipment.js';
 import { buy, equip, go, saveLoadout, unequip } from '../src/sim/home.js';
-import { loadAll } from '../src/sim/loading.js';
+import { loadAll, loadingLeft } from '../src/sim/loading.js';
 import { addToPack, rarityOf, valueOf } from '../src/sim/pack.js';
 import { RIG_TYPES } from '../src/sim/rig.js';
 import { stepRun } from '../src/sim/run.js';
@@ -28,8 +29,11 @@ const MID_PACK = { water: 2, beans: 2 };
 
 const MID_LEVELS = { loot: 2, mags: 2, strength: 2, endurance: 2, pistol: 1, shotgun: 1 };
 const MID = { level: 4, levels: MID_LEVELS, gear: ['arifle', 'pistol', ...MID_GEAR], rig: { ...MID_AMMO, ...MID_MEDS }, pack: MID_PACK };
+// Who goes to the Ministry vaults as soon as they open.
+const LATE_LEVELS = { loot: 7, mags: 8, strength: 6, endurance: 7, pistol: 4, smg: 1, rifle: 1, shotgun: 5, energy: 1 };
+const LATE = { ...MID, level: 12, levels: LATE_LEVELS, gear: ['arifle', 'pistol', 'helmet2', 'armor2', 'rig2', 'backpack2', 'boots2'] };
 
-/** Runs to measure. Without `gear`, the runner has the free kit. `levels` are the skills that careers have by then. */
+/** Runs to measure. Without `gear`, the runner has the free kit. `levels` are the skills that careers have by then, and `toolRarity` is for who has a better tool than the shop's. */
 export const SCENARIOS = {
   kit: { level: 1 },
   mid: MID,
@@ -40,6 +44,15 @@ export const SCENARIOS = {
   midAgain: { ...MID, health: B.againHealth },
   // Only the magazine in each gun, and no spare rounds.
   midOneMag: { ...MID, rig: MID_MEDS },
+  // What skills are worth: none at all, and every one that counts here at its last level.
+  midUntrained: { ...MID, levels: {} },
+  midMastered: { ...MID, levels: Object.fromEntries([...Object.keys(SKILLS), 'rifle', 'pistol'].map((id) => [id, MAX_LEVEL])) },
+  // What the right tool for the area they go to is worth. Without one, level 4 is `mid`.
+  midTool: { ...MID, gear: [...MID.gear, 'tool1'] },
+  midRareTool: { ...MID, gear: [...MID.gear, 'tool1'], toolRarity: 2 },
+  late: LATE,
+  lateTool: { ...LATE, gear: [...LATE.gear, 'tool3'] },
+  lateRareTool: { ...LATE, gear: [...LATE.gear, 'tool3'], toolRarity: 2 },
 };
 
 /** The points at which a skill or mastery reaches a level. */
@@ -75,7 +88,7 @@ export function stockFor(supplies) {
 }
 
 /** A runner at home who has bought, packed and loaded what the scenario lists, with these skill `levels` and share of `health`. */
-export function prepare({ level, gear = [], rig = {}, pack = {}, levels = {}, health = 1 }) {
+export function prepare({ level, gear = [], rig = {}, pack = {}, levels = {}, health = 1, toolRarity = 0 }) {
   const state = newState(1, 0);
   state.xp = xpAt(level);
   teach(state, levels);
@@ -87,11 +100,22 @@ export function prepare({ level, gear = [], rig = {}, pack = {}, levels = {}, he
     must(buy(state, id, 1));
     must(equip(state, state.equipment.at(-1).uid));
   }
+  if (toolRarity) state.equipped.tool.rarity = toolRarity;
   for (const { id, n } of asList(stockFor({ ...rig, ...pack }))) must(buy(state, id, n));
   must(saveLoadout(state, asList(rig), asList(pack)));
   loadAll(state);
   state.cash = 0;
   return state;
+}
+
+/** Seconds it takes at home to fill two spare magazines for each of the scenario's guns, and the ones in them, from empty. */
+export function loadingTime(scenario) {
+  const mags = scenario.gear.filter((id) => GUNS[id]).map((id) => `m_${GUNS[id].ammo}`);
+  const state = prepare({ ...scenario, rig: Object.fromEntries(mags.map((id) => [id, 2])) });
+  for (const { loaded } of carriedGuns(state)) loaded.rounds = 0;
+  state.filled = {};
+  for (const id of mags) state.items[`r_${ITEMS[id].ammo}`] = 1000;
+  return loadingLeft(state);
 }
 
 /** Whether nothing slows this runner's searching: no hurt arms and no heavy helmet. */
@@ -137,7 +161,7 @@ function offerGun(offers, src, { run, orders }, from) {
   offers.left += weight * left;
 }
 
-/** Plays the run that is under way to its end. Returns its summary, with the areas, fights and finds seen. */
+/** Plays the run that is under way to its end. Returns its summary, with the areas, fights and finds seen, and the seconds of `rest` they need. */
 export function playRun(state) {
   const { run } = state;
   const fights = [];
@@ -178,7 +202,7 @@ export function playRun(state) {
     }
   }
   const areas = AREAS.map((_, index) => run.containers.some(({ area, open }) => open && area === index));
-  return { ...state.last, areas, fights, notes };
+  return { ...state.last, areas, fights, notes, rest: Math.max(...Object.values(restNeeded(state.body))) };
 }
 
 /** A different seed for each run of a set. */
@@ -263,6 +287,7 @@ export function simulate(scenario, runs, seed) {
     killers: shares(dead.filter(({ death }) => death.by).map(({ death }) => death.by)),
     areas: Object.fromEntries(AREAS.map(({ place }, index) => [place, mean(results.map(({ areas }) => Number(areas[index])))])),
     kills: mean(results.map(({ kills }) => kills)),
+    restSeconds: mean(results.map(({ rest }) => rest)),
     fightSeconds: median(results.flatMap(({ fights }) => fights)),
   };
 }

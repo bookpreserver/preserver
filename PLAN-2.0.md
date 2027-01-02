@@ -1,10 +1,13 @@
 # Preserver 2.0 — plan
 
-Status: **step 1, the run, is built** on this branch, with [grid looting](docs/superpowers/specs/2026-12-28-grid-looting-design.md) on top. What it is and how it was checked: [CHANGELOG.md](CHANGELOG.md).
+Status: **step 1, the run, is built** on this branch, with [grid looting](docs/superpowers/specs/2026-12-28-grid-looting-design.md) and [skills and locks](docs/superpowers/specs/2026-12-29-skills-and-locks-design.md) on top. What it is and how it was checked: [CHANGELOG.md](CHANGELOG.md).
 
 | Step | Design | Status |
 |---|---|---|
 | 1 | [The run](docs/superpowers/specs/2026-12-28-the-run-design.md) | Built 2026-12-28 |
+| | [Grid looting](docs/superpowers/specs/2026-12-28-grid-looting-design.md) | Built 2026-12-29 |
+| | [Skills and locks](docs/superpowers/specs/2026-12-29-skills-and-locks-design.md) | Built 2027-01-02 |
+| | [Inner rooms](docs/superpowers/specs/2026-12-29-inner-rooms-design.md) | Designed, next |
 | 2 | [The chase](docs/superpowers/specs/2026-12-28-the-chase-design.md) | Designed, not built |
 | 3 | [The map opens up](docs/superpowers/specs/2026-12-28-the-map-opens-up-design.md) | Designed, not built |
 
