@@ -2,7 +2,7 @@
 
 import { GUNS } from '../src/data/guns.js';
 import { MASTERIES, SKILLS } from '../src/data/skills.js';
-import { change, OPEN_SLACK, SLACK } from './baseline.js';
+import { BEFORE_SKILLS, change, OPEN_SLACK, SLACK } from './baseline.js';
 import { BANDS } from './careers.js';
 import { winsByGun } from './guns.js';
 import { inThread } from './parallel.js';
@@ -27,6 +27,7 @@ export const minutes = (value) => `${value.toFixed(2)} min`;
 export const hours = (value) => `${value.toFixed(2)} h`;
 export const dollars = (value) => `$${value.toFixed(0)}`;
 export const seconds = (value) => `${value.toFixed(1)} s`;
+export const pace = (value) => `${value.toFixed(3)} s`;
 export const signed = (value) => `${value < 0 ? '' : '+'}${(value * 100).toFixed(1)}%`;
 
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
@@ -188,12 +189,18 @@ for (const [rate, slack] of Object.entries(OPEN_SLACK)) {
 }
 // Locks: who has no tool is where they were before there were any, and a tool is worth having.
 // [level, without a tool, with the right one, with a Rare one, what a run brought at commit a467173, before locks]
+// The task said $1,150 at level 12, but that is not from this scenario. Played at a467173 it brought $1,089 and $1,093.
 for (const [level, none, common, rare, before] of [[4, 'mid', 'midTool', 'midRareTool', 264], [12, 'late', 'lateTool', 'lateRareTool', 1100]]) {
   const gain = (than, tool) => (measured) => measured[tool].value / measured[than].value - 1;
   between(`money a run without a tool, against before locks, level ${level}`, [none], (measured) => measured[none].value / before - 1, -0.1, 0.1, signed);
   atLeast(`money a run with the right tool, level ${level}`, [none, common], gain(none, common), 0.1, signed);
   atLeast(`money a run with a Rare tool against a Common one, level ${level}`, [common, rare], gain(common, rare), 0.03, signed);
 }
+
+// Looting is no slower than before skills and locks, when tools sped it up, and run again turns back no more often.
+atMost('seconds for each thing found, without a tool', ['careers'], ({ careers }) => careers.pace.noTool, BEFORE_SKILLS.pace.noTool, pace);
+atMost('seconds for each thing found, with a tool', ['careers'], ({ careers }) => careers.pace.tool, BEFORE_SKILLS.pace.tool, pace);
+atMost('run again ended as worn', ['midAgain'], ({ midAgain }) => midAgain.leaving.worn ?? 0, BEFORE_SKILLS.worn, percent);
 
 atMost(
   'loading two spare magazines per gun, as a share of healing from a run', ['mid'], ({ mid }) => loadingTime(SCENARIOS.mid) / mid.restSeconds, 1 / 3, percent,

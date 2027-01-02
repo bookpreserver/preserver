@@ -273,13 +273,14 @@ function play(state, { target = Infinity, minutes = MAX_MINUTES, type, watch = (
     const waited = setOff(state, empty);
     watch(state);
     const levels = levelsOf(state);
+    const hasTool = Boolean(state.equipped.tool);
     const result = playRun(state);
     const { out, seconds: length, areas, kills, death } = result;
     empty = out && !kills && !areas.some(Boolean);
     if (areas.some(Boolean)) player.area = areas.lastIndexOf(true);
     seconds += waited + length;
     const points = { ...state.skills, ...state.masteries };
-    log.push({ ...result, waited, level, levels, empty, cause: death?.cause, minutes: seconds / 60, points });
+    log.push({ ...result, waited, level, levels, hasTool, empty, cause: death?.cause, minutes: seconds / 60, points });
     for (const now = levelOf(state.xp).level; level < now;) reached[++level] = { run: log.length, minutes: seconds / 60 };
   }
   return { reached, log };
@@ -347,6 +348,15 @@ function bandOf(runs, [from, to]) {
 
 const playAll = (count, seed, target) => Array.from({ length: count }, (_, n) => playCareer(seedOf(seed, n), target));
 
+/** Seconds of opening and identifying for each thing in a container, in runs without a tool and with one. */
+export function paceOf(runs) {
+  const pace = (wanted) => {
+    const containers = runs.filter(({ hasTool }) => hasTool === wanted).flatMap(({ notes }) => notes.containers);
+    return mean(containers.map(({ seconds }) => seconds)) / mean(containers.map(({ stacks }) => stacks));
+  };
+  return { noTool: pace(false), tool: pace(true) };
+}
+
 /** The first run in which a career found something Rare or better, or Infinity if none did. */
 function firstRareRun({ log }) {
   const run = log.findIndex(({ notes }) => notes.finds.slice(RARE).some(Boolean));
@@ -385,6 +395,7 @@ export function careers(count, seed) {
       const those = runs.filter((run) => run.level === now);
       return [now, Object.fromEntries(Object.keys(ALL_SKILLS).map((id) => [id, mean(those.map(({ levels }) => levels[id]))]))];
     })),
+    pace: paceOf(runs),
     turnedBack: runs.filter((run) => run.empty).length,
     survival: mean(runs.map(({ out }) => Number(out))),
     stalled: all.filter(({ reached }) => !reached[LAST_LEVEL]).length,

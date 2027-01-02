@@ -32,6 +32,13 @@ export const BASELINE = {
 /** Open time, resting included, at which the median career reached these levels. */
 export const PACE_BEFORE = { level4Minutes: 24.3, level12Hours: 5.43 };
 
+/**
+ * The game before skills and locks, commit f55ed9a: seconds of opening and identifying for each thing found, in careers
+ * without a tool and with one, and the share of runs that end as worn for who is sent out at 70% health. Averages over
+ * seeds 1, 2 and 3, each with 200 careers to level 16 (1.185 to 1.194 and 1.120) and 5,000 runs (55 to 57%).
+ */
+export const BEFORE_SKILLS = { pace: { noTool: 1.191, tool: 1.120 }, worn: 0.561 };
+
 /** What is compared with it. Finds and equipment count also when they were left behind or lost. */
 const RATES = {
   money: ({ valuePerHour }) => valuePerHour,

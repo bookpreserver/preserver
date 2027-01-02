@@ -8,7 +8,7 @@ import { ITEMS } from '../../src/data/items.js';
 import { total } from '../../src/sim/body.js';
 import { skillLevel } from '../../src/sim/skills.js';
 import { SKILLS } from '../../src/data/skills.js';
-import { playCareer, practice } from '../../tools/careers.js';
+import { paceOf, playCareer, practice } from '../../tools/careers.js';
 import { contents, loadingTime, prepare, SCENARIOS, simulate } from '../../tools/simulate.js';
 
 test('a scenario starts with its skills and health', () => {
@@ -57,6 +57,18 @@ test('the player of a career waits until every magazine is full, and wears a too
   });
   assert.ok(trips > 5);
   assert.ok([...tools].every((id) => GEAR[id].opens) && tools.has('tool1'), [...tools].join());
+});
+
+test('how long a find takes is measured apart for runs with and without a tool', () => {
+  const run = (hasTool, ...containers) => ({ hasTool, notes: { containers } });
+  const log = [
+    run(false, { stacks: 4, seconds: 6 }, { stacks: 2, seconds: 3 }),
+    run(true, { stacks: 5, seconds: 5 }),
+    run(true, { stacks: 5, seconds: 7 }), run(true),
+  ];
+  assert.deepEqual(paceOf(log), { noTool: 1.5, tool: 1.2 });
+  const played = playCareer(3, 7).log;
+  assert.ok(played.some(({ hasTool }) => hasTool) && played.some(({ hasTool }) => !hasTool));
 });
 
 test('a mastery is practised with one type of gun, to all its levels', () => {

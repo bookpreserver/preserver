@@ -31,15 +31,15 @@ In 300 simulated free-kit runs, 70% of the time went on searching. A basic conta
 3. As soon as an item is known, it moves to the backpack or rig, or stays behind and is dimmed.
 4. When everything is known, they move on.
 
-**Times (call)**, before tools, gear and arm injuries, which still change them:
+**Times (call)**, before tools, gear and arm injuries, which still change them (changed on 2027-01-02 with skills and locks; in brackets what it was. Since then tools no longer change them, and the Loot speed skill does):
 
 | Step | Seconds |
 |---|---|
 | Opening | 1.5 |
-| Common, Uncommon | 0.8 |
-| Rare | 1.2 |
-| Epic | 1.8 |
-| Legendary | 2.5 |
+| Common, Uncommon | 0.75 (0.8) |
+| Rare | 1.1 (1.2) |
+| Epic | 1.7 (1.8) |
+| Legendary | 2.4 (2.5) |
 
 - Containers hold 3 to 6 items, safes and lockers the best of them. Now and then one is nearly empty. A typical container takes 5 to 10 seconds. **(call)**
 - The longer wait for something rare is part of the fun: a dark shape that takes a while is a good sign.
@@ -155,7 +155,7 @@ Retuned with the simulator, so faster looting doesn't break the rest:
 - Money and XP per hour at each level stay within 15% of what they were before this change, per hour of running and per hour the game is open, which counts resting at home. Each run pays less, because it is shorter.
 - Rare and better finds per hour of running stay within 25% of what they were, and so do guns and gear. At levels 1-3 "The first Rare comes early", below, replaces this for Rare and better finds.
 - **Walking is faster:** 4.5 units per second instead of 3.2 (changed on 2026-12-29 at the user's request: "Walking could be faster"). Walking went from 29 to 46% of a run down to 24 to 38%, and runs got 12 to 16% shorter, the next rule included.
-- **Leaving when worn down** (added on 2026-12-29): a runner below 85% health who has used up every medkit they packed takes on less danger, 0.6 instead of 1. They don't choose an area above that. If they get worn down in the middle of one they go home, even if a safer area is open. Fights and searches are finished first. It doesn't apply to a runner who packed no medkit, such as with the free kit, or with "head out when hurt" off. The game says "Heading out: hurt and out of medkits", and the map labels an area they stay out of only for this "Too dangerous while hurt".
+- **Leaving when worn down** (added on 2026-12-29): a runner below 85% health who has used up every medkit they packed takes on less danger, 0.7 instead of 1 (0.6 until 2027-01-02). They don't choose an area above that. If they get worn down in the middle of one they go home, even if a safer area is open. Fights and searches are finished first. It doesn't apply to a runner who packed no medkit, such as with the free kit, or with "head out when hurt" off. The game says "Heading out: hurt and out of medkits", and the map labels an area they stay out of only for this "Too dangerous while hurt".
 - **The first Rare comes early:** in run 3 or 4 for the median career, and at most 12% of careers reach level 4 without one (added on 2026-12-29 at the user's request: "I'm level 4 and have only ran into uncommons no rares yet"). About half had none before. ValuMart and the gallery hold more Rares, mostly fancy food and wine. Measured: run 3, and 10.7%. This outranks the baseline at levels 1-3, where Rare and better finds are now 3.4 times as frequent per hour.
 - An upgrade is no trap: with the medium backpack, survival is at most 5 points below the small one and a run brings at least as much (added on 2026-12-29).
 - Backpacks keep the sizes in section 5.

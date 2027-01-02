@@ -9,7 +9,7 @@ The runner gets better at what they do, handles guns more like real ones, and so
 - **A Skills tab** with four skills and seven weapon masteries, 20 levels each. They grow with use, are kept on death, and a level counts at once. The run summary lists the levels gained.
 - **Skills at level 20:** Loot speed searches 25% faster, Mag loading loads 40% faster, Strength takes away 30% of what gear slows, and Endurance walks 10% faster and uses 15% less food and water.
 - **Masteries at level 20,** for one type of gun: 20% faster reloads, 5 points better aim, half the recoil.
-- **Pace:** the first level takes 1 to 3 runs, level 10 about 8 to 11 hours of open play, level 20 about 42 to 52.
+- **Pace:** the first level takes 1 to 3 runs, level 10 about 8 to 11 hours of open play, level 20 about 41 to 55.
 - **They help a little, not a lot.** With everything at level 20, a level 4 runner survives 1 to 2 points more often than with nothing.
 
 ### Guns
@@ -24,47 +24,49 @@ The runner gets better at what they do, handles guns more like real ones, and so
 - **About 1 in 5** crates, lockers, registers, file cabinets, safes and display cases has a padlock. Without the right tool the runner walks past.
 - **Tools open locks** and no longer speed up searching. The pry bar opens crates and lockers, lockpicks open registers and file cabinets, the cutter opens safes and display cases.
 - **A lock is always worth it:** at least one find that is Uncommon or better on top of the usual, three in the Depot. A better tool often finds a Rare thing more: 20% of the time with an Uncommon tool, 60% with a Rare one, 90% with an Epic one.
-- **What a tool is worth:** the right one brings 11 to 13% more money a run at level 4 and 13 to 14% more at level 12.
+- **What a tool is worth:** the right one brings 12 to 13% more money a run at level 4 and 13 to 14% more at level 12.
 
 ### Other changes
 
-- **Looting is quicker again.** In simulated careers each thing takes 1.13 seconds on average, where it was 1.16 before this step. Without a tool it is 1.07 instead of 1.19. With one it is 1.17 instead of 1.13, as tools no longer speed up searching and rarer things take longer.
-- **Enforcers and riot troopers cause 40% fewer bleeds,** hounds and shield contractors somewhat fewer. The new gun rules had made runs without meds deadlier. Now 71% get out again, where it was 72% before this step and 66% in between.
+- **Looting is quicker again.** In simulated careers each thing takes 1.12 seconds on average, where it was 1.16 before this step. Without a tool it is 1.07 instead of 1.19. With one it is 1.16 instead of 1.12, as tools no longer speed up searching and rarer things take longer.
+- **Enforcers and riot troopers cause 40% fewer bleeds,** hounds and shield contractors somewhat fewer. The new gun rules had made runs without meds deadlier. Now 70% get out again, where it was 72% before this step and 66% in between.
 - **The Ministry vaults** have guards in threes, and less scrap among the loot.
-- **The Depot** has fewer cheap Rares and more dear ones. ValuMart has slightly more Rares: 10% of careers reach level 4 without one.
-- **Run again** turns back less often. A hurt runner who used up their medkits takes on a little more danger than before.
+- **The Depot** has fewer Rare and rarer things lying about, as its locked containers now hold several sure finds. ValuMart has slightly more Rares: 10% of careers reach level 4 without one.
+- **Run again** still turns back a little more often than before this step: a level 4 runner sent out at 70% health turns back as worn in 60% of runs, where it was 56%. The new gun rules had made it 67%, so a hurt runner who used up their medkits now takes on a little more danger.
 
 ### Balance targets that are missed
 
-There are 169 targets. 27 are missed and 3 more are too close to call. The balance tests list them, and fail if one of them moves. Measured with 5,000 runs of each set runner and 600 careers, and checked with as many others. Figures for levels 11 to 16 vary most: three of the misses at levels 13-16 (money, Rare finds and XP per open hour) are within their limits with the others.
+There are 172 targets. 26 are missed and 2 more are too close to call. The balance tests list them, and fail if one of them moves. Measured with 5,000 runs of each set runner and 600 careers, and checked with as many others. Figures for levels 11 to 16 vary most.
 
 | Target | Wanted | Measured |
 |---|---|---|
-| Level 4 runner with shop gear gets out alive | 75 to 85% | 93.5% |
+| Level 4 runner with shop gear gets out alive | 75 to 85% | 93.3% |
 | Run length, free kit | 2.5 to 4 min | 1.66 min |
-| Run length, level 4 runner with shop gear | 2.5 to 4 min | 2.30 min |
-| Run length, levels 1-3 and 4-6 | 2.5 to 4 min | 2.19 and 2.29 min |
+| Run length, level 4 runner with shop gear | 2.5 to 4 min | 2.32 min |
+| Run length, levels 1-3 and 4-6 | 2.5 to 4 min | 2.19 and 2.30 min |
 | Level 4 reached | 20 to 40 min | 18.2 min |
-| Runs that open something in the Depot, levels 7-10 | at least 25% | 19.6% |
-| Runs ended by a full medium backpack | 20 to 60% | 3.5% |
-| Found guns left behind, medium backpack | at least 10% | 2.1% |
-| Money per hour of running, levels 7-10, 11-12 and 13-16 | within 15% of before | 21%, 73% and 19% more |
-| XP per hour of running, levels 7-10, 11-12 and 13-16 | within 15% of before | 20%, 40% and 28% more |
-| Rare or better finds per hour of running, levels 4-6, 7-10, 11-12 and 13-16 | within 25% of before | 52%, 79%, 118% and 33% more |
-| Money and XP per open hour, levels 11-12 | within 15% of before | 55% and 26% more |
-| XP per open hour, levels 13-16 | within 15% of before | 18% more |
+| Runs that open something in the Depot, levels 7-10 | at least 25% | 17.4% |
+| Runs ended by a full medium backpack | 20 to 60% | 2.7% |
+| Found guns left behind, medium backpack | at least 10% | 1.6% |
+| Money per hour of running, levels 11-12 | within 15% of before | 47% more |
+| XP per hour of running, levels 7-10, 11-12 and 13-16 | within 15% of before | just over 15%, 30% and 16% more |
+| Rare or better finds per hour of running, levels 4-6, 7-10 and 11-12 | within 25% of before | 40%, 51% and 79% more |
+| Guns found per hour of running, levels 7-10 | within 25% of before | 26% fewer, 21% with the other careers |
+| Money and XP per open hour, levels 11-12 | within 15% of before | 30% and 15.5% more |
+| Seconds for each thing found, with a tool | no more than before, 1.12 | 1.16 |
+| Run again turned back as worn | no more than before, 56% | 60% |
 | Money a run without a tool, level 12, against before locks | within 10% | 13% less |
 | What a Rare tool adds to a Common one, level 12 | at least 3% | 2.3% |
 | Guns that are the best choice somewhere | all 16 | 15, never the SMG |
 | First level of Strength, and of Assault rifles | in 1 to 2 runs | 3 runs |
 
-**Too close to call:** the medium backpack costs 4.7 points of survival, where at most 5 are wanted. XP per open hour at levels 4-6 is 14.8% lower, against a limit of 15%. A Rare tool adds 4.5% at level 4, and 2.8% on other seeds, where at least 3% is wanted.
+**Too close to call:** at levels 13-16, 25.8% of runs open something in the Ministry vaults, where at least 25% is wanted. XP per open hour at levels 4-6 is 15.0% lower, against a limit of 15%. Within its limit on both sets, but not by much: without a tool a run at level 4 brings 9% less than before locks, where at most 10% is wanted.
 
-**Met now,** and missed before the tuning: run length with the medium backpack, runs ended by low ammo, being shot as the main cause of death, and guns found at levels 7-10.
+**Met now,** and missed before the tuning: run length with the medium backpack, runs ended by low ammo, and being shot as the main cause of death.
 
 **Why the SMG is never the best choice:** strong enough for that, one with mastery at level 20 would beat an assault rifle without any, and a mastered gun may not beat one two steps up.
 
-**Why levels 11-12 earn so much more:** tools that are worth having and dearer Rares in the Depot bring money sooner, so runners are equipped for the Ministry vaults as soon as those open at level 12. One run there is worth several elsewhere. Less would mean weaker tools or poorer vaults.
+**Why levels 11-12 earn more:** mostly the sure finds in locked containers and the extra Rare from better tools. After that, enforcers and riot troopers cause fewer bleeds, so runners get into the Ministry vaults more often, where one run is worth several elsewhere. At levels 11-12 an hour of running brings 47% more money, 30% more XP and 79% more Rare finds than before, and 59%, 35% and 92% with the other runs. Setting all of this step's tuning back still left money 16 to 29% up. To limit it, the Depot's other Rare and rarer loot was cut by a fifth. Before that cut it was 73%, 40% and 118%.
 
 ## 2.0.0, grid looting (2026-12-29)
 

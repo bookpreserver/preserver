@@ -44,9 +44,9 @@ export const MAPS = {
         finds: 3,
         loot: {
           cloth: 513, sardines: 170, wire: 140, beans: 65, cseed: 54, scrapm: 20, spud: 11.2, water: 8, fuel: 3, rice: 1.79, oats: 9, paper: 3, gparts: 12, powder: 10,
-          tseed: 7.55, tea: 5.07, coffee: 5.07, spam: 7.55, tomato: 5.07, mre: 5.07, chems: 2.53, news: 1.01, poetry: 1.01, chem: 1.01, manual: 1.01, cookbook: 1.01, choc: 5, honey: 6,
-          spices: 8, kevf: 6.08, berryr: 4.89, herbs: 4.89, wine: 1.9, cheese: 1.14, gel: 3.2, history: 2.2, encyc: 2.2, samizdat: 2.2, shakes: 2.2, origin: 2.2, press: 1.5, orange: 1.05,
-          seeds: 1.85, saffron: 2.1, firsted: 1.05, gray: 1.05, whisky: 0.352, diary: 0.203, gutenberg: 0.203,
+          tseed: 7.55, tea: 5.07, coffee: 5.07, spam: 7.55, tomato: 5.07, mre: 5.07, chems: 2.53, news: 1.01, poetry: 1.01, chem: 1.01, manual: 1.01, cookbook: 1.01, choc: 4, honey: 4.8,
+          spices: 6.4, kevf: 4.9, berryr: 3.9, herbs: 3.9, wine: 1.5, cheese: 0.9, gel: 2.6, history: 1.75, encyc: 1.75, samizdat: 1.75, shakes: 1.75, origin: 1.75, press: 1.2, orange: 0.85,
+          seeds: 1.5, saffron: 1.7, firsted: 0.85, gray: 0.85, whisky: 0.28, diary: 0.16, gutenberg: 0.16,
         },
         guards: [7, 7, 2, 2, { enforcer: 6, riot: 0.3 }],
       },

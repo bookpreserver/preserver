@@ -74,7 +74,7 @@ About 1 in 5 containers of the six kinds below is locked, with a padlock on the 
 | Lockpicks | Registers, file cabinets |
 | Cutter | Safes, display cases |
 
-- A locked container holds what an unlocked one of its kind does, and on top of that one find that is Uncommon or better, three in the Depot. A find is loot, never a med or a magazine. (Changed while building; it was at least one Uncommon or better among more things.)
+- A locked container holds what an unlocked one of its kind does, and on top of that one find that is Uncommon or better, three in the Depot. A find is loot, never a med or a magazine. (Changed while building; it was at least one Uncommon or better among more things.) Its grid can leave out a small share of what it is worth: at most 1.5% of each kind in each area on average, and 5% with an Epic tool and the most luck there is. **(call)**
 - Without the right tool the runner walks past; the map keeps the padlock. Everything unlocked opens without a tool.
 - Tools no longer change searching time. A rarer tool has a better chance of one extra item from a lock, a Rare one: 20% with an Uncommon tool, 60% with a Rare one, 90% with an Epic one.
 - An area where all that is left is locked counts as done.
@@ -102,7 +102,8 @@ Save version 3. Versions 1 and 2 load: skills start at 0; magazines in storage a
 - **The container with ValuMart's sure drink is never locked,** or a thirsty runner without a tool could not get at it.
 - **On a run only magazines of carried guns are loaded.** At home every magazine is, those of the loadout first.
 - **Time left over carries on.** A skill level that takes less than a tenth of a second off one item still counts, as the rest goes to the next one.
-- **Fewer bleeds.** With rounds loaded by hand, slower empty reloads and recoil, fewer runners without meds got out: 66% against 72% before. Faster loading did not help, nor did weaker guards, as the runner then goes further. What kills them is bleeding. Enforcers and riot troopers now cause 40% fewer bleeds, and it is 71% again. Hounds and shield contractors cause fewer too, so that the Directorate still causes at least twice as many.
+- **Fewer bleeds.** With rounds loaded by hand, slower empty reloads and recoil, fewer runners without meds got out: 66% against 72% before. Faster loading did not help, nor did weaker guards, as the runner then goes further. What kills them is bleeding. Enforcers and riot troopers now cause 40% fewer bleeds, and it is 70% again. Hounds and shield contractors cause fewer too, so that the Directorate still causes at least twice as many.
 - **A hurt runner out of medkits** now takes on areas up to 0.7 of the danger limit, from 0.6. Someone sent out again at 70% health had turned back as worn in two runs out of three.
-- **Tools, as measured:** without one a run brings what it did before locks at level 4, and 13% less at level 12. The right tool brings 11 to 13% more at level 4 and 13 to 14% at level 12. A Rare tool adds 3 to 5% to that at level 4 and 2% at level 12.
+- **Tools, as measured:** without one a run brings 9% less than before locks at level 4, and 13 to 14% less at level 12. The right tool brings 12 to 13% more at level 4 and 13 to 14% at level 12. A Rare tool adds 5% to that at level 4 and 2% at level 12.
+- **Fewer Rares in the Depot.** Its locked containers hold three sure finds, so what it holds of Rare and better loot otherwise was cut by a fifth. Income and Rare finds at levels 7 to 16 had gone far past their limits.
 - **The SMG stays as it was,** though it is the best choice nowhere. Strong enough for that, one with mastery at level 20 would beat an assault rifle without any.
