@@ -16,7 +16,7 @@ export const SKILLS = {
   loot: { name: 'Loot speed', text: 'Identifying items', first: 33, max: { search: 0.25 } },
   // `load`: less time per round.
   mags: { name: 'Mag loading', text: 'Loading rounds into magazines', first: 22, max: { load: 0.4 } },
-  // `slow`: less slowdown from gear.
+  // `slow`: less walking slowdown from gear.
   strength: { name: 'Strength', text: 'Walking slowed by gear or with a nearly full backpack', first: 15, max: { slow: 0.3 } },
   // `walk`: added walking speed. `drain`: less food and water used.
   endurance: { name: 'Endurance', text: 'Walking', first: 50, max: { walk: 0.1, drain: 0.15 } },

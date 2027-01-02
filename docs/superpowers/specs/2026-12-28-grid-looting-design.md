@@ -31,7 +31,7 @@ In 300 simulated free-kit runs, 70% of the time went on searching. A basic conta
 3. As soon as an item is known, it moves to the backpack or rig, or stays behind and is dimmed.
 4. When everything is known, they move on.
 
-**Times (call)**, before tools, gear and arm injuries, which still change them (changed on 2027-01-02 with skills and locks; in brackets what it was. Since then tools no longer change them, and the Loot speed skill does):
+**Times (call)**, before gear and arm injuries, which still change them (changed on 2027-01-02 with skills and locks; in brackets what it was. Since then tools no longer change them, and the Loot speed skill does):
 
 | Step | Seconds |
 |---|---|

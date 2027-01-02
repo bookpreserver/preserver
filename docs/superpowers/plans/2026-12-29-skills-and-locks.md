@@ -19,7 +19,7 @@
 - The runner makes all decisions. No new manual controls during a run.
 - 20 levels per skill and mastery, from 0. Kept on death. A level counts at once.
 - A boost grows evenly per level: `level / 20` of the figure at level 20.
-- Numbers at level 20: Loot speed 25% faster opening and identifying; Mag loading 40% faster per round; Strength 30% less slowdown from gear; Endurance 10% faster walking and food and water drain 15% slower; a mastery, for its type only, 20% faster reloads, 5 points better aim, 50% less recoil.
+- Numbers at level 20: Loot speed 25% faster opening and identifying; Mag loading 40% faster per round; Strength 30% less walking slowdown from gear; Endurance 10% faster walking and food and water drain 15% slower; a mastery, for its type only, 20% faster reloads, 5 points better aim, 50% less recoil.
 - An empty reload takes 25% longer. About 1 in 5 crates, lockers, registers, cabinets, safes and cases is locked.
 - Plain names. All text is readable and nothing jumps at 360, 375 and 1280 px.
 - No approved balance target or limit changes. A miss is listed in `MISSED` or `TOO_CLOSE` with its figure.

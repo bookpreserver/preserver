@@ -22,7 +22,7 @@ import { addToRig, hasShare, loadRound, lowAmmo, nextRefill, nextSwap, rigStacks
 import { next } from './rng.js';
 import { identifyingTime, isUnderWay, newSearch, openingTime, searchTime } from './search.js';
 import { boost, handlingOf, liftedSlow, train } from './skills.js';
-import { buildWorld, danger, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
+import { buildWorld, danger, hasRounds, pathLength, pathOffset, pathPoint, rollContainer, rollDrops } from './world.js';
 import { findWay, follow, isAtExit, isQuiet, lengthOf, metOn, nearOf, staysFree, watching } from './wayOut.js';
 import { gainXp, levelOf } from './xp.js';
 
@@ -488,9 +488,18 @@ function startRefill(state) {
   return true;
 }
 
+/**
+ * Loads a round. Whoever set out with nothing to fire was judged as bare-handed, so if that changes before they have
+ * chosen an area, the areas are judged again. After that it would change who notices them in the middle of an area.
+ */
 function finishRefill(state, events) {
-  const loaded = loadRound(state.run.rig, carriedGuns(state));
+  const { run } = state;
+  const guns = carriedGuns(state);
+  const ready = () => guns.filter((gun) => hasRounds(run.rig, gun)).length;
+  const before = ready();
+  const loaded = loadRound(run.rig, guns);
   if (!loaded) return; // in older saves, from when magazines for other guns were filled too
+  if (run.area === null && !run.leaving && ready() > before) updateSkipped(state);
   events.push({ type: 'loaded', ...loaded });
   trainOn(state, 'mags', 1, events);
 }

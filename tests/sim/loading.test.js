@@ -755,3 +755,45 @@ test('a run saved before it was noted what the guns held ends with a sound summa
   assert.equal(plain.items.m_light, 2);
   assert.equal(plain.filled.m_light.reduce((sum, n) => sum + n, 0) + plain.equipped.primary.loaded.rounds + plain.items.r_light, 30 + loaded + 1);
 });
+
+/** Just set out with an empty SMG, empty magazines and loose rounds. */
+function emptyHanded(seed) {
+  const state = home({ worn: ['smg', 'rig1'], rounds: { smg: 0 }, items: { m_pistol: 2, r_pistol: 90 }, rig: { m_pistol: 2, r_pistol: 60 }, seed });
+  assert.ok(go(state, 'blocks').ok);
+  return state;
+}
+const dangers = ({ run }) => Object.values(run.skipped).filter((why) => why !== 'level');
+
+test('with the first round in, nobody is judged as bare-handed any more', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const state = emptyHanded(seed);
+    assert.ok(dangers(state).length, 'bare hands are too weak');
+    while (!stepRun(state).some(({ type }) => type === 'loaded')) assert.ok(dangers(state).length);
+    assert.equal(state.run.area, null, 'still loading at the exit');
+    assert.deepEqual(dangers(state), [], `seed ${seed}`);
+  }
+});
+
+test('that goes the same through a save at every tick', () => {
+  const state = emptyHanded(3);
+  let other = structuredClone(state);
+  for (let ticks = 0; state.run && ticks < 3000; ticks++) {
+    other = JSON.parse(JSON.stringify(other));
+    assert.deepEqual(stepRun(other), stepRun(state));
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(other)), JSON.parse(JSON.stringify(state)));
+});
+
+test('loading further on leaves the areas as they were judged, however hurt the runner is by now', () => {
+  const state = emptyHanded(1);
+  while (state.run.area === null) stepRun(state);
+  const { run, equipped, body } = state;
+  equipped.primary.loaded.rounds = 0;
+  for (const stack of rigStacks(run.rig)) if (stack.rounds) stack.rounds = stack.rounds.map(() => 0);
+  addToRig(run.rig, 'r_pistol', 30);
+  body.parts.chest.hp = 35;
+  Object.assign(run, { phase: 'refill', timer: 0 });
+  const before = structuredClone(run.skipped);
+  assert.ok(stepRun(state).some(({ type }) => type === 'loaded'));
+  assert.deepEqual(run.skipped, before);
+});

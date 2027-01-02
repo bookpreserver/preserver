@@ -422,10 +422,47 @@ atAllSizes('a tool is shown by what it opens, on its tile and in storage', () =>
   const details = page.locator('#storage .details');
   assert.deepEqual(await details.locator('.stat').evaluateAll((nodes) => nodes.map((node) => [...node.children].map((part) => part.textContent))), [
     ['Opens', 'registers, file cabinets', '◆ other locks, worn: crates, lockers'],
-    ['Extra item', '22% chance', '▲ better, worn: None'],
+    ['Extra Rare from locks', '22% chance', '▲ better, worn: None'],
   ]);
   assert.doesNotMatch(await details.textContent(), /search/i);
 });
+
+for (const width of [320, 360, 1280]) {
+  test(`the stats of a better tool fit its tile and its details (${width})`, async () => {
+    const { page, close, problems } = await open({ width, height: 800, state: game((state) => {
+      state.equipped.tool = makeGear(state, state, 'tool2', 3);
+      state.equipment.push(makeGear(state, state, 'tool3', 3));
+    }) });
+    /** The texts of these nodes that stick out of them or run into the one beside them. */
+    const spills = (nodes) => nodes.evaluateAll((rows) => rows.filter((row) => {
+      const inside = row.getBoundingClientRect();
+      const boxes = [...row.children].filter((part) => part.textContent).map((part) => {
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        return range.getBoundingClientRect();
+      });
+      const isOut = boxes.some(({ left, right }) => left < inside.left - 1 || right > inside.right + 1);
+      const isOver = boxes.some((a, i) => boxes.slice(i + 1).some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 2 && b.bottom > a.top + 2));
+      return isOut || isOver;
+    }).map((row) => row.textContent));
+    try {
+      await page.evaluate(() => document.fonts.ready);
+      const tile = page.locator('button.slot').filter({ hasText: /^Tool/ });
+      assert.match(await tile.textContent(), /Extra Rare from locks.*97% chance/);
+      assert.deepEqual(await spills(tile.locator('.slot-stat')), []);
+      await tab(page, 'Storage');
+      await button(page, /^Epic Cutter/).click();
+      const stats = page.locator('#storage .details .stat');
+      assert.equal(await stats.count(), 2);
+      assert.deepEqual(await spills(stats), []);
+      await seen(page.getByText('Finds an extra Rare in locks more often'));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(problems, []);
+    } finally {
+      await close();
+    }
+  });
+}
 
 atAllSizes('gear says how much it slows this runner down, with their strength', () => ({ state: game((state) => {
   state.xp = levelXp(12);

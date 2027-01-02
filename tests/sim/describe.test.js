@@ -53,7 +53,7 @@ test('gear stats read as plain words', () => {
   assert.deepEqual(texts(item('boots2')), { 'Leg fractures': '50% fewer' });
   assert.deepEqual(texts(item('boots3')), { 'Heavy gear': 'No slowdown' });
   assert.deepEqual(texts(item('tool1')), { Opens: 'crates, lockers' });
-  assert.deepEqual(texts(item('tool3', { rarity: 2 })), { Opens: 'safes, display cases', 'Extra item': '60% chance' });
+  assert.deepEqual(texts(item('tool3', { rarity: 2 })), { Opens: 'safes, display cases', 'Extra Rare from locks': '60% chance' });
 });
 
 test('every gun and piece of gear has at least one stat, and rarity shows in them', () => {
@@ -71,7 +71,7 @@ test('glance picks two or three short stats, with the full words beside them', (
   assert.deepEqual(rows('armor3'), [['Damage stopped', '75%'], ['Covers', 'all but head'], ['Walking', '20% slower']]);
   assert.deepEqual(rows('rig3'), [['Space', '4×5'], ['Reloading', '20% slower']]);
   assert.deepEqual(rows('boots2'), [['Leg fractures', '50% fewer']]);
-  assert.deepEqual(rows('tool2', { rarity: 1 }), [['Opens', 'registers, file cabinets'], ['Extra item', '20% chance']]);
+  assert.deepEqual(rows('tool2', { rarity: 1 }), [['Opens', 'registers, file cabinets'], ['Extra Rare from locks', '20% chance']]);
 
   assert.equal(glance(item('pump')).said, 'Damage: 7 times 8 pellets. Fire rate: 1 shot a second. Accuracy: 58%.');
   assert.equal(glance(item('rig3')).said, 'Rig space: 20 squares, 4 by 5. Reloading: 20% slower.');
@@ -163,13 +163,27 @@ test('a row says what comes at level 0, and what there is from then on', () => {
   assert.equal(now('loot', 0), 'Up to 25% faster searching');
   assert.equal(now('loot', 10), '12.5% faster searching');
   assert.equal(now('mags', 5), '10% faster loading');
-  assert.equal(now('strength', 20), '30% less slowdown from gear');
+  assert.equal(now('strength', 20), '30% less walking slowdown from gear');
   assert.equal(now('endurance', 20), '10% faster walking and 15% less food and water used');
   assert.equal(now('smg', 0), 'Up to 20% faster reloads, +5% accuracy and 50% less recoil');
   assert.deepEqual([1, 2, 4].map((level) => now('smg', level)), [
-    '1% faster reloads, +0.25% accuracy and 2.5% less recoil', '2% faster reloads, +0.5% accuracy and 5% less recoil',
+    '1% faster reloads, +0.3% accuracy and 2.5% less recoil', '2% faster reloads, +0.5% accuracy and 5% less recoil',
     '4% faster reloads, +1% accuracy and 10% less recoil',
   ]);
+});
+
+test('a boost has one decimal where it needs one, and none if it is whole', () => {
+  const now = (id, level) => rowOf({ [id]: level }, id).now;
+  assert.equal(now('smg', 9), '9% faster reloads, +2.3% accuracy and 22.5% less recoil');
+  assert.equal(now('smg', 10), '10% faster reloads, +2.5% accuracy and 25% less recoil');
+  assert.deepEqual([17, 18, 19].map((level) => now('loot', level)), ['21.3%', '22.5%', '23.8%'].map((n) => `${n} faster searching`));
+  // Halves always go up, whatever is lost in the sums.
+  const aims = Array.from({ length: 20 }, (_, i) => Number(now('rifle', i + 1).match(/\+([\d.]+)% accuracy/)[1]));
+  assert.deepEqual(aims, aims.map((_, i) => Math.round((i + 1) * 2.5) / 10));
+});
+
+test('the bonus of a tool tells where the extra thing comes from', () => {
+  assert.deepEqual(traits(item('tool1', { rarity: 1, bonus: 'extra' })), [{ name: 'Bonus', text: 'Finds an extra Rare in locks more often' }]);
 });
 
 test('less recoil is only promised where a gun of the type has any', () => {

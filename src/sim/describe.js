@@ -85,7 +85,7 @@ const GEAR_LINES = {
   reload: (n) => line('reload', 'Reloading', change(n, 'slower', 'faster'), 1 - n),
   searchAll: (n) => line('searchAll', 'Searching', change(n, 'slower', 'faster'), 1 - n),
   opens: (types) => line('opens', 'Opens', kindsOf(types), 1),
-  extra: (n) => line('extra', 'Extra item', `${percent(n)} chance`, n),
+  extra: (n) => line('extra', 'Extra Rare from locks', `${percent(n)} chance`, n),
   rigGrid: (grid) => gridLine('rigGrid', 'Rig space', grid),
   packGrid: (grid) => gridLine('packGrid', 'Backpack space', grid),
   fractureLeg: (n) => line('fractureLeg', 'Leg fractures', change(n, 'more', 'fewer'), 1 - n),
@@ -184,7 +184,7 @@ export function compare(inst, worn, runner = NOBODY) {
 const BONUSES = {
   dmg: 'More damage', rate: 'Fires faster', acc: 'More accurate', ap: 'Ignores more armor', crit: 'More critical hits',
   reload: 'Reloads faster', block: 'Stops more damage', walk: 'Walks faster', searchAll: 'Searches faster',
-  extra: 'Finds extra items more often', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
+  extra: 'Finds an extra Rare in locks more often', rigGrid: 'More rig space', packGrid: 'More backpack space', fractureLeg: 'Fewer leg fractures',
 };
 
 const QUIRKS = {
@@ -216,17 +216,20 @@ export function effectOf(id) {
 
 const ALL_SKILLS = { ...SKILLS, ...MASTERIES };
 
-const share = (words) => (n) => `${round(n * 100)}% ${words}`;
+/** A share as a percentage, with one decimal where it needs one. Rounds halves up, whatever is lost in the sums. */
+const points = (n) => `${Math.round(n * 1000 + 1e-6) / 10}%`;
+
+const share = (words) => (n) => `${points(n)} ${words}`;
 
 /** Each boost in words, by its name in the data. */
 const BOOSTS = {
   search: share('faster searching'),
   load: share('faster loading'),
-  slow: share('less slowdown from gear'),
+  slow: share('less walking slowdown from gear'),
   walk: share('faster walking'),
   drain: share('less food and water used'),
   reload: share('faster reloads'),
-  acc: (n) => `+${Number((n * 100).toFixed(2))}% accuracy`, // a level adds only a quarter of a percent
+  acc: (n) => `+${points(n)} accuracy`,
   recoil: share('less recoil'),
 };
 

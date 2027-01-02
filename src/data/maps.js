@@ -82,7 +82,7 @@ export const CONTAINERS = {
 /**
  * Locked containers. `share`: how many of the kinds with a `lock` are. `finds`: how many things, each Uncommon or better,
  * one has on top of the usual; an area can have its own. `extra`: the chance of one more, a Rare one, by the rarity of the
- * tool that opens it.
+ * tool that opens it. The bonus that every new Uncommon and Epic tool has adds 8% of it, so those give 0.216 and 0.972.
  */
 export const LOCKED = { share: 0.2, finds: 1, extra: [0, 0.2, 0.6, 0.9] };
 

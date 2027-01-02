@@ -7,7 +7,7 @@ The runner gets better at what they do, handles guns more like real ones, and so
 ### Skills and weapon masteries
 
 - **A Skills tab** with four skills and seven weapon masteries, 20 levels each. They grow with use, are kept on death, and a level counts at once. The run summary lists the levels gained.
-- **Skills at level 20:** Loot speed searches 25% faster, Mag loading loads 40% faster, Strength takes away 30% of what gear slows, and Endurance walks 10% faster and uses 15% less food and water.
+- **Skills at level 20:** Loot speed searches 25% faster, Mag loading loads 40% faster, Strength takes away 30% of the walking slowdown from gear, and Endurance walks 10% faster and uses 15% less food and water.
 - **Masteries at level 20,** for one type of gun: 20% faster reloads, 5 points better aim, half the recoil.
 - **Pace:** the first level takes 1 to 3 runs, level 10 about 8 to 11 hours of open play, level 20 about 41 to 55.
 - **They help a little, not a lot.** With everything at level 20, a level 4 runner survives 1 to 2 points more often than with nothing.
@@ -23,7 +23,7 @@ The runner gets better at what they do, handles guns more like real ones, and so
 
 - **About 1 in 5** crates, lockers, registers, file cabinets, safes and display cases has a padlock. Without the right tool the runner walks past.
 - **Tools open locks** and no longer speed up searching. The pry bar opens crates and lockers, lockpicks open registers and file cabinets, the cutter opens safes and display cases.
-- **A lock is always worth it:** at least one find that is Uncommon or better on top of the usual, three in the Depot. A better tool often finds a Rare thing more: 20% of the time with an Uncommon tool, 60% with a Rare one, 90% with an Epic one.
+- **A lock is always worth it:** at least one find that is Uncommon or better on top of the usual, three in the Depot. A better tool often finds a Rare thing more: 22% of the time with an Uncommon tool, 60% with a Rare one, 97% with an Epic one.
 - **What a tool is worth:** the right one brings 12 to 13% more money a run at level 4 and 13 to 14% more at level 12.
 
 ### Other changes

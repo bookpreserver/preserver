@@ -177,7 +177,9 @@ When a find doesn't fit in the backpack:
 | Rig | Small: +2 slots | Medium: +4 | Large: +6, slower reloads |
 | Backpack | Small: +4 slots | Medium: +8 | Large: +14, slower walking |
 | Boots | Light: fastest | Standard: fewer leg fractures | Heavy: cancel the slowdown from heavy gear |
-| Tool | Pry bar: faster crates, lockers | Lockpicks: faster registers, cabinets | Cutter: much faster safes, cases |
+| Tool | Pry bar: opens locked crates, lockers | Lockpicks: opens locked registers, cabinets | Cutter: opens locked safes, cases |
+
+Tools changed on 2027-01-02: they made searching those faster, and now only open locks, see [skills and locks](2026-12-29-skills-and-locks-design.md).
 
 | Gear perk | Fits | Effect |
 |---|---|---|
@@ -241,14 +243,14 @@ Contractor and shield contractor are new. The other six come from 1.0. 1.0's gua
 ### Ammo and magazines
 Every shot uses a round you brought or found.
 - **Magazines fit every gun using that ammo.** Sizes: pistol 18, light 30, heavy 10. Extended ones hold double and are found or bought. **(call)**
-- Reloading in a fight swaps in the fullest spare. With no loaded spare, the runner switches guns.
-- Between fights, after treating injuries, the runner refills magazines from loose rounds. This takes time.
+- Reloading in a fight swaps in the fullest spare. With no loaded spare, the runner switches guns. (Since 2027-01-02 they also draw a loaded sidearm when the gun runs dry and that should end the fight sooner than reloading, see [skills and locks](2026-12-29-skills-and-locks-design.md).)
+- Between fights, after treating injuries, the runner swaps in a fuller magazine if there is one, and then loads magazines from loose rounds, one round at a time. (Changed on 2027-01-02; it was all magazines for a gun in one go.)
 - Empty magazines and spent cells are kept.
 - **Cells** hold 20 shots and can't be refilled on a run. They recharge at home, about 10 minutes each, including while the game is closed. **(call)**
 - Shotguns load loose shells, even mid-fight.
 - Ammo and magazines come from guards, lockers, crates and the shop.
 - A bought or looted gun that needs a magazine or cell comes with one. Looted ones are partly loaded. **(call)**
-- Refilling your loadout at home loads magazines at once from stored rounds.
+- At home, magazines are loaded from stored rounds one at a time, also while the game is closed. Go works before that is done. (Changed on 2027-01-02; refilling the loadout loaded them at once.)
 
 ## 7. Health
 

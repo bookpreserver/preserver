@@ -229,7 +229,8 @@ export function rollDrops(src, state, guards) {
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
-const hasRounds = (rig, gun) => (gun.loaded?.rounds ?? 0) >= GUNS[gun.id].use || canReload(rig, gun);
+/** Whether there is something to fire, in the gun or ready to go into it. */
+export const hasRounds = (rig, gun) => (gun.loaded?.rounds ?? 0) >= GUNS[gun.id].use || canReload(rig, gun);
 
 /** Seconds until the head or the chest gives out, whichever is sooner. */
 function survivalTime(body, stats, guards) {

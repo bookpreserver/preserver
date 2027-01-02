@@ -29,7 +29,7 @@ Using something makes you a little better at it, as in Tarkov. Boosts are small:
 |---|---|---|
 | Loot speed | Identifying items | 25% faster opening and identifying |
 | Mag loading | Rounds loaded into magazines, on runs and at home | 40% faster per round **(call)** |
-| Strength | Walking slowed by gear, or with a backpack at least three quarters full | 30% less slowdown from gear |
+| Strength | Walking slowed by gear, or with a backpack at least three quarters full | 30% less walking slowdown from gear |
 | Endurance | Walking | 10% faster walking, food and water drain 15% slower |
 
 - The boost grows evenly per level. The first levels take a run or two, level 10 about 10 hours, level 20 about 50. **(call)**
@@ -76,7 +76,7 @@ About 1 in 5 containers of the six kinds below is locked, with a padlock on the 
 
 - A locked container holds what an unlocked one of its kind does, and on top of that one find that is Uncommon or better, three in the Depot. A find is loot, never a med or a magazine. (Changed while building; it was at least one Uncommon or better among more things.) Its grid can leave out a small share of what it is worth: at most 1.5% of each kind in each area on average, and 5% with an Epic tool and the most luck there is. **(call)**
 - Without the right tool the runner walks past; the map keeps the padlock. Everything unlocked opens without a tool.
-- Tools no longer change searching time. A rarer tool has a better chance of one extra item from a lock, a Rare one: 20% with an Uncommon tool, 60% with a Rare one, 90% with an Epic one.
+- Tools no longer change searching time. A rarer tool has a better chance of one extra item from a lock, a Rare one: 22% with an Uncommon tool, 60% with a Rare one, 97% with an Epic one. (Corrected on 2027-01-02; it said 20, 60 and 90%, without the 8% that the bonus of every new Uncommon and Epic tool adds.)
 - An area where all that is left is locked counts as done.
 - Searching is rebalanced so that looting stays as quick as before without the tool boost.
 
